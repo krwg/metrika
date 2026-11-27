@@ -145,7 +145,7 @@ import {
   upsertDocument,
 } from './db';
 import { SerialPort } from 'serialport';
-import { ScannerManager } from './scanner';
+import { BUILTIN_SCANNER_PROFILES, resolveScannerProfile, ScannerManager } from './scanner';
 import * as registry from './registry';
 import * as companyHub from './companyHub';
 import * as automation from './automation';
@@ -3825,11 +3825,22 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
       ORDER BY ops DESC
       LIMIT 500`).all(...periodParams, ...typeParams);
   });
-  ipcMain.handle('scanner:reconnect', (_e, portPath: string, baudRate = 9600) => {
-    scanner.setPort(portPath || '');
-    scanner.setBaudRate(Number(baudRate) || 9600);
+  ipcMain.handle('scanner:listProfiles', () => BUILTIN_SCANNER_PROFILES.map((p) => ({
+    id: p.id,
+    label: p.label,
+    labelRu: p.labelRu,
+    defaults: p.defaults,
+  })));
+
+  ipcMain.handle('scanner:reconnect', (_e, portPath?: string, baudOrOpts: number | Record<string, any> = 9600) => {
+    const opts = typeof baudOrOpts === 'object' && baudOrOpts != null
+      ? baudOrOpts
+      : { baudRate: Number(baudOrOpts) || 9600 };
+    const profile = resolveScannerProfile(opts.profileId || 'generic-cr', opts);
+    scanner.setPort(String(portPath || opts.port || ''));
+    scanner.applyProfile(profile);
     scanner.connect();
-    return { port: portPath || null };
+    return { port: portPath || null, profile };
   });
 
   ipcMain.handle('export:csv', async (_e, rows: any[], name = 'metrika-export') => {
