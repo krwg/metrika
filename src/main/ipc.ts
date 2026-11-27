@@ -239,6 +239,40 @@ export function registerIpcHandlers(scanner: ScannerManager) {
   };
 
   try {
+  const RAW_SQL_BLOCKED_TABLES = /\b(inventory|transactions|project_reservations|lots|serial_numbers|documents|document_lines|inventory_counts|inventory_sessions|item_barcodes)\b/i;
+
+  function isRawSqlEscapeEnabled() {
+    try {
+      const fromSettings = getDb().prepare('SELECT value FROM settings WHERE key = ?')
+        .get('security.allowRawSql') as { value?: string } | undefined;
+      if (fromSettings?.value != null && String(fromSettings.value).trim() !== '') {
+        const v = String(fromSettings.value).trim().toLowerCase();
+        return v === '1' || v === 'true' || v === 'on' || v === 'yes';
+      }
+      const fromMeta = getDb().prepare('SELECT value FROM schema_meta WHERE key = ?')
+        .get('setting:security.allowRawSql') as { value?: string } | undefined;
+      const v = String(fromMeta?.value || '').trim().toLowerCase();
+      return v === '1' || v === 'true' || v === 'on' || v === 'yes';
+    } catch {
+      return false;
+    }
+  }
+
+  function assertDbRunAllowed(sql: string) {
+    const text = String(sql || '').trim();
+    if (!text) throw new Error('Пустой SQL');
+    if (/^(DROP|ATTACH|DETACH|VACUUM|REINDEX|ALTER|CREATE)\b/i.test(text)) {
+      throw new Error('Опасная SQL-команда запрещена через db:run');
+    }
+    if (RAW_SQL_BLOCKED_TABLES.test(text)) {
+      throw new Error('Учётные таблицы нельзя менять через db:run — используйте API склада/документов');
+    }
+    if (!isRawSqlEscapeEnabled()) {
+      throw new Error('Сырой SQL выключен. Включите security.allowRawSql=1 (только админ, с аудитом)');
+    }
+    return text;
+  }
+
   ipcMain.handle('db:query', (_e, sql: string, params: any[] = []) => {
     registry.requireSession();
     if (registry.getSession()?.user?.role !== 'admin') {
@@ -255,10 +289,8 @@ export function registerIpcHandlers(scanner: ScannerManager) {
     if (registry.getSession()?.user?.role !== 'admin') {
       throw new Error('Прямой SQL-запуск доступен только администратору');
     }
-    const text = String(sql || '').trim();
-    if (/^(DROP|ATTACH|DETACH|VACUUM|REINDEX)\b/i.test(text)) {
-      throw new Error('Опасная SQL-команда запрещена через db:run');
-    }
+    const text = assertDbRunAllowed(sql);
+    audit('db.run', 'sql', null, text.slice(0, 240));
     const result = getDb().prepare(text).run(...(params || []));
     return { changes: result.changes, lastInsertRowid: result.lastInsertRowid };
   });

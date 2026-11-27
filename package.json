@@ -16,7 +16,8 @@
     "test:miapi": "node --experimental-sqlite scripts/miapi-e2e-selftest.mjs",
     "test:tsd": "node --experimental-sqlite scripts/tsd-e2e-selftest.mjs",
     "test:stock": "node --experimental-sqlite scripts/stock-e2e-selftest.mjs",
-    "test:all": "npm run test:crm && npm run test:miapi && npm run test:tsd && npm run test:stock"
+    "test:sql-guard": "node scripts/sql-guard-selftest.mjs",
+    "test:all": "npm run test:crm && npm run test:miapi && npm run test:tsd && npm run test:stock && npm run test:sql-guard"
   },
   "dependencies": {
     "better-sqlite3": "^11.3.0",
