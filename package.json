@@ -24,7 +24,8 @@
     "test:acl": "node scripts/acl-scope-selftest.mjs",
     "test:native-golden": "node scripts/native-golden-selftest.mjs",
     "test:stock-rust": "node --experimental-sqlite scripts/stock-rust-selftest.mjs",
-    "test:all": "npm run test:crm && npm run test:miapi && npm run test:tsd && npm run test:stock && npm run test:sql-guard && npm run test:acl && npm run test:native-golden && npm run test:stock-rust"
+    "test:items-list": "node --experimental-sqlite scripts/items-list-selftest.mjs",
+    "test:all": "npm run test:crm && npm run test:miapi && npm run test:tsd && npm run test:stock && npm run test:sql-guard && npm run test:acl && npm run test:native-golden && npm run test:stock-rust && npm run test:items-list"
   },
   "dependencies": {
     "better-sqlite3": "^11.3.0",

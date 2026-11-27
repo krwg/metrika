@@ -24,7 +24,14 @@ contextBridge.exposeInMainWorld('api', {
   query: (sql: string, params?: any[]) => ipcRenderer.invoke('db:query', sql, params),
   run: (sql: string, params?: any[]) => ipcRenderer.invoke('db:run', sql, params),
 
-  getItems: (search?: string) => ipcRenderer.invoke('items:list', search),
+  getItems: (search?: string | {
+    search?: string | null;
+    filter?: string | null;
+    limit?: number | null;
+    offset?: number | null;
+    itemIds?: number[] | null;
+    lite?: boolean | null;
+  }) => ipcRenderer.invoke('items:list', search),
   findItemByBarcode: (barcode: string) => ipcRenderer.invoke('items:findByBarcode', barcode),
   getItemById: (id: number) => ipcRenderer.invoke('items:getById', id),
   listItemAnalogs: (itemId: number) => ipcRenderer.invoke('items:listAnalogs', itemId),

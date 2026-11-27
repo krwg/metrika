@@ -22,6 +22,7 @@ import {
   templatesForKind,
   type PrintTemplate,
 } from './printTemplates';
+import { listItems } from './itemsList';
 import {
   ACTIVE_RESERVE_STATUSES,
   assertBarcodesAvailable,
@@ -295,52 +296,7 @@ export function registerIpcHandlers(scanner: ScannerManager) {
     return { changes: result.changes, lastInsertRowid: result.lastInsertRowid };
   });
 
-  ipcMain.handle('items:list', (_e, search?: string) => {
-    const db = getDb();
-    const sql = `SELECT i.*, u.name AS unit_name, u.symbol AS unit_symbol,
-      COALESCE(SUM(inv.quantity), 0) as on_hand,
-      COALESCE(SUM(inv.quantity), 0) as total_qty,
-      COALESCE((SELECT SUM(pr.quantity) FROM project_reservations pr JOIN projects p ON p.id = pr.project_id WHERE pr.item_id = i.id AND p.status IN ('reserved','picking','picked','assembly')), 0) AS reserved,
-      COALESCE((SELECT SUM(ic.quantity) FROM item_conditions ic WHERE ic.item_id = i.id AND ic.condition != 'ok'), 0) AS blocked_qty,
-      COALESCE((SELECT SUM(ic.quantity) FROM item_conditions ic WHERE ic.item_id = i.id AND ic.condition = 'ok'), 0) AS ok_qty,
-      (SELECT COUNT(*) FROM inventory places WHERE places.item_id = i.id AND places.quantity > 0) AS location_count,
-      (SELECT GROUP_CONCAT(l.name, ', ') FROM inventory places
-        JOIN locations l ON l.id = places.location_id
-        WHERE places.item_id = i.id AND places.quantity > 0) AS places_label,
-      (SELECT MAX(t.timestamp) FROM transactions t WHERE t.item_id = i.id AND t.reversed_at IS NULL) AS last_movement,
-      (SELECT file_path FROM item_photos photo WHERE photo.item_id = i.id ORDER BY photo.id DESC LIMIT 1) AS photo_path,
-      (SELECT GROUP_CONCAT(b.barcode, '|||') FROM item_barcodes b WHERE b.item_id = i.id) as barcodes_raw
-      FROM items i
-      LEFT JOIN units u ON u.id = i.unit_id
-      LEFT JOIN inventory inv ON inv.item_id = i.id
-      ${search ? ` WHERE i.barcode LIKE ? OR i.name LIKE ? OR IFNULL(i.sku,'') LIKE ? OR IFNULL(i.category,'') LIKE ? OR EXISTS (SELECT 1 FROM item_barcodes b WHERE b.item_id = i.id AND b.barcode LIKE ?) ` : ''}
-      GROUP BY i.id ORDER BY i.name`;
-    const rows = search
-      ? db.prepare(sql).all(`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`)
-      : db.prepare(sql).all();
-    return (rows as any[]).map((row) => {
-      const onHand = Number(row.on_hand || 0);
-      const reserved = Number(row.reserved || 0);
-      const blocked = Number(row.blocked_qty || 0);
-      const hasConditions = Number(row.ok_qty || 0) + blocked > 0;
-      const serviceable = hasConditions ? Math.max(0, onHand - blocked) : onHand;
-      const photoPath = row.photo_path;
-      const { photo_path: _photoPath, ...rest } = row;
-
-      const hasPhoto = Boolean(photoPath);
-      return attachBarcodes({
-        ...rest,
-        on_hand: onHand,
-        reserved,
-        blocked_qty: blocked,
-        available: Math.max(0, Math.min(onHand - reserved, serviceable - reserved)),
-        total_qty: onHand,
-        stock_value: Number(row.cost_price || 0) * onHand,
-        has_photo: hasPhoto,
-        photo_url: hasPhoto ? `metrika-photo://${row.id}` : '',
-      });
-    });
-  });
+  ipcMain.handle('items:list', (_e, search?: string | import('./itemsList').ItemsListQuery) => listItems(search));
 
   ipcMain.handle('items:findByBarcode', (_e, barcode: string) => {
     const db = getDb();
