@@ -63,9 +63,12 @@ CI `Native core (Rust)` job builds the addon and requires golden + stock-rust.
 - Kit: `kit_component_demand_qty` (scrap% × factor)
 - Serials: receive / issue / transfer (error strings match TS)
 
+## Phase 2b (opt-in)
+
+- `apply_count_delta` + `find_or_create_lot` (stocktake foundation; serials via Rust helpers)
+
 ## Deferred (still TypeScript)
 
-- `apply_count_delta` / stocktake surplus-lot creation helpers
 - Full document transfer (`postTransferDocument`); Rust covers single-item `transfer_stock`
 - Full `resolveKitBomLines` / project reserve mutation orchestration
 

@@ -66,7 +66,32 @@ type NativeAddon = {
     toLocationId: number,
     serials: string[],
   ) => string[];
+  applyCountDeltaAtLocation: (dbPath: string, input: CountDeltaInputJs) => CountDeltaResultJs;
+  findOrCreateLot: (
+    dbPath: string,
+    itemId: number,
+    lotNo: string,
+    expiryDate?: string | null,
+    unitCost?: number | null,
+    note?: string | null,
+  ) => number;
 };
+
+type CountDeltaInputJs = {
+  item_id: number;
+  location_id: number;
+  target_quantity: number;
+  comment: string;
+  reason: string;
+  source: string;
+  document_ref?: string | null;
+  serials?: string[] | null;
+  surplus_lot_id?: number | null;
+  auto_surplus_lot_no?: string | null;
+  skip_serials?: boolean | null;
+};
+
+type CountDeltaResultJs = { delta: number; previous: number; target: number };
 
 let cached: NativeAddon | null | undefined;
 let loadError: string | null = null;
@@ -369,6 +394,46 @@ export function rustTransferSerials(input: {
     );
   } catch (error) {
     console.warn('[Metrika] rust transferSerials failed, using ts:', error);
+    return null;
+  }
+}
+
+export function rustApplyCountDeltaAtLocation(input: CountDeltaInputJs): CountDeltaResultJs | null {
+  if (!preferRust()) return null;
+  return tryLoadAddon()!.applyCountDeltaAtLocation(dbPath(), {
+    item_id: Number(input.item_id),
+    location_id: Number(input.location_id),
+    target_quantity: Number(input.target_quantity),
+    comment: String(input.comment || ''),
+    reason: String(input.reason || ''),
+    source: String(input.source || 'MANUAL'),
+    document_ref: input.document_ref ?? null,
+    serials: input.serials ?? [],
+    surplus_lot_id: input.surplus_lot_id ?? null,
+    auto_surplus_lot_no: input.auto_surplus_lot_no ?? null,
+    skip_serials: Boolean(input.skip_serials),
+  });
+}
+
+export function rustFindOrCreateLot(input: {
+  item_id: number;
+  lot_no: string;
+  expiry_date?: string | null;
+  unit_cost?: number | null;
+  note?: string | null;
+}): number | null {
+  if (!preferRust()) return null;
+  try {
+    return tryLoadAddon()!.findOrCreateLot(
+      dbPath(),
+      Number(input.item_id),
+      String(input.lot_no || ''),
+      input.expiry_date ?? null,
+      input.unit_cost ?? null,
+      input.note ?? null,
+    );
+  } catch (error) {
+    console.warn('[Metrika] rust findOrCreateLot failed, using ts:', error);
     return null;
   }
 }
