@@ -1063,7 +1063,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
           )}
           {openPages.has('info') && (
             <PagePane active={page === 'info' || splitPage === 'info'} splitRole={paneRole('info', page, splitPage)}>
-              <InfoPage session={session} onRunProcedure={runProcedure} />
+              <InfoPage session={session} refreshToken={refreshToken} onOpenPage={(p) => openPage(p as Page)} onRunProcedure={runProcedure} />
             </PagePane>
           )}
           {[...openPages].filter((p) => isCustomFormPage(p)).map((customPage) => (
