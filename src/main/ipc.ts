@@ -1751,9 +1751,12 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
     const locationId = Number(data.location_id);
     assertStockableItem(db, itemId);
     registry.requireLocationAccess(locationId);
-    const quantity = Math.max(0, Number(data.quantity) || 0);
+    const quantity = Math.max(0, normalizeQtyForItem(itemId, data.quantity));
     const previous = getStockAtLocation(itemId, locationId);
-    const delta = quantity - previous;
+    const deltaRaw = quantity - previous;
+    const delta = deltaRaw === 0 ? 0 : (deltaRaw > 0
+      ? normalizeQtyForItem(itemId, deltaRaw)
+      : -normalizeQtyForItem(itemId, Math.abs(deltaRaw)));
     const reserved = getReservedQty(itemId, locationId);
     if (quantity < reserved) throw new Error(`Нельзя установить остаток ниже резерва (${reserved} шт.)`);
     if (delta > 0) assertLocationCapacity(db, locationId, delta);
@@ -1789,9 +1792,12 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
     const locationId = Number(data.location_id);
     assertStockableItem(db, itemId);
     registry.requireLocationAccess(locationId);
-    const delta = Math.floor(Number(data.delta) || 0);
+    const rawDelta = Number(data.delta) || 0;
+    const delta = rawDelta === 0 ? 0 : (rawDelta > 0
+      ? normalizeQtyForItem(itemId, rawDelta)
+      : -normalizeQtyForItem(itemId, Math.abs(rawDelta)));
     const previous = getStockAtLocation(itemId, locationId);
-    const quantity = previous + delta;
+    const quantity = normalizeQtyForItem(itemId, previous + delta);
     if (quantity < 0) throw new Error('Недостаточно товара в ячейке');
     const reserved = getReservedQty(itemId, locationId);
     if (quantity < reserved) throw new Error(`Часть остатка зарезервирована (${reserved} шт.)`);
@@ -1831,9 +1837,12 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
     const apply = db.transaction(() => actions.map((action: any) => {
       const itemId = Number(action.item_id);
       const locationId = Number(action.location_id);
-      const delta = Math.floor(Number(action.delta) || 0);
+      const rawDelta = Number(action.delta) || 0;
+      const delta = rawDelta === 0 ? 0 : (rawDelta > 0
+        ? normalizeQtyForItem(itemId, rawDelta)
+        : -normalizeQtyForItem(itemId, Math.abs(rawDelta)));
       const previous = getStockAtLocation(itemId, locationId);
-      const quantity = previous + delta;
+      const quantity = normalizeQtyForItem(itemId, previous + delta);
       if (quantity < 0) throw new Error('Пакетная операция создала отрицательный остаток');
       const reserved = getReservedQty(itemId, locationId);
       if (quantity < reserved) throw new Error(`Пакетная операция затрагивает резерв (${reserved} шт.)`);
@@ -1877,7 +1886,11 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
     registry.requireLocationAccess(toId);
     if (!fromId || !toId || fromId === toId) throw new Error('Укажите разные ячейки «откуда» и «куда»');
     const lines = (data.lines || [])
-      .map((row) => ({ item_id: Number(row.item_id), quantity: Math.max(0, Math.floor(Number(row.quantity) || 0)) }))
+      .map((row) => {
+        const item_id = Number(row.item_id);
+        if (!item_id) return { item_id: 0, quantity: 0 };
+        return { item_id, quantity: Math.max(0, normalizeQtyForItem(item_id, row.quantity)) };
+      })
       .filter((row) => row.item_id && row.quantity > 0);
     if (!lines.length) throw new Error('Добавьте хотя бы одну строку перемещения');
 
@@ -2012,7 +2025,10 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
   function applyStockDelta(db: any, itemId: number, locationId: number, delta: number, meta: {
     comment: string; reason: string; document_ref: string; user_name: string;
   }, lotId?: number | null) {
-    const amount = Math.floor(Number(delta) || 0);
+    const raw = Number(delta) || 0;
+    const amount = raw === 0 ? 0 : (raw > 0
+      ? normalizeQtyForItem(itemId, raw)
+      : -normalizeQtyForItem(itemId, Math.abs(raw)));
     if (amount === 0) return;
     if (amount > 0) {
       assertLocationCapacity(db, locationId, amount);
@@ -2090,7 +2106,7 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
         const lines = Array.isArray(data.lines) ? data.lines : [];
         for (const row of lines) {
           const itemId = Number(row.item_id);
-          const qty = Math.max(0, Math.floor(Number(row.quantity) || 0));
+          const qty = itemId ? Math.max(0, normalizeQtyForItem(itemId, row.quantity)) : 0;
           if (!itemId || !qty) continue;
           if (kind === 'writeoff') assertStockAvailable(db, itemId, locationId, qty);
           applyStockDelta(db, itemId, locationId, kind === 'writeoff' ? -qty : qty, {
@@ -2104,21 +2120,21 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
       } else if (kind === 'regrade') {
         const fromId = Number(data.from_item_id);
         const toId = Number(data.to_item_id);
-        const qty = Math.max(0, Math.floor(Number(data.quantity) || 0));
+        const qty = fromId ? Math.max(0, normalizeQtyForItem(fromId, data.quantity)) : 0;
         if (!fromId || !toId || fromId === toId) throw new Error('Укажите разные товары для пересортицы');
         if (!qty) throw new Error('Укажите количество');
         assertStockAvailable(db, fromId, locationId, qty);
         applyStockDelta(db, fromId, locationId, -qty, {
           comment: `${meta.label}: списание`, reason: meta.reason, document_ref: docNo, user_name: actor,
         });
-        applyStockDelta(db, toId, locationId, qty, {
+        applyStockDelta(db, toId, locationId, normalizeQtyForItem(toId, qty), {
           comment: `${meta.label}: оприходование`, reason: meta.reason, document_ref: docNo, user_name: actor,
         });
         linesToSave.push({ item_id: fromId, quantity: qty, counterpart_item_id: toId, line_role: 'source' });
-        linesToSave.push({ item_id: toId, quantity: qty, counterpart_item_id: fromId, line_role: 'target' });
+        linesToSave.push({ item_id: toId, quantity: normalizeQtyForItem(toId, qty), counterpart_item_id: fromId, line_role: 'target' });
       } else if (kind === 'disassemble') {
         const kitId = Number(data.from_item_id);
-        const kitQty = Math.max(0, Math.floor(Number(data.quantity) || 0));
+        const kitQty = kitId ? Math.max(0, normalizeQtyForItem(kitId, data.quantity)) : 0;
         let components = Array.isArray(data.components) ? data.components : [];
         if (!kitId || !kitQty) throw new Error('Укажите комплект и количество');
         if (!components.length) {
@@ -2134,7 +2150,7 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
         linesToSave.push({ item_id: kitId, quantity: kitQty, line_role: 'source' });
         for (const row of components) {
           const itemId = Number(row.item_id);
-          const qty = Math.max(0, Math.floor(Number(row.quantity) || 0));
+          const qty = itemId ? Math.max(0, normalizeQtyForItem(itemId, row.quantity)) : 0;
           if (!itemId || !qty) continue;
           applyStockDelta(db, itemId, locationId, qty, {
             comment: `${meta.label}: компонент`, reason: meta.reason, document_ref: docNo, user_name: actor,
@@ -2144,7 +2160,7 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
         if (linesToSave.length < 2) throw new Error('Добавьте хотя бы один компонент или задайте состав комплекта');
       } else if (kind === 'assemble') {
         const kitId = Number(data.to_item_id || data.from_item_id);
-        const kitQty = Math.max(0, Math.floor(Number(data.quantity) || 0));
+        const kitQty = kitId ? Math.max(0, normalizeQtyForItem(kitId, data.quantity)) : 0;
         let components = Array.isArray(data.components) ? data.components : [];
         if (!kitId || !kitQty) throw new Error('Укажите комплект и количество');
         assertStockableItem(db, kitId);
@@ -2156,7 +2172,7 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
         }
         for (const row of components) {
           const itemId = Number(row.item_id);
-          const qty = Math.max(0, Math.floor(Number(row.quantity) || 0));
+          const qty = itemId ? Math.max(0, normalizeQtyForItem(itemId, row.quantity)) : 0;
           if (!itemId || !qty) continue;
           assertStockAvailable(db, itemId, locationId, qty);
           applyStockDelta(db, itemId, locationId, -qty, {
