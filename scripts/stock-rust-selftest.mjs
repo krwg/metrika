@@ -40,8 +40,24 @@ CREATE TABLE lots (
   item_id INTEGER NOT NULL,
   lot_no TEXT NOT NULL,
   expiry_date TEXT,
+  unit_cost REAL,
+  note TEXT,
   received_at TEXT DEFAULT CURRENT_TIMESTAMP,
   UNIQUE(item_id, lot_no)
+);
+CREATE TABLE serial_numbers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  item_id INTEGER NOT NULL,
+  serial_no TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'in_stock',
+  location_id INTEGER,
+  lot_id INTEGER,
+  document_ref_in TEXT,
+  document_ref_out TEXT,
+  note TEXT,
+  received_at TEXT DEFAULT CURRENT_TIMESTAMP,
+  issued_at TEXT,
+  UNIQUE(item_id, serial_no)
 );
 CREATE TABLE inventory (
   item_id INTEGER NOT NULL,
@@ -123,5 +139,20 @@ const moves = check.prepare("SELECT COUNT(*) AS c FROM transactions WHERE type =
 check.close();
 assert(Number(moves) === 2, 'two move ledger rows');
 
+if (typeof rust.applyCountDeltaAtLocation === 'function') {
+  const counted = rust.applyCountDeltaAtLocation(dbPath, {
+    item_id: 1,
+    location_id: 2,
+    target_quantity: 6,
+    comment: 'rev',
+    reason: 'stocktake',
+    source: 'TEST',
+    skip_serials: true,
+    auto_surplus_lot_no: 'REV-SELF',
+  });
+  assert(counted.target === 6 && counted.previous === 4, `count delta ${JSON.stringify(counted)}`);
+  assert(rust.getStockAtLocation(dbPath, 1, 2) === 6, 'after count delta');
+}
+
 if (typeof rust.closeOrgDb === 'function') rust.closeOrgDb();
-console.log(JSON.stringify({ ok: true, dbPath, moves: Number(moves), owned: true }));
+console.log(JSON.stringify({ ok: true, dbPath, moves: Number(moves), owned: true, countDelta: true }));

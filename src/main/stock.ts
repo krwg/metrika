@@ -2,7 +2,9 @@ import { getDb } from './database';
 import {
   rustAddStockAtLocation,
   rustAllocateLotsForIssue,
+  rustApplyCountDeltaAtLocation,
   rustAutoReleaseHungReserves,
+  rustFindOrCreateLot,
   rustGetReservedQty,
   rustGetStockAtLocation,
   rustInsertLedger,
@@ -127,6 +129,10 @@ export function findOrCreateLot(input: {
   unit_cost?: number | null;
   note?: string | null;
 }) {
+  const rustId = rustFindOrCreateLot(input);
+  if (rustId != null) {
+    return getDb().prepare('SELECT * FROM lots WHERE id = ?').get(rustId) as any;
+  }
   const itemId = Number(input.item_id);
   const lotNo = String(input.lot_no || '').trim();
   if (!itemId) throw new Error('Товар не найден');
@@ -291,6 +297,21 @@ export function applyCountDeltaAtLocation(input: {
   auto_surplus_lot_no?: string | null;
   skip_serials?: boolean;
 }): { delta: number; previous: number; target: number } {
+  const rust = rustApplyCountDeltaAtLocation({
+    item_id: Number(input.item_id),
+    location_id: Number(input.location_id),
+    target_quantity: Number(input.target_quantity),
+    comment: String(input.comment || ''),
+    reason: String(input.reason || ''),
+    source: String(input.source || 'MANUAL'),
+    document_ref: input.document_ref ?? null,
+    serials: parseSerialList(input.serials),
+    surplus_lot_id: input.surplus_lot_id ?? null,
+    auto_surplus_lot_no: input.auto_surplus_lot_no ?? null,
+    skip_serials: Boolean(input.skip_serials),
+  });
+  if (rust != null) return rust;
+
   const itemId = Number(input.item_id);
   const locationId = Number(input.location_id);
   const item = getDb().prepare('SELECT id, name, track_serials, track_lots FROM items WHERE id = ?').get(itemId) as any;
