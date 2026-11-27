@@ -1,10 +1,11 @@
 import { ReactNode, useEffect, useMemo, useState } from 'react';
-import CategoryPicker from './CategoryPicker';
 import FloatingWidget from './FloatingWidget';
 import PhotoLightbox from './PhotoLightbox';
 import { useCurrency } from '../currency';
-
-type Panel = 'edit' | 'condition' | 'ledger' | 'in' | 'out' | 'move';
+import ItemBomSection from './itemDialog/ItemBomSection';
+import ItemEditForm from './itemDialog/ItemEditForm';
+import ItemStockPanels from './itemDialog/ItemStockPanels';
+import { offsetFor, isBomType, type Panel } from './itemDialog/itemDialogShared';
 
 type Props = {
   item?: any;
@@ -16,68 +17,6 @@ type Props = {
   onChanged: () => void;
   canEdit?: boolean;
 };
-
-function offsetFor(panel: Panel | 'card', index: number) {
-  const base = { card: 0, edit: 36, condition: 56, ledger: 72, in: 48, out: 48, move: 48 }[panel] || 0;
-  return {
-    x: Math.max(24, Math.round(window.innerWidth / 2 - 320) + base + index * 18),
-    y: Math.max(88, Math.round(window.innerHeight * 0.1) + base + index * 12),
-  };
-}
-
-const CATEGORY_TEMPLATE_KEYS = [
-  'default_min_stock', 'default_max_stock', 'default_reorder_point', 'default_brand',
-  'default_track_serials', 'default_track_lots', 'default_lot_policy',
-  'default_price_basis', 'default_package_qty', 'default_unit_id', 'default_storage_note',
-] as const;
-
-function resolveCategoryTemplateClient(selected: any, categories: any[]) {
-  const byId = new Map(categories.map((entry) => [entry.id, entry]));
-  const result: Record<string, any> = {};
-  let current = selected;
-  const seen = new Set<number>();
-  while (current && !seen.has(current.id)) {
-    seen.add(current.id);
-    for (const key of CATEGORY_TEMPLATE_KEYS) {
-      if (result[key] == null && current[key] != null && current[key] !== '') result[key] = current[key];
-    }
-    current = current.parent_id ? byId.get(current.parent_id) : null;
-  }
-  return result;
-}
-
-function applyCategoryTemplateToForm(current: any, selected: any, categories: any[], overwriteOnCreate: boolean) {
-  const tpl = resolveCategoryTemplateClient(selected, categories);
-  const next = { ...current };
-  const empty = (value: any, kind?: string) => {
-    if (kind === 'min') return value == null || value === '' || Number(value) === 0;
-    if (kind === 'bool') return !value;
-    if (kind === 'basis') return !value || value === 'unit';
-    if (kind === 'lot') return !value || value === 'fifo';
-    return value == null || value === '';
-  };
-  const take = (formKey: string, defKey: string, map: (v: any) => any, kind?: string) => {
-    if (tpl[defKey] == null || tpl[defKey] === '') return;
-    if (!overwriteOnCreate && !empty(next[formKey], kind)) return;
-    if (overwriteOnCreate && !empty(next[formKey], kind) && formKey !== 'min_stock' && formKey !== 'unit_id') {
-
-      if (!empty(next[formKey], kind)) return;
-    }
-    next[formKey] = map(tpl[defKey]);
-  };
-  take('min_stock', 'default_min_stock', (v) => Number(v) || 0, 'min');
-  take('max_stock', 'default_max_stock', (v) => String(v));
-  take('reorder_point', 'default_reorder_point', (v) => String(v));
-  take('brand', 'default_brand', (v) => String(v));
-  take('track_serials', 'default_track_serials', (v) => Boolean(Number(v)), 'bool');
-  take('track_lots', 'default_track_lots', (v) => Boolean(Number(v)), 'bool');
-  take('lot_policy', 'default_lot_policy', (v) => String(v), 'lot');
-  take('price_basis', 'default_price_basis', (v) => (v === 'package' ? 'package' : 'unit'), 'basis');
-  take('package_qty', 'default_package_qty', (v) => String(v));
-  take('unit_id', 'default_unit_id', (v) => String(v));
-  take('storage_note', 'default_storage_note', (v) => String(v));
-  return next;
-}
 
 export default function ItemDialog({
   item: initialItem,
@@ -137,17 +76,6 @@ export default function ItemDialog({
   const [customValues, setCustomValues] = useState<Record<string, string>>({});
   const [demand, setDemand] = useState<any | null>(null);
 
-  const ITEM_TYPE_RU: Record<string, string> = {
-    product: 'Товар',
-    service: 'Услуга',
-    pack: 'Упаковка',
-    set: 'Набор',
-    kit: 'Комплект',
-  };
-  const isBomType = (t: string) => ['pack', 'set', 'kit'].includes(String(t || ''));
-  const bomSectionTitle = (t: string) => (
-    t === 'pack' ? 'Состав упаковки' : t === 'set' ? 'Состав набора' : 'Состав комплекта'
-  );
   const primaryBarcode = barcode || item?.barcodes?.[0] || item?.barcode || '';
   const extraBarcodes = (item?.barcodes?.slice?.(1) || []).filter((code: string) => code !== primaryBarcode);
   const [barcodes, setBarcodes] = useState<string[]>([primaryBarcode, ...extraBarcodes]);
@@ -917,375 +845,42 @@ export default function ItemDialog({
                 )}
               </div>
             )}
-            {(isBomType(String(item.item_type || form.item_type)) || kitParts.length > 0) && (
-              <div className="wizard-stock" style={{ marginTop: 12 }}>
-                <div className="section-label">{bomSectionTitle(String(item.item_type || 'kit'))}</div>
-                <p className="subtext">
-                  Цена этой карточки — за 1 {ITEM_TYPE_RU[item.item_type] || 'единицу'} (закупаемую упаковку).
-                  При приёмке PO упаковка по умолчанию разбирается на штуки компонента; себестоимость шт = цена уп. ÷ кол-во в уп.
-                </p>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
-                  <label className="subtext" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-                    Версия BOM
-                    <select
-                      value={bomVersionId}
-                      onChange={async (e) => {
-                        const vid = e.target.value ? Number(e.target.value) : '';
-                        setBomVersionId(vid);
-                        if (!vid || !item.id) return;
-                        try {
-                          setKitParts(await (window as any).api.listKitComponents(item.id, vid) || []);
-                          setTechOps(await (window as any).api.listTechOperations(item.id, vid) || []);
-                        } catch (err: any) {
-                          setError(err?.message || 'Не удалось загрузить версию');
-                        }
-                      }}
-                    >
-                      {bomVersions.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {v.code}{v.name ? ` · ${v.name}` : ''}{v.is_default ? ' ★' : ''} · {v.component_count || 0} поз.
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  {canEdit && bomVersionId && (
-                    <>
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={async () => {
-                          try {
-                            const created = await (window as any).api.copyBomVersion(item.id, bomVersionId);
-                            const versions = await (window as any).api.listBomVersions(item.id);
-                            setBomVersions(versions || []);
-                            if (created?.id) {
-                              setBomVersionId(Number(created.id));
-                              setKitParts(await (window as any).api.listKitComponents(item.id, created.id) || []);
-                              setTechOps(await (window as any).api.listTechOperations(item.id, created.id) || []);
-                            }
-                            onNotice('Версия скопирована');
-                          } catch (err: any) {
-                            setError(err?.message || 'Не удалось скопировать версию');
-                          }
-                        }}
-                      >
-                        Копия версии
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        onClick={async () => {
-                          try {
-                            setBomVersions(await (window as any).api.setDefaultBomVersion(item.id, bomVersionId));
-                            onNotice('Версия по умолчанию обновлена');
-                          } catch (err: any) {
-                            setError(err?.message || 'Не удалось назначить');
-                          }
-                        }}
-                      >
-                        Сделать основной
-                      </button>
-                    </>
-                  )}
-                </div>
-                {kitParts.length === 0 && <p className="subtext">Компоненты не заданы — добавьте товары в состав.</p>}
-                {kitParts.map((row) => (
-                  <div key={row.id} style={{ borderBottom: '1px solid var(--border)', paddingBottom: 8, marginBottom: 8 }}>
-                    <div className="wizard-stock-row">
-                      <span>
-                        <button type="button" className="btn btn-text" style={{ padding: 0 }} onClick={() => void reloadItem(row.id)}>
-                          {row.name}
-                        </button>
-                        <small className="subtext">
-                          {row.sku || row.barcode || '—'} · на складе {row.on_hand}
-                          {Number(row.scrap_pct) > 0 ? ` · отход ${row.scrap_pct}% → норма ${row.demand_qty ?? row.quantity}` : ''}
-                        </small>
-                      </span>
-                      <strong>×{row.quantity}</strong>
-                      {canEdit && (
-                        <button
-                          type="button"
-                          className="btn btn-text"
-                          onClick={async () => {
-                            try {
-                              setKitParts(await (window as any).api.removeKitComponent(item.id, row.id, bomVersionId || undefined));
-                              onNotice('Компонент убран');
-                            } catch (e: any) {
-                              setError(e?.message || 'Не удалось убрать');
-                            }
-                          }}
-                        >
-                          Убрать
-                        </button>
-                      )}
-                    </div>
-                    {canEdit && (
-                      <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                        <label className="subtext" style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
-                          Отход %
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            step={0.1}
-                            defaultValue={Number(row.scrap_pct) || 0}
-                            style={{ width: 64 }}
-                            onBlur={async (e) => {
-                              const scrap = Math.max(0, Math.min(100, Number(e.target.value) || 0));
-                              try {
-                                setKitParts(await (window as any).api.upsertKitComponent(item.id, row.id, row.quantity, { scrap_pct: scrap, bom_version_id: bomVersionId || undefined }));
-                              } catch (err: any) {
-                                setError(err?.message || 'Не удалось сохранить отход');
-                              }
-                            }}
-                          />
-                        </label>
-                        <select
-                          defaultValue=""
-                          style={{ flex: '1 1 160px' }}
-                          onChange={async (e) => {
-                            const altId = Number(e.target.value);
-                            e.target.value = '';
-                            if (!altId) return;
-                            try {
-                              setKitParts(await (window as any).api.upsertKitAlternative(item.id, row.id, altId, { priority: 1, quantity_factor: 1, bom_version_id: bomVersionId || undefined }));
-                              onNotice('Альтернатива добавлена');
-                            } catch (err: any) {
-                              setError(err?.message || 'Не удалось добавить альтернативу');
-                            }
-                          }}
-                        >
-                          <option value="">+ заменитель…</option>
-                          {catalog
-                            .filter((c) => c.id !== item.id && c.id !== row.id && c.item_type !== 'service' && !isBomType(c.item_type)
-                              && !(row.alternatives || []).some((a: any) => a.id === c.id))
-                            .slice(0, 300)
-                            .map((c) => (
-                              <option key={c.id} value={c.id}>{c.name}</option>
-                            ))}
-                        </select>
-                      </div>
-                    )}
-                    {(row.alternatives || []).length > 0 && (
-                      <div style={{ marginTop: 6, paddingLeft: 8 }}>
-                        <div className="subtext">Альтернативы (при сборке, если нет основного):</div>
-                        {(row.alternatives || []).map((alt: any) => (
-                          <div key={alt.id} className="wizard-stock-row" style={{ marginTop: 2 }}>
-                            <span>
-                              <button type="button" className="btn btn-text" style={{ padding: 0 }} onClick={() => void reloadItem(alt.id)}>
-                                {alt.name}
-                              </button>
-                              <small className="subtext">×{alt.quantity_factor || 1} · склад {alt.on_hand}</small>
-                            </span>
-                            {canEdit && (
-                              <button
-                                type="button"
-                                className="btn btn-text"
-                                onClick={async () => {
-                                  try {
-                                    setKitParts(await (window as any).api.removeKitAlternative(item.id, row.id, alt.id, bomVersionId || undefined));
-                                  } catch (err: any) {
-                                    setError(err?.message || 'Не удалось убрать');
-                                  }
-                                }}
-                              >
-                                ×
-                              </button>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ))}
-                {canEdit && (
-                  <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <select value={kitPick} onChange={(e) => setKitPick(e.target.value)} style={{ flex: '1 1 180px' }}>
-                      <option value="">Добавить компонент…</option>
-                      {catalog
-                        .filter((row) => row.id !== item.id && row.item_type !== 'service' && !isBomType(row.item_type) && !kitParts.some((p) => p.id === row.id))
-                        .slice(0, 400)
-                        .map((row) => (
-                          <option key={row.id} value={row.id}>{row.name}{row.sku ? ` · ${row.sku}` : ''}</option>
-                        ))}
-                    </select>
-                    <input
-                      type="number"
-                      min={1}
-                      value={kitQty}
-                      onChange={(e) => setKitQty(Math.max(1, Number(e.target.value) || 1))}
-                      style={{ width: 72 }}
-                      title="Количество на 1 упаковку/набор/комплект"
-                    />
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      disabled={!kitPick}
-                      onClick={async () => {
-                        try {
-                          setKitParts(await (window as any).api.upsertKitComponent(item.id, Number(kitPick), kitQty, { scrap_pct: 0, bom_version_id: bomVersionId || undefined }));
-                          setKitPick('');
-                          setKitQty(1);
-                          onNotice('Компонент добавлен');
-                          if (bomVersionId) setBomVersions(await (window as any).api.listBomVersions(item.id) || bomVersions);
-                        } catch (e: any) {
-                          setError(e?.message || 'Не удалось добавить');
-                        }
-                      }}
-                    >
-                      Добавить
-                    </button>
-                  </div>
-                )}
-                <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
-                  <div className="section-label">Техоперации · нормы времени</div>
-                  <p className="subtext">
-                    Маршрут изготовления для версии BOM. Нормы (мин) подтягиваются в заказ-наряд кнопкой «Из спецификации».
-                    {techOps.length > 0
-                      ? ` Сумма норм: ${techOps.reduce((s, o) => s + (Number(o.norm_minutes) || 0), 0)} мин.`
-                      : ''}
-                  </p>
-                  {techOps.map((op) => (
-                    <div key={op.id} className="wizard-stock-row" style={{ marginTop: 4 }}>
-                      <span>
-                        {op.title}
-                        <small className="subtext">
-                          {Number(op.norm_minutes) || 0} мин
-                          {op.workplace ? ` · ${op.workplace}` : ''}
-                        </small>
-                      </span>
-                      {canEdit && (
-                        <button
-                          type="button"
-                          className="btn btn-text"
-                          onClick={async () => {
-                            try {
-                              setTechOps(await (window as any).api.deleteTechOperation(op.id) || []);
-                            } catch (err: any) {
-                              setError(err?.message || 'Не удалось удалить');
-                            }
-                          }}
-                        >
-                          Убрать
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                  {canEdit && (
-                    <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                      <input
-                        placeholder="Операция (пайка, сборка, ОТК…)"
-                        value={techTitle}
-                        onChange={(e) => setTechTitle(e.target.value)}
-                        style={{ flex: '1 1 180px' }}
-                      />
-                      <input
-                        type="number"
-                        min={0}
-                        step={1}
-                        value={techMinutes}
-                        onChange={(e) => setTechMinutes(Math.max(0, Number(e.target.value) || 0))}
-                        style={{ width: 72 }}
-                        title="Норма, мин"
-                      />
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        disabled={!techTitle.trim() || !bomVersionId}
-                        onClick={async () => {
-                          try {
-                            await (window as any).api.saveTechOperation({
-                              kit_item_id: item.id,
-                              bom_version_id: bomVersionId || undefined,
-                              title: techTitle.trim(),
-                              norm_minutes: techMinutes,
-                            });
-                            setTechOps(await (window as any).api.listTechOperations(item.id, bomVersionId || undefined) || []);
-                            setTechTitle('');
-                            onNotice('Техоперация добавлена');
-                          } catch (err: any) {
-                            setError(err?.message || 'Не удалось сохранить');
-                          }
-                        }}
-                      >
-                        + операция
-                      </button>
-                    </div>
-                  )}
-                </div>
-
-                {kitParts.length > 0 && onHand > 0 && (
-                  <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-                    <div className="section-label">Разобрать на остатке</div>
-                    <p className="subtext">
-                      Списать упаковки с ячейки и оприходовать штуки. Цена карточки упаковки не меняется.
-                      {item.cost_price != null && Number(unpackContentQty || kitParts.reduce((s, p) => s + Number(p.quantity), 0)) > 0
-                        ? ` Себестоимость шт ≈ ${(Number(item.cost_price) / Number(unpackContentQty || kitParts.reduce((s, p) => s + Number(p.quantity), 0))).toLocaleString('ru-RU', { maximumFractionDigits: 4 })} ${symbol}`
-                        : ''}
-                    </p>
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                      <select
-                        value={unpackLocId}
-                        onChange={(e) => setUnpackLocId(e.target.value)}
-                        style={{ minWidth: 160 }}
-                      >
-                        <option value="">Ячейка…</option>
-                        {(item.stock || [])
-                          .filter((s: any) => Number(s.on_hand ?? s.quantity ?? 0) > 0)
-                          .map((s: any) => (
-                            <option key={s.id} value={s.id}>
-                              {s.name} ({s.on_hand ?? s.quantity})
-                            </option>
-                          ))}
-                      </select>
-                      <input
-                        type="number"
-                        min={1}
-                        style={{ width: 72 }}
-                        value={unpackQty}
-                        onChange={(e) => setUnpackQty(Math.max(1, Number(e.target.value) || 1))}
-                        title="Сколько упаковок разобрать"
-                      />
-                      <input
-                        type="number"
-                        min={1}
-                        style={{ width: 88 }}
-                        value={unpackContentQty}
-                        onChange={(e) => setUnpackContentQty(e.target.value)}
-                        placeholder={`шт в уп. (${kitParts.reduce((s, p) => s + Number(p.quantity), 0) || '…'})`}
-                        title="Фактическое кол-во штук в одной упаковке"
-                      />
-                      <button
-                        type="button"
-                        className="btn btn-secondary"
-                        disabled={unpackBusy || !unpackLocId || !(unpackQty > 0)}
-                        onClick={async () => {
-                          setUnpackBusy(true);
-                          try {
-                            const result = await (window as any).api.unpackPackStock({
-                              item_id: item.id,
-                              location_id: Number(unpackLocId),
-                              quantity: unpackQty,
-                              content_qty: unpackContentQty === '' ? undefined : Number(unpackContentQty),
-                            });
-                            onNotice(`Разобрано ${result.pack_qty} уп. → ${result.pieces} шт${result.piece_cost != null ? ` · ${Number(result.piece_cost).toLocaleString('ru-RU', { maximumFractionDigits: 4 })} ${symbol}/шт` : ''}`);
-                            await reloadItem(item.id);
-                            onChanged();
-                            setError('');
-                          } catch (e: any) {
-                            setError(e?.message || 'Не удалось разобрать');
-                          } finally {
-                            setUnpackBusy(false);
-                          }
-                        }}
-                      >
-                        Разобрать
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
+            <ItemBomSection
+              item={item}
+              form={form}
+              canEdit={canEdit}
+              kitParts={kitParts}
+              bomVersions={bomVersions}
+              bomVersionId={bomVersionId}
+              setBomVersionId={setBomVersionId}
+              setKitParts={setKitParts}
+              setTechOps={setTechOps}
+              setBomVersions={setBomVersions}
+              techOps={techOps}
+              techTitle={techTitle}
+              setTechTitle={setTechTitle}
+              techMinutes={techMinutes}
+              setTechMinutes={setTechMinutes}
+              catalog={catalog}
+              kitPick={kitPick}
+              setKitPick={setKitPick}
+              kitQty={kitQty}
+              setKitQty={setKitQty}
+              unpackLocId={unpackLocId}
+              setUnpackLocId={setUnpackLocId}
+              unpackQty={unpackQty}
+              setUnpackQty={setUnpackQty}
+              unpackContentQty={unpackContentQty}
+              setUnpackContentQty={setUnpackContentQty}
+              unpackBusy={unpackBusy}
+              setUnpackBusy={setUnpackBusy}
+              onHand={onHand}
+              symbol={symbol}
+              setError={setError}
+              onNotice={onNotice}
+              reloadItem={reloadItem}
+              onChanged={onChanged}
+            />
             <div className="wizard-stock" style={{ marginTop: 12 }}>
               <div className="section-label">Характеристики</div>
               {chars.length === 0 && <p className="subtext">Свойства не заданы (цвет, размер, материал…).</p>}
@@ -1443,571 +1038,59 @@ export default function ItemDialog({
         </FloatingWidget>
       )}
 
-      {panels.has('edit') && (
-        <FloatingWidget
-          title={receipt ? 'Оприходование товара' : item ? `Редактирование: ${item.name || form.name || 'товар'}` : 'Новый товар'}
-          open
-          onClose={closeEditOrDialog}
-          width={640}
-          zIndex={1750}
-          initialX={editPos.x}
-          initialY={editPos.y}
-        >
-          <form onSubmit={save}>
-            <p className="subtext" style={{ marginTop: 0 }}>
-              {receipt ? 'Добавьте количество в выбранную ячейку.' : 'Основные данные, штрихкоды и адрес хранения'}
-            </p>
-            <div className="form-grid">
-              {!item && (
-                <label>Шаблон
-                  <select defaultValue="" onChange={(event) => {
-                    const template = templates.find((entry) => String(entry.id) === event.target.value);
-                    if (template) setForm((current) => ({ ...current, category: template.category || '', min_stock: template.min_stock || 0, sku: template.sku_prefix || '' }));
-                  }}>
-                    <option value="">Без шаблона</option>
-                    {templates.map((template) => <option key={template.id} value={template.id}>{template.name}</option>)}
-                  </select>
-                </label>
-              )}
-              <div className="barcode-list">
-                <div className="section-label">Штрихкоды товара (необязательно, может быть несколько)</div>
-                {!barcodes.some((code) => code.trim()) && <span className="item-unknown-status">Еще не определен · штрихкод не назначен</span>}
-                {barcodes.map((code, index) => (
-                  <div className="barcode-row" key={index}>
-                    <input value={code} onChange={(event) => updateBarcode(index, event.target.value)} placeholder={`Штрихкод ${index + 1}${index === 0 ? ' (основной)' : ''}`} autoFocus={index === 0 && !code} />
-                    {index === 0 && code.trim() && <span className="barcode-primary">основной</span>}
-                    {barcodes.length > 1 && <button type="button" className="btn btn-danger" onClick={() => removeBarcode(index)}>Убрать</button>}
-                  </div>
-                ))}
-                <button type="button" className="btn-barcode-add" onClick={addBarcode}>Добавить еще штрихкод</button>
-              </div>
-              <label>Рабочее название<input value={form.name} onChange={(event) => update('name', event.target.value)} /></label>
-              <label>Наименование для печати<input value={form.print_name} onChange={(event) => update('print_name', event.target.value)} placeholder="Если пусто, используется рабочее название" /></label>
-              <label className="field-wide">Описание<textarea value={form.description} onChange={(event) => update('description', event.target.value)} /></label>
-              <label>Артикул
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <input value={form.sku} onChange={(event) => update('sku', event.target.value)} style={{ flex: 1 }} />
-                  <button type="button" className="btn btn-secondary" onClick={generateSku} title="Сгенерировать по категории">Создать</button>
-                </div>
-                {skuWarning && <span className="form-error" style={{ display: 'block', marginTop: 6 }}>{skuWarning}</span>}
-              </label>
-              <CategoryPicker
-                value={form.category}
-                onChange={(name) => {
-                  const selected = categories.find((entry) => entry.name === name);
-                  setForm((current) => {
-                    const next = { ...current, category: name };
-                    if (!item && selected) return applyCategoryTemplateToForm(next, selected, categories, true);
-                    return next;
-                  });
-                }}
-              />
-              {form.category && (
-                <div className="field-wide" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => {
-                      const selected = categories.find((entry) => entry.name === form.category);
-                      if (!selected) return;
-                      setForm((current) => applyCategoryTemplateToForm(current, selected, categories, false));
-                    }}
-                  >
-                    Заполнить из шаблона категории
-                  </button>
-                  <span className="subtext">Пустые поля — из категории и родителей</span>
-                </div>
-              )}
-              <label>Единица измерения<select value={form.unit_id} onChange={(event) => update('unit_id', event.target.value)}><option value="">Выберите единицу</option>{units.map((u) => <option value={u.id} key={u.id}>{u.name} ({u.symbol})</option>)}</select></label>
-              <label>Тип номенклатуры
-                <select value={form.item_type} onChange={(event) => {
-                  const next = event.target.value;
-                  update('item_type', next);
-                  if (isBomType(next)) update('price_basis', 'unit');
-                }}>
-                  <option value="product">Товар</option>
-                  <option value="service">Услуга</option>
-                  <option value="pack">Упаковка (пачка / пакет)</option>
-                  <option value="set">Набор</option>
-                  <option value="kit">Комплект</option>
-                </select>
-              </label>
-              {isBomType(form.item_type) && (
-                <div className="field-wide subtext">
-                  Упаковка, набор и комплект продаются целиком по фикс. цене. Состав задаётся на карточке — комплектация списывает компоненты.
-                </div>
-              )}
-              {form.item_type !== 'service' && (
-                <>
-                  <label className="field-wide" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <input
-                      type="checkbox"
-                      checked={Boolean(form.track_lots)}
-                      onChange={(e) => update('track_lots', e.target.checked)}
-                    />
-                    Партионный учёт (номер партии / срок годности)
-                  </label>
-                  {form.track_lots && (
-                    <label>Политика списания
-                      <select value={form.lot_policy} onChange={(e) => update('lot_policy', e.target.value)}>
-                        <option value="fifo">FIFO — сначала старые поступления</option>
-                        <option value="fefo">FEFO — сначала с ближайшим сроком</option>
-                        <option value="none">Вручную (без автоподбора)</option>
-                      </select>
-                    </label>
-                  )}
-                  <label className="field-wide" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <input
-                      type="checkbox"
-                      checked={Boolean(form.track_serials)}
-                      onChange={(e) => update('track_serials', e.target.checked)}
-                    />
-                    Серийные номера (1 серия = 1 ед. учёта)
-                  </label>
-                </>
-              )}
-              {!isBomType(form.item_type) ? (
-                <>
-                  <label>Режим цены
-                    <select value={form.price_basis} onChange={(event) => update('price_basis', event.target.value)}>
-                      <option value="unit">За 1 шт (обычный)</option>
-                      <option value="package">Упаковочная закупка</option>
-                    </select>
-                  </label>
-                  {form.price_basis === 'package' && (
-                    <div className="field-wide subtext">
-                      Одна карточка: в полях ниже — цена за упаковку (как у поставщика), остаток и расход — в штуках.
-                      При приёмке PO «1 уп.» разворачивается в N шт. Кол-во в пачке можно уточнить на каждой поставке.
-                    </div>
-                  )}
-                  <label>{form.price_basis === 'package' ? 'Шт в упаковке' : 'Кратность упаковки'}
-                    <input
-                      type="number"
-                      min="1"
-                      value={form.package_qty}
-                      onChange={(event) => update('package_qty', event.target.value)}
-                      placeholder={form.price_basis === 'package' ? 'Напр. 150' : 'Необязательно'}
-                    />
-                  </label>
-                </>
-              ) : (
-                <label>Ед. в составе (справочно)<input type="number" min="1" value={form.package_qty} onChange={(event) => update('package_qty', event.target.value)} placeholder="Сколько шт внутри" /></label>
-              )}
-              <label>Цена продажи{!isBomType(form.item_type) && form.price_basis === 'package' ? ' (за уп.)' : isBomType(form.item_type) ? ' (фикс. за карточку)' : ''}
-                <input type="number" min="0" step="0.01" value={form.sale_price} onChange={(event) => update('sale_price', event.target.value)} placeholder="0,00" />
-              </label>
-              <label>Учетная цена{!isBomType(form.item_type) && form.price_basis === 'package' ? ' (за уп. закупки)' : ''}
-                <input type="number" min="0" step="0.01" value={form.cost_price} onChange={(event) => update('cost_price', event.target.value)} placeholder="0,00" />
-              </label>
-              {(formUnitSale != null || formUnitCost != null) && !isBomType(form.item_type) && (
-                <div className="field-wide subtext" style={{ marginTop: -4 }}>
-                  {form.price_basis === 'package' && formPackQty <= 1
-                    ? 'Для цены за упаковку укажите кратность больше 1 (сколько шт в пакете).'
-                    : (
-                      <>
-                        В учёте и документах:
-                        {formUnitSale != null ? ` ${formUnitSale.toLocaleString('ru-RU', { maximumFractionDigits: 4 })} ${symbol}/${units.find((u) => String(u.id) === form.unit_id)?.symbol || 'шт'}` : ''}
-                        {formUnitSale != null && formUnitCost != null ? ' · ' : ''}
-                        {formUnitCost != null ? `учётная ${formUnitCost.toLocaleString('ru-RU', { maximumFractionDigits: 4 })} ${symbol}` : ''}
-                        {formPackBasis ? ` (упаковка ${formPackQty} шт)` : ''}
-                      </>
-                    )}
-                </div>
-              )}
-              {isBomType(form.item_type) && (
-                <div className="field-wide subtext">Цена выше — за одну упаковку/набор/комплект целиком, без деления на штуки внутри.</div>
-              )}
-              <label>Происхождение / поставщик<input value={form.origin} onChange={(event) => update('origin', event.target.value)} placeholder="Поставщик, страна или заказ" /></label>
-              <label>Артикул поставщика<input value={form.supplier_sku} onChange={(event) => update('supplier_sku', event.target.value)} placeholder="Код у поставщика" /></label>
-              <label>Ссылка на закупку<input value={form.purchase_url} onChange={(event) => update('purchase_url', event.target.value)} placeholder="https://…" /></label>
-              <label>Срок поставки, дни<input type="number" min="0" value={form.lead_time_days} onChange={(event) => update('lead_time_days', event.target.value)} placeholder="14" /></label>
-              <label>Минимальная партия<input type="number" min="0" value={form.moq} onChange={(event) => update('moq', event.target.value)} placeholder="20" /></label>
-              <label>Кратность заказа<input type="number" min="1" value={form.pack_multiple} onChange={(event) => update('pack_multiple', event.target.value)} placeholder="Как в упаковке" /></label>
-              <label>Производитель<input value={form.manufacturer} onChange={(event) => update('manufacturer', event.target.value)} placeholder="Завод / юрлицо" /></label>
-              <label>Бренд<input value={form.brand} onChange={(event) => update('brand', event.target.value)} placeholder="Торговая марка" list="item-brand-hints" /></label>
-              <datalist id="item-brand-hints">
-                {Array.from(new Set(catalog.map((row: any) => String(row.brand || '').trim()).filter(Boolean))).slice(0, 40).map((name) => (
-                  <option key={name} value={name} />
-                ))}
-              </datalist>
-              <label>Вес, г<input type="number" min="0" step="0.01" value={form.weight_g} onChange={(event) => update('weight_g', event.target.value)} placeholder="0" /></label>
-              <label className="field-wide">Условия хранения<textarea value={form.storage_note} onChange={(event) => update('storage_note', event.target.value)} placeholder="Температура, влажность, особые требования" /></label>
-              <label>Минимальный остаток<input type="number" min="0" value={form.min_stock} onChange={(event) => update('min_stock', event.target.value)} /></label>
-              <label>Точка заказа<input type="number" min="0" value={form.reorder_point} onChange={(event) => update('reorder_point', event.target.value)} placeholder="Когда заказывать" title="При остатке ≤ точки заказа позиция попадает в пополнение" /></label>
-              <label>Максимальный остаток<input type="number" min="0" value={form.max_stock} onChange={(event) => update('max_stock', event.target.value)} placeholder="Необязательно" /></label>
-              <label>Ячейка хранения<select value={form.location_id} onChange={(event) => update('location_id', event.target.value)}><option value="">{receipt ? 'Выберите ячейку' : 'Без изменения'}</option>{locations.map((location) => <option key={location.id} value={location.id}>{location.name} ({location.barcode})</option>)}</select></label>
-              <label>{receipt ? 'Количество к приемке' : 'Количество в ячейке'} ({units.find((u) => String(u.id) === form.unit_id)?.symbol || 'шт.'})<input type="number" min="0" value={form.quantity} onChange={(event) => update('quantity', event.target.value)} /></label>
-              {customFields.length > 0 && (
-                <>
-                  <div className="field-wide section-label" style={{ marginTop: 8 }}>Доп. поля</div>
-                  {customFields.map((field) => {
-                    const key = String(field.field_key);
-                    const value = customValues[key] ?? '';
-                    const setValue = (next: string) => setCustomValues((current) => ({ ...current, [key]: next }));
-                    let options: string[] = [];
-                    try { options = JSON.parse(field.options_json || '[]'); } catch { options = []; }
-                    if (field.field_type === 'formula') {
-                      return (
-                        <label key={field.id} title={field.formula || ''}>
-                          {field.label}
-                          <input type="text" value={value} readOnly disabled placeholder="—" />
-                          <span className="subtext">= {field.formula || '—'}</span>
-                        </label>
-                      );
-                    }
-                    if (field.field_type === 'bool') {
-                      return (
-                        <label key={field.id} className="field-wide" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <input type="checkbox" checked={value === '1'} onChange={(e) => setValue(e.target.checked ? '1' : '0')} />
-                          {field.label}{field.required ? ' *' : ''}
-                        </label>
-                      );
-                    }
-                    if (field.field_type === 'select') {
-                      return (
-                        <label key={field.id}>{field.label}{field.required ? ' *' : ''}
-                          <select value={value} onChange={(e) => setValue(e.target.value)} required={Boolean(field.required)}>
-                            <option value="">—</option>
-                            {options.map((opt) => <option key={opt} value={opt}>{opt}</option>)}
-                          </select>
-                        </label>
-                      );
-                    }
-                    return (
-                      <label key={field.id}>{field.label}{field.required ? ' *' : ''}
-                        <input
-                          type={field.field_type === 'number' ? 'number' : field.field_type === 'date' ? 'date' : 'text'}
-                          value={value}
-                          onChange={(e) => setValue(e.target.value)}
-                          required={Boolean(field.required)}
-                        />
-                      </label>
-                    );
-                  })}
-                </>
-              )}
-            </div>
-            {item?.id && (
-              <div className="photo-panel">
-                <div className="section-label">Фотографии товара</div>
-                <div className="photo-grid">
-                  {photos.map((photo) => (
-                    <div className="photo-tile" key={photo.id}>
-                      <button type="button" className="photo-tile-btn" title="Открыть крупно" onClick={() => setPhotoPreview(photo.data_url)}>
-                        <img src={photo.data_url} alt={form.name} />
-                      </button>
-                      <button
-                        type="button"
-                        className="photo-remove"
-                        title="Удалить"
-                        onClick={async () => {
-                          if (!window.confirm('Удалить фотографию?')) return;
-                          await (window as any).api.deleteItemPhoto(photo.id);
-                          setPhotos(await (window as any).api.getItemPhotos(item.id));
-                          onChanged();
-                        }}
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    className="photo-add"
-                    onClick={async () => {
-                      const photo = await (window as any).api.addItemPhoto(item.id);
-                      if (photo) {
-                        setPhotos(await (window as any).api.getItemPhotos(item.id));
-                        onChanged();
-                      }
-                    }}
-                  >
-                    Добавить фото
-                  </button>
-                </div>
-              </div>
-            )}
-            {error && <div className="form-error">{error}</div>}
-            <div className="modal-actions">
-              <button type="button" className="btn btn-text" onClick={closeEditOrDialog}>Отмена</button>
-              <button className="btn btn-primary" type="submit">Сохранить</button>
-            </div>
-          </form>
-        </FloatingWidget>
-      )}
-
-      {panels.has('condition') && item && (
-        <FloatingWidget
-          title={`Состояние: ${item.name}`}
-          open
-          onClose={() => closePanel('condition')}
-          width={520}
-          zIndex={1760}
-          initialX={offsetFor('condition', 2).x}
-          initialY={offsetFor('condition', 2).y}
-        >
-          <form onSubmit={saveConditions}>
-            <p className="subtext" style={{ marginTop: 0 }}>
-              Физический остаток: <strong>{conditions.on_hand} {unit}</strong>. Сумма состояний должна совпадать. В проекты попадает только «Исправен».
-            </p>
-            <div className="condition-grid">
-              {([['ok', 'Исправен'], ['check', 'На проверке'], ['bad', 'Неисправен'], ['repair', 'На ремонте'], ['scrap', 'Списан']] as [string, string][]).map(([key, label]) => (
-                <label key={key}>{label}
-                  <input type="number" min="0" value={conditions[key] || 0} onChange={(e) => setConditions((c: any) => ({ ...c, [key]: Number(e.target.value) || 0 }))} />
-                </label>
-              ))}
-            </div>
-            {error && <div className="form-error">{error}</div>}
-            <div className="modal-actions">
-              <button type="button" className="btn btn-secondary" onClick={() => closePanel('condition')}>Отмена</button>
-              <button className="btn btn-primary">Сохранить</button>
-            </div>
-          </form>
-        </FloatingWidget>
-      )}
-
-      {panels.has('ledger') && item && (
-        <FloatingWidget
-          title={`Журнал: ${item.name}`}
-          open
-          onClose={() => closePanel('ledger')}
-          width={860}
-          zIndex={1760}
-          initialX={offsetFor('ledger', 2).x}
-          initialY={offsetFor('ledger', 2).y}
-        >
-          <p className="subtext" style={{ marginTop: 0 }}>
-            Текущий остаток: <strong>{ledger?.current ?? item.on_hand ?? 0} {unit}</strong>
-          </p>
-          <div className="item-ledger-summary">
-            <div><span>Приход</span><strong>{ledger?.summary?.in || 0}</strong></div>
-            <div><span>Расход</span><strong>{ledger?.summary?.out || 0}</strong></div>
-            <div><span>Перемещение</span><strong>{ledger?.summary?.move || 0}</strong></div>
-            <div><span>Корректировки</span><strong>{ledger?.summary?.adjustment || 0}</strong></div>
-            <div><span>Сейчас</span><strong>{ledger?.current ?? 0}</strong></div>
-          </div>
-          <div className="filter-row" style={{ padding: '0 0 12px' }}>
-            {([['', 'Все типы'], ['in', 'Приход'], ['out', 'Расход'], ['move', 'Перемещение']] as [string, string][]).map(([value, label]) => (
-              <button key={value || 'all'} type="button" className={`filter-chip ${ledgerFilter.type === value ? 'active' : ''}`} onClick={() => setLedgerFilter((current) => ({ ...current, type: value }))}>{label}</button>
-            ))}
-          </div>
-          <div className="table-scroll">
-            <table>
-              <thead><tr><th>Дата</th><th>Тип</th><th>Δ</th><th>Баланс</th><th>Причина</th><th>Источник</th><th>Ячейка</th><th>Документ</th></tr></thead>
-              <tbody>
-                {(ledger?.timeline || []).length === 0 && <tr><td colSpan={8} style={{ textAlign: 'center', color: 'var(--muted)' }}>Движений нет</td></tr>}
-                {(ledger?.timeline || []).map((row: any) => (
-                  <tr key={row.id}>
-                    <td>{new Date(row.timestamp).toLocaleString('ru-RU')}</td>
-                    <td><span className={`type-badge ${row.type}`}>{row.type}</span></td>
-                    <td className={row.signed_delta < 0 ? 'negative-difference' : 'positive-difference'}>{row.signed_delta > 0 ? '+' : ''}{row.signed_delta || '·'}</td>
-                    <td><strong>{row.balance_after}</strong></td>
-                    <td>{row.reason || '—'}</td>
-                    <td>{row.source || '—'}</td>
-                    <td>{row.from_location_name && row.to_location_name ? `${row.from_location_name} → ${row.to_location_name}` : (row.location_name || '—')}</td>
-                    <td className="mono">{row.document_ref || row.project_order_no || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </FloatingWidget>
-      )}
-
-      {(panels.has('in') || panels.has('out') || panels.has('move')) && item && (
-        <>
-          {panels.has('in') && (
-            <MovementDialog
-              item={item}
-              action="in"
-              locations={locations}
-              onClose={() => closePanel('in')}
-              onSaved={async () => { closePanel('in'); onChanged(); await reloadItem(item.id); onNotice('Приход выполнен'); }}
-            />
-          )}
-          {panels.has('out') && (
-            <MovementDialog
-              item={item}
-              action="out"
-              locations={locations}
-              onClose={() => closePanel('out')}
-              onSaved={async () => { closePanel('out'); onChanged(); await reloadItem(item.id); onNotice('Расход выполнен'); }}
-            />
-          )}
-          {panels.has('move') && (
-            <MovementDialog
-              item={item}
-              action="move"
-              locations={locations}
-              onClose={() => closePanel('move')}
-              onSaved={async () => { closePanel('move'); onChanged(); await reloadItem(item.id); onNotice('Перемещение выполнено'); }}
-            />
-          )}
-        </>
-      )}
+      <ItemEditForm
+        open={panels.has('edit')}
+        item={item}
+        receipt={receipt}
+        form={form}
+        barcodes={barcodes}
+        templates={templates}
+        categories={categories}
+        units={units}
+        locations={locations}
+        customFields={customFields}
+        customValues={customValues}
+        setCustomValues={setCustomValues}
+        photos={photos}
+        catalog={catalog}
+        skuWarning={skuWarning}
+        error={error}
+        canEdit={canEdit}
+        editPos={editPos}
+        formUnitSale={formUnitSale}
+        formUnitCost={formUnitCost}
+        formPackQty={formPackQty}
+        formPackBasis={formPackBasis}
+        symbol={symbol}
+        closeEditOrDialog={closeEditOrDialog}
+        save={save}
+        setForm={setForm}
+        update={update}
+        updateBarcode={updateBarcode}
+        removeBarcode={removeBarcode}
+        addBarcode={addBarcode}
+        generateSku={generateSku}
+        setPhotoPreview={setPhotoPreview}
+        onChanged={onChanged}
+        setPhotos={setPhotos}
+      />
+      <ItemStockPanels
+        panels={panels}
+        item={item}
+        unit={unit}
+        conditions={conditions}
+        setConditions={setConditions}
+        error={error}
+        saveConditions={saveConditions}
+        closePanel={closePanel}
+        ledger={ledger}
+        ledgerFilter={ledgerFilter}
+        setLedgerFilter={setLedgerFilter}
+        locations={locations}
+        reloadItem={reloadItem}
+        onChanged={onChanged}
+        onNotice={onNotice}
+      />
     </>,
-  );
-}
-
-const OUT_REASONS = [
-  { id: 'USAGE', label: 'Использование / расход' },
-  { id: 'PROJECT', label: 'На проект / сборку' },
-  { id: 'DEFECT', label: 'Брак' },
-  { id: 'LOSS', label: 'Потеря / недостача' },
-  { id: 'MANUAL', label: 'Прочее' },
-];
-
-function MovementDialog({ item, action, locations, onClose, onSaved }: any) {
-  const [locationId, setLocationId] = useState(String(item.stock?.[0]?.id || ''));
-  const [destinationId, setDestinationId] = useState('');
-  const [quantity, setQuantity] = useState(1);
-  const [serialsText, setSerialsText] = useState('');
-  const [outReason, setOutReason] = useState('USAGE');
-  const [outNote, setOutNote] = useState('');
-  const [error, setError] = useState('');
-  const unit = item.unit_symbol || 'шт.';
-  const trackSerials = Boolean(Number(item.track_serials));
-  const selectedStock = (item.stock || []).find((row: any) => String(row.id) === String(locationId));
-  const availableHere = selectedStock
-    ? Number(selectedStock.available ?? Math.max(0, Number(selectedStock.on_hand ?? selectedStock.quantity ?? 0) - Number(selectedStock.reserved || 0)))
-    : Number(item.available ?? 0);
-  const title = action === 'in' ? 'Приход' : action === 'out' ? 'Расход' : 'Перемещение';
-  const pos = offsetFor(action, 2);
-  const serialList = serialsText.split(/[\n,;\t]+/).map((s) => s.trim()).filter(Boolean);
-  const effectiveQty = trackSerials && serialList.length ? serialList.length : quantity;
-
-  const serialOptions = (item.serials_in_stock || []).filter((row: any) =>
-    !locationId || Number(row.location_id) === Number(locationId),
-  );
-
-  async function apply(event: React.FormEvent) {
-    event.preventDefault();
-    try {
-      if (trackSerials && !serialList.length) {
-        throw new Error('Укажите серийные номера (по одному на строку)');
-      }
-      if ((action === 'out' || action === 'move') && effectiveQty > availableHere) {
-        throw new Error(`Доступно только ${availableHere} ${unit} (с учётом резерва)`);
-      }
-      if (action === 'move') {
-        if (!destinationId) throw new Error('Выберите ячейку назначения');
-        if (!window.confirm(`Переместить ${effectiveQty} ${unit} товара «${item.name}»?`)) return;
-        await (window as any).api.moveInventory({
-          item_id: item.id,
-          from_location_id: locationId,
-          to_location_id: destinationId,
-          quantity: effectiveQty,
-          serials: trackSerials ? serialList : undefined,
-        });
-      } else {
-        if (action === 'out' && !window.confirm(`Списать ${effectiveQty} ${unit} товара «${item.name}»?`)) return;
-        const reasonLabel = OUT_REASONS.find((r) => r.id === outReason)?.label || outReason;
-        const outComment = [reasonLabel, outNote.trim()].filter(Boolean).join(' · ') || 'Расход';
-        await (window as any).api.adjustInventory({
-          item_id: item.id,
-          location_id: locationId,
-          delta: action === 'in' ? effectiveQty : -effectiveQty,
-          comment: action === 'in' ? 'Приход из wizard' : outComment,
-          reason: action === 'out' ? outReason : (action === 'in' ? 'MANUAL' : undefined),
-          serials: trackSerials ? serialList : undefined,
-        });
-      }
-      await onSaved();
-    } catch (movementError: any) {
-      setError(movementError?.message || 'Операция не выполнена');
-    }
-  }
-
-  return (
-    <FloatingWidget title={`${title}: ${item.name}`} open onClose={onClose} width={480} zIndex={1780} initialX={pos.x} initialY={pos.y}>
-      <form onSubmit={apply}>
-        {(action === 'out' || action === 'move') && <p className="subtext" style={{ marginTop: 0 }}>Доступно в ячейке: {availableHere} {unit}</p>}
-        {trackSerials && <p className="subtext" style={{ marginTop: 0 }}>Товар с серийными номерами — кол-во = числу S/N.</p>}
-        <div className="form-grid">
-          <label>{action === 'move' ? 'Из ячейки' : 'Ячейка'}
-            <select value={locationId} onChange={(event) => setLocationId(event.target.value)}>
-              <option value="">Выберите ячейку</option>
-              {locations.map((location: any) => <option key={location.id} value={location.id}>{location.name}</option>)}
-            </select>
-          </label>
-          {action === 'move' && (
-            <label>В ячейку
-              <select value={destinationId} onChange={(event) => setDestinationId(event.target.value)}>
-                <option value="">Выберите ячейку</option>
-                {locations.filter((location: any) => String(location.id) !== locationId).map((location: any) => (
-                  <option key={location.id} value={location.id}>{location.name}</option>
-                ))}
-              </select>
-            </label>
-          )}
-          <label>Количество ({unit})
-            <input
-              type="number"
-              min="1"
-              max={action === 'in' ? undefined : availableHere || undefined}
-              value={effectiveQty}
-              disabled={trackSerials}
-              title={trackSerials ? 'Кол-во = числу серий' : undefined}
-              onChange={(event) => setQuantity(Number(event.target.value))}
-            />
-          </label>
-          {action === 'out' && (
-            <>
-              <label>Причина расхода
-                <select value={outReason} onChange={(e) => setOutReason(e.target.value)}>
-                  {OUT_REASONS.map((row) => <option key={row.id} value={row.id}>{row.label}</option>)}
-                </select>
-              </label>
-              <label className="field-wide">Комментарий
-                <input value={outNote} onChange={(e) => setOutNote(e.target.value)} placeholder="проект, тест, подарок…" />
-              </label>
-            </>
-          )}
-          {trackSerials && (
-            <label style={{ gridColumn: '1 / -1' }}>
-              Серийные номера
-              <textarea
-                rows={4}
-                value={serialsText}
-                placeholder="По одному S/N на строку"
-                onChange={(e) => {
-                  const text = e.target.value;
-                  setSerialsText(text);
-                  const count = text.split(/[\n,;\t]+/).map((s) => s.trim()).filter(Boolean).length;
-                  if (count > 0) setQuantity(count);
-                }}
-              />
-            </label>
-          )}
-          {trackSerials && (action === 'out' || action === 'move') && serialOptions.length > 0 && (
-            <label style={{ gridColumn: '1 / -1' }}>
-              Добавить из остатка ячейки
-              <select
-                value=""
-                onChange={(e) => {
-                  const sn = e.target.value;
-                  if (!sn) return;
-                  const parts = serialsText.split(/[\n,;\t]+/).map((s) => s.trim()).filter(Boolean);
-                  if (parts.includes(sn)) return;
-                  const next = [...parts, sn].join('\n');
-                  setSerialsText(next);
-                  setQuantity(parts.length + 1);
-                }}
-              >
-                <option value="">+ из остатка…</option>
-                {serialOptions.map((row: any) => (
-                  <option key={row.id} value={row.serial_no}>{row.serial_no}</option>
-                ))}
-              </select>
-            </label>
-          )}
-        </div>
-        {error && <div className="form-error">{error}</div>}
-        <div className="modal-actions">
-          <button type="button" className="btn btn-text" onClick={onClose}>Отмена</button>
-          <button className="btn btn-primary">Применить</button>
-        </div>
-      </form>
-    </FloatingWidget>
   );
 }
