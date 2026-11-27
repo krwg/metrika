@@ -1,63 +1,64 @@
 # Native core (Rust / napi-rs)
 
-Phase 0 of the partial Rust core: prove Electron can load a Node-API addon and match TypeScript `normalizeQty`.
-
 ## Layout
 
 | Path | Role |
 | --- | --- |
-| `crates/metrika-core` | Pure Rust library (`ping`, `normalize_qty`) |
+| `crates/metrika-core` | Pure Rust: qty, stock, lots FIFO/FEFO, ledger, transfer (`rusqlite`) |
 | `crates/metrika-napi` | napi-rs `cdylib` + JS loader |
-| `src/main/nativeCore.ts` | Load addon with TS fallback; `METRIKA_CORE_ENGINE` / `core.engine` |
-| `fixtures/golden/normalize_qty.json` | Shared golden cases |
-| `scripts/native-golden-selftest.mjs` | TS vs Rust comparison |
+| `src/main/nativeCore.ts` | Load addon; `METRIKA_CORE_ENGINE` / `core.engine`; Rust stock bridges |
+| `src/main/stock.ts` | Prefers Rust when engine=rust, else TypeScript |
+| `fixtures/golden/normalize_qty.json` | Qty golden cases |
+| `scripts/native-golden-selftest.mjs` | TS vs Rust `normalizeQty` |
+| `scripts/stock-rust-selftest.mjs` | Stock engine smoke via napi |
 
 ## License
 
-Metrika is **GPL-3.0-only**. Linked crate deps for phase 0 are **MIT / Apache-2.0** (`napi`, `napi-derive`, `napi-build`, `serde`) — GPL-compatible. Prefer permissive or GPL-compatible crates for later phases; avoid GPL-incompatible proprietary licenses.
+Metrika is **GPL-3.0-only**. Linked deps: `napi*` / `rusqlite` / `thiserror` — MIT/Apache-2.0 (GPL-compatible).
+
+## Connection / threading (phase 1)
+
+- Electron **main** runs stock IPC synchronously on one JS thread.
+- Rust opens a **short-lived** `rusqlite` connection to `getDatabasePath()` per call, under a process-wide `Mutex`.
+- Do not hold a `better-sqlite3` write transaction open across a Rust stock call.
+- WAL + `foreign_keys=ON` on the Rust connection. Default engine remains **TypeScript** until a later PR flips the default.
 
 ## Prerequisites (Windows)
 
-- Rust toolchain (`rustup`) with `x86_64-pc-windows-msvc`
-- MSVC Build Tools (same as `better-sqlite3` / `serialport`)
-- Node.js 22+ (self-tests use `node:sqlite`)
-- Electron **31** (Node-API; no ABI rebuild required for this addon)
-
-If `cargo`/`napi` fail with **Application Control policy (os error 4551)** (WDAC/AppLocker blocking build-script EXEs under `target/`), allow those paths or build on CI / a less locked-down machine. Unit tests for `metrika-core` (`cargo test -p metrika-core --lib`) often still run.
+- Rust (`x86_64-pc-windows-msvc`), MSVC Build Tools, Node 22+, Electron 31 (Node-API)
+- If local `cargo`/`napi` hits **Application Control (4551)**, build on CI or unlock `target/` build-script EXEs
 
 ## Build
 
 ```powershell
 npm run build:native
-# or release:
 npm run build:native:release
 ```
 
-Outputs under `crates/metrika-napi/`:
-
-- `index.js` / `index.d.ts` — napi platform loader
-- `metrika-napi.win32-x64-msvc.node` — native binary
-
-`electron-rebuild` is **not** required for this Node-API addon. Keep using `npm run rebuild` only for `serialport` / `better-sqlite3`.
-
-Packaged builds include the napi package via `build.files` and unpack `*.node` with `asarUnpack`.
-
 ## Runtime
 
-- Default engine: **TypeScript**
-- Opt into Rust: env `METRIKA_CORE_ENGINE=rust` or org setting `core.engine=rust`
-- If the addon is missing or fails to load, Metrika logs a clear warning and stays on TS
-- Startup: `logNativeCoreStatus()` in main
-- IPC: `core:status` → `{ engine, available, load_error, ping }`
+- Default: **TypeScript**
+- Opt-in: `METRIKA_CORE_ENGINE=rust` or setting `core.engine=rust`
+- Missing addon → warn + TS fallback
+- IPC `core:status`; stock helpers route through `nativeCore` when Rust is selected
 
 ## Tests
 
 ```powershell
-cargo test -p metrika-core
-npm run test:native-golden   # TS always; Rust if built
-npm run test:all             # includes golden
+cargo test -p metrika-core --lib
+npm run test:native-golden
+npm run test:stock-rust
+npm run test:stock
+npm run test:all
 ```
 
-## Electron 31 note
+CI `Native core (Rust)` job builds the addon and requires golden + stock-rust.
 
-napi-rs targets **Node-API** (stable ABI). Build with the host Node toolchain; load inside Electron main. If a future Electron drops N-API support for your target, rebuild against Electron headers — that is out of scope for phase 0.
+## Deferred (still TypeScript)
+
+- `apply_count_delta` / stocktake surplus lots + serials (phase 2 / stocktake)
+- Full document transfer (`postTransferDocument`) — uses TS; Rust covers single-item `transfer_stock`
+
+## Electron 31
+
+Node-API stable ABI; rebuild only if Electron drops N-API for the target.
