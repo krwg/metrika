@@ -37,6 +37,16 @@ flowchart LR
 ```
 src/
   main/          Electron main, DB, IPC, devices
+    database.ts       SQLite connection (open/close/getDb)
+    migrations/       Versioned schema runner (v1→current)
+    stock.ts          Qty / lots / serials / reserves / ledger heal
+    bom.ts            BOM, kits, tech ops, project costing
+    catalogExtras.ts  Analogs, characteristics, barcodes, variants
+    customFields.ts   Custom field defs/values + formulas
+    documentsDb.ts    Doc series, workflow, attachments
+    db.ts             Thin facade: initDatabase + re-exports
+    ipc.ts            Thin registrar → ipcHandlers + ipcModern
+    ipcHandlers.ts    Legacy IPC channel bodies (further domain split TBD)
   renderer/      React UI, pages, i18n
   shared/        Shared types (growing)
 scripts/         Headless e2e self-tests
@@ -48,8 +58,10 @@ docs/            Guides + architecture
 | --- | --- |
 | `src/main/main.ts` | App lifecycle, tray, windows |
 | `src/main/preload.ts` | API for renderer |
-| `src/main/ipc.ts` / `ipcModern.ts` | IPC handlers |
-| `src/main/db.ts` | Schema + SQLite access |
+| `src/main/ipc.ts` | Thin IPC registrar |
+| `src/main/ipcHandlers.ts` / `ipcModern.ts` | IPC handler bodies |
+| `src/main/db.ts` | Facade: init + domain re-exports |
+| `src/main/migrations/applyMigrations.ts` | Schema ladder (`schema_meta`) |
 | `src/main/registry.ts` | Orgs, sessions, ACL |
 | `src/main/scanner.ts` | COM scanner |
 | `src/renderer/App.tsx` | Navigation / workplaces |
@@ -57,7 +69,7 @@ docs/            Guides + architecture
 ## Data
 
 - Registry + per-organization warehouse databases under `%APPDATA%\metrika\`
-- Migrations run at main startup (`schema_meta` version ladder)
+- Migrations run at main startup via `applyMigrations` (`schema_meta` version ladder; hooks for v70 heal / post-migrate cleanup)
 - Export/import is a full accounting snapshot; import writes a safety copy under `backups`
 
 ## IPC and security
