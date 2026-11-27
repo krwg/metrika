@@ -4026,6 +4026,8 @@ export function applyCountDeltaAtLocation(input: {
   document_ref?: string | null;
   serials?: string[] | string | null;
   surplus_lot_id?: number | null;
+  auto_surplus_lot_no?: string | null;
+  skip_serials?: boolean;
 }): { delta: number; previous: number; target: number } {
   const itemId = Number(input.item_id);
   const locationId = Number(input.location_id);
@@ -4046,8 +4048,9 @@ export function applyCountDeltaAtLocation(input: {
   }
   if (delta === 0) return { delta: 0, previous, target };
 
+  const skipSerials = Boolean(input.skip_serials);
   let serials = parseSerialList(input.serials);
-  if (Number(item.track_serials)) {
+  if (Number(item.track_serials) && !skipSerials) {
     const need = Math.abs(delta);
     if (delta > 0) {
       if (serials.length !== need) {
@@ -4064,6 +4067,8 @@ export function applyCountDeltaAtLocation(input: {
       }
       serials = atLoc.slice(0, need).map((row: any) => String(row.serial_no));
     }
+  } else if (skipSerials) {
+    serials = [];
   }
 
   if (delta < 0) {
@@ -4090,7 +4095,18 @@ export function applyCountDeltaAtLocation(input: {
       });
     }
   } else {
-    const lotId = input.surplus_lot_id != null ? normalizeLotId(input.surplus_lot_id) : 0;
+    let lotId = input.surplus_lot_id != null ? normalizeLotId(input.surplus_lot_id) : 0;
+    if (!lotId && Number(item.track_lots)) {
+      const autoLotNo = String(input.auto_surplus_lot_no || '').trim();
+      if (autoLotNo) {
+        const lot = findOrCreateLot({
+          item_id: itemId,
+          lot_no: autoLotNo,
+          note: input.comment || 'Излишек ревизии',
+        });
+        lotId = normalizeLotId(lot.id);
+      }
+    }
     addStockAtLocation(itemId, locationId, delta, lotId);
     if (Number(item.track_serials) && serials.length) {
       receiveSerials({
@@ -4129,7 +4145,6 @@ export function allocateLotsForIssue(
   if (total < qtyNeed) throw new Error(`Недостаточно товара #${itemId} в ячейке (есть ${total}, нужно ${qtyNeed})`);
 
   if (!item?.track_lots) {
-
     const zeroQty = getStockAtLocation(itemId, locationId, 0);
     if (zeroQty >= qtyNeed) return [{ lot_id: 0, quantity: qtyNeed }];
   }

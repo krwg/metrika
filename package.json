@@ -15,7 +15,8 @@
     "test:crm": "node --experimental-sqlite scripts/crm-e2e-selftest.mjs",
     "test:miapi": "node --experimental-sqlite scripts/miapi-e2e-selftest.mjs",
     "test:tsd": "node --experimental-sqlite scripts/tsd-e2e-selftest.mjs",
-    "test:all": "npm run test:crm && npm run test:miapi && npm run test:tsd"
+    "test:stock": "node --experimental-sqlite scripts/stock-e2e-selftest.mjs",
+    "test:all": "npm run test:crm && npm run test:miapi && npm run test:tsd && npm run test:stock"
   },
   "dependencies": {
     "better-sqlite3": "^11.3.0",
