@@ -1,5 +1,6 @@
 use rusqlite::{params, Connection, OptionalExtension};
 
+use crate::dbutil::with_transaction;
 use crate::error::{CoreError, Result};
 
 fn parse_serials(raw: &[String]) -> Vec<String> {
@@ -51,39 +52,39 @@ pub fn receive_serials(
   }
   let _name = require_serial_item(conn, item_id)?;
   let lot = lot_id.filter(|v| *v > 0);
-  let tx = conn.unchecked_transaction()?;
-  for serial in &list {
-    if serial.len() > 128 {
-      return Err(CoreError::msg(format!("Серийный номер слишком длинный: {serial}")));
-    }
-    let existing: Option<(i64, String)> = conn
-      .query_row(
-        "SELECT id, status FROM serial_numbers WHERE item_id = ? AND serial_no = ?",
-        params![item_id, serial],
-        |r| Ok((r.get(0)?, r.get(1)?)),
-      )
-      .optional()?;
-    if let Some((id, status)) = existing {
-      if status == "in_stock" {
-        return Err(CoreError::msg(format!("Серия «{serial}» уже на остатке")));
+  with_transaction(conn, |tx| {
+    for serial in &list {
+      if serial.len() > 128 {
+        return Err(CoreError::msg(format!("Серийный номер слишком длинный: {serial}")));
       }
-      tx.execute(
-        "UPDATE serial_numbers SET
-          status = 'in_stock', location_id = ?, lot_id = ?, document_ref_in = ?, document_ref_out = NULL,
-          issued_at = NULL, received_at = CURRENT_TIMESTAMP, note = COALESCE(?, note)
-         WHERE id = ?",
-        params![location_id, lot, document_ref, note, id],
-      )?;
-    } else {
-      tx.execute(
-        "INSERT INTO serial_numbers (item_id, serial_no, status, location_id, lot_id, document_ref_in, note)
-         VALUES (?, ?, 'in_stock', ?, ?, ?, ?)",
-        params![item_id, serial, location_id, lot, document_ref, note],
-      )?;
+      let existing: Option<(i64, String)> = tx
+        .query_row(
+          "SELECT id, status FROM serial_numbers WHERE item_id = ? AND serial_no = ?",
+          params![item_id, serial],
+          |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?;
+      if let Some((id, status)) = existing {
+        if status == "in_stock" {
+          return Err(CoreError::msg(format!("Серия «{serial}» уже на остатке")));
+        }
+        tx.execute(
+          "UPDATE serial_numbers SET
+            status = 'in_stock', location_id = ?, lot_id = ?, document_ref_in = ?, document_ref_out = NULL,
+            issued_at = NULL, received_at = CURRENT_TIMESTAMP, note = COALESCE(?, note)
+           WHERE id = ?",
+          params![location_id, lot, document_ref, note, id],
+        )?;
+      } else {
+        tx.execute(
+          "INSERT INTO serial_numbers (item_id, serial_no, status, location_id, lot_id, document_ref_in, note)
+           VALUES (?, ?, 'in_stock', ?, ?, ?, ?)",
+          params![item_id, serial, location_id, lot, document_ref, note],
+        )?;
+      }
     }
-  }
-  tx.commit()?;
-  Ok(list)
+    Ok(list.clone())
+  })
 }
 
 pub fn issue_serials(

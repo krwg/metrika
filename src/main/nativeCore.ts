@@ -22,6 +22,9 @@ type NativeAddon = {
   ping: () => string;
   normalizeQty: (value: number, decimalPlaces?: number | null) => number;
   engineId: () => string;
+  openOrgDb?: (dbPath: string) => void;
+  closeOrgDb?: () => void;
+  orgDbPath?: () => string | null;
   getStockAtLocation: (dbPath: string, itemId: number, locationId: number, lotId?: number | null) => number;
   setStockAtLocation: (dbPath: string, itemId: number, locationId: number, quantity: number, lotId?: number | null) => number;
   addStockAtLocation: (dbPath: string, itemId: number, locationId: number, delta: number, lotId?: number | null) => number;
@@ -99,6 +102,28 @@ function preferRust(): boolean {
 export function getNativeLoadError(): string | null {
   tryLoadAddon();
   return loadError;
+}
+
+export function openNativeOrgDb(filePath: string): boolean {
+  const addon = tryLoadAddon();
+  if (!addon?.openOrgDb || !filePath) return false;
+  try {
+    addon.openOrgDb(filePath);
+    return true;
+  } catch (error) {
+    console.warn('[Metrika] native openOrgDb failed:', error);
+    return false;
+  }
+}
+
+export function closeNativeOrgDb(): void {
+  const addon = tryLoadAddon();
+  if (!addon?.closeOrgDb) return;
+  try {
+    addon.closeOrgDb();
+  } catch (error) {
+    console.warn('[Metrika] native closeOrgDb failed:', error);
+  }
 }
 
 export function isNativeCoreAvailable(): boolean {
