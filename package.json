@@ -27,6 +27,7 @@
   "dependencies": {
     "better-sqlite3": "^11.3.0",
     "bwip-js": "^4.11.4",
+    "electron-updater": "^6.8.11",
     "papaparse": "^5.7.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -117,7 +118,15 @@
       "runAfterFinish": true,
       "artifactName": "Metrika-Setup-${version}.${ext}"
     },
-    "forceCodeSigning": false
+    "forceCodeSigning": false,
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "krwg",
+        "repo": "metrika",
+        "releaseType": "release"
+      }
+    ]
   },
   "allowScripts": {
     "@serialport/bindings-cpp@12.0.1": true,

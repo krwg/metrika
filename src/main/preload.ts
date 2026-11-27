@@ -169,6 +169,15 @@ contextBridge.exposeInMainWorld('api', {
 
   getSetting: (key: string, fallback?: string) => ipcRenderer.invoke('settings:get', key, fallback),
   setSetting: (key: string, value: string) => ipcRenderer.invoke('settings:set', key, value),
+  getUpdateStatus: () => ipcRenderer.invoke('update:status'),
+  checkForUpdates: () => ipcRenderer.invoke('update:check'),
+  downloadUpdate: () => ipcRenderer.invoke('update:download'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  onUpdateStatus: (cb: (status: any) => void) => {
+    const listener = (_e: Electron.IpcRendererEvent, status: any) => cb(status);
+    ipcRenderer.on('update:status', listener);
+    return () => ipcRenderer.removeListener('update:status', listener);
+  },
 
   startInventory: (locationId: number) => ipcRenderer.invoke('inventory:start', locationId),
   countInventory: (sessionId: number, itemId: number, quantity?: number) => ipcRenderer.invoke('inventory:count', sessionId, itemId, quantity),
