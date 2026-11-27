@@ -68,9 +68,22 @@ let mainWindow: BrowserWindow | null = null;
 const scanner = new ScannerManager();
 let tray: Tray | null = null;
 let isQuitting = false;
+let suspendedInTray = false;
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 const isDev = process.env.ELECTRON_DEV === '1';
 let keepAliveTimer: NodeJS.Timeout | null = null;
+
+function isCloseToTrayEnabled() {
+  try {
+    if (!getDatabasePath() || !getSession()) return true;
+    const row = getDb().prepare('SELECT value FROM settings WHERE key = ?').get('ui.closeToTray') as { value?: string } | undefined;
+    if (row == null || row.value == null || row.value === '') return true;
+    const v = String(row.value).trim().toLowerCase();
+    return v !== '0' && v !== 'false' && v !== 'off' && v !== 'no';
+  } catch {
+    return true;
+  }
+}
 
 if (!hasSingleInstanceLock) {
   app.quit();
@@ -115,6 +128,7 @@ export function setMainWindowBounds(mode: 'launcher' | 'workspace') {
 
 function ensureMainWindowVisible() {
   if (isQuitting) return;
+  suspendedInTray = false;
   if (!mainWindow || mainWindow.isDestroyed()) {
     createWindow();
     return;
@@ -162,33 +176,32 @@ function createWindow() {
 
   mainWindow.on('close', (event: Electron.Event) => {
     if (isQuitting) return;
+    if (!isCloseToTrayEnabled()) {
+      isQuitting = true;
+      return;
+    }
     event.preventDefault();
+    suspendedInTray = true;
     mainWindow?.hide();
-    setTimeout(() => {
-      if (!isQuitting) ensureMainWindowVisible();
-    }, 120);
   });
 
   mainWindow.on('closed', () => {
     mainWindow = null;
-    if (!isQuitting) {
-      setTimeout(() => {
-        if (!isQuitting && (!mainWindow || mainWindow.isDestroyed())) createWindow();
-      }, 200);
-    }
+    if (isQuitting || suspendedInTray) return;
+    setTimeout(() => {
+      if (!isQuitting && !suspendedInTray && (!mainWindow || mainWindow.isDestroyed())) {
+        createWindow();
+      }
+    }, 200);
   });
 }
 
 function startKeepAlive() {
   if (keepAliveTimer) return;
   keepAliveTimer = setInterval(() => {
-    if (isQuitting) return;
+    if (isQuitting || suspendedInTray) return;
     if (!mainWindow || mainWindow.isDestroyed()) {
       createWindow();
-      return;
-    }
-    if (!mainWindow.isVisible() && !mainWindow.isMinimized()) {
-      mainWindow.show();
     }
   }, 4000);
 }
@@ -335,9 +348,11 @@ app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
     return;
   }
-
+  if (suspendedInTray) return;
   setTimeout(() => {
-    if (!isQuitting && (!mainWindow || mainWindow.isDestroyed())) createWindow();
+    if (!isQuitting && !suspendedInTray && (!mainWindow || mainWindow.isDestroyed())) {
+      createWindow();
+    }
   }, 150);
 });
 
