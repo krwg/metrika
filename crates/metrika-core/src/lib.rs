@@ -1,14 +1,20 @@
 pub mod error;
+pub mod kit;
 pub mod ledger;
 pub mod lots;
 pub mod qty;
+pub mod reserves;
+pub mod serials;
 pub mod stock;
 pub mod transfer;
 
 pub use error::{CoreError, Result};
+pub use kit::kit_component_demand_qty;
 pub use ledger::{insert_ledger, LedgerEntry};
 pub use lots::{allocate_lots_for_issue, LotSlice};
 pub use qty::{normalize_lot_id, normalize_qty};
+pub use reserves::{auto_release_hung_reserves, list_hung_reserve_ids, purge_stale_reservations};
+pub use serials::{issue_serials, receive_serials, transfer_serials};
 pub use stock::{
   add_stock_at_location, decimal_places_for_item, get_reserved_qty, get_stock_at_location,
   normalize_qty_for_item, set_stock_at_location,
