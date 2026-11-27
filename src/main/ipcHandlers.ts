@@ -5585,6 +5585,13 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
     };
   });
 
+  try {
+    const { registerUpdateIpc } = require('./autoUpdate') as typeof import('./autoUpdate');
+    registerUpdateIpc();
+  } catch (error) {
+    console.error('[Metrika] update IPC failed:', error);
+  }
+
   registerModernIpcHandlers();
   } finally {
     (ipcMain as any).handle = originalHandle;
