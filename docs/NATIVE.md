@@ -16,12 +16,15 @@
 
 Metrika is **GPL-3.0-only**. Linked deps: `napi*` / `rusqlite` / `thiserror` — MIT/Apache-2.0 (GPL-compatible).
 
-## Connection / threading (phase 1)
+## Connection / threading
 
 - Electron **main** runs stock IPC synchronously on one JS thread.
-- Rust opens a **short-lived** `rusqlite` connection to `getDatabasePath()` per call, under a process-wide `Mutex`.
-- Do not hold a `better-sqlite3` write transaction open across a Rust stock call.
-- WAL + `foreign_keys=ON` on the Rust connection. Default engine remains **TypeScript** until a later PR flips the default.
+- Rust keeps an **owned** `rusqlite` connection for the current org DB path (`open_org_db` / `close_org_db`), reusing it across calls under a process-wide `Mutex`.
+- Path change (switch org) closes and reopens the owned connection. TS `initDatabase` / `closeDatabase` / `openDatabaseAt` call these hooks.
+- Multi-step writes should use `metrika_core::with_transaction`.
+- Do not hold a `better-sqlite3` write transaction open across a Rust stock call (and the reverse).
+- WAL + `foreign_keys=ON` + busy_timeout on the Rust connection.
+- Default engine remains **TypeScript** until flip-default issue lands.
 
 ## Prerequisites (Windows)
 

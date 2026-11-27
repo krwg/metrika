@@ -1,3 +1,4 @@
+pub mod dbutil;
 pub mod error;
 pub mod kit;
 pub mod ledger;
@@ -8,6 +9,7 @@ pub mod serials;
 pub mod stock;
 pub mod transfer;
 
+pub use dbutil::{configure_connection, with_transaction};
 pub use error::{CoreError, Result};
 pub use kit::kit_component_demand_qty;
 pub use ledger::{insert_ledger, LedgerEntry};
