@@ -18,6 +18,11 @@ export function openDatabaseAt(filePath: string) {
   if (db) {
     try { db.close(); } catch {}
   }
+  try {
+    const { closeNativeOrgDb, openNativeOrgDb } = require('./nativeCore') as typeof import('./nativeCore');
+    closeNativeOrgDb();
+    openNativeOrgDb(filePath);
+  } catch { /* native optional */ }
   dbPath = filePath;
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   db = new Database(dbPath);
@@ -27,6 +32,10 @@ export function openDatabaseAt(filePath: string) {
 }
 
 export function closeDatabase() {
+  try {
+    const { closeNativeOrgDb } = require('./nativeCore') as typeof import('./nativeCore');
+    closeNativeOrgDb();
+  } catch { /* native optional */ }
   if (!db) return;
   try { db.pragma('wal_checkpoint(TRUNCATE)'); } catch {}
   try { db.close(); } catch {}

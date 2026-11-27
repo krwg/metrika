@@ -4,17 +4,43 @@ use napi::bindgen_prelude::*;
 use napi_derive::napi;
 use rusqlite::Connection;
 
-static DB_LOCK: Mutex<()> = Mutex::new(());
+struct OwnedDb {
+  path: String,
+  conn: Connection,
+}
+
+static OWNED: Mutex<Option<OwnedDb>> = Mutex::new(None);
+
+fn lock_owned() -> std::sync::MutexGuard<'static, Option<OwnedDb>> {
+  OWNED
+    .lock()
+    .unwrap_or_else(|e| e.into_inner())
+}
+
+fn ensure_owned(db_path: &str) -> Result<()> {
+  let mut guard = lock_owned();
+  if let Some(cur) = guard.as_ref() {
+    if cur.path == db_path {
+      return Ok(());
+    }
+  }
+  *guard = None;
+  let conn = Connection::open(db_path).map_err(|e| Error::from_reason(e.to_string()))?;
+  metrika_core::configure_connection(&conn).map_err(|e| Error::from_reason(e.to_string()))?;
+  *guard = Some(OwnedDb {
+    path: db_path.to_string(),
+    conn,
+  });
+  Ok(())
+}
 
 fn with_db<T>(db_path: String, f: impl FnOnce(&Connection) -> metrika_core::Result<T>) -> Result<T> {
-  let _guard = DB_LOCK
-    .lock()
-    .map_err(|_| Error::from_reason("database lock poisoned"))?;
-  let conn = Connection::open(db_path).map_err(|e| Error::from_reason(e.to_string()))?;
-  conn
-    .pragma_update(None, "foreign_keys", "ON")
-    .map_err(|e| Error::from_reason(e.to_string()))?;
-  f(&conn).map_err(|e| Error::from_reason(e.to_string()))
+  ensure_owned(&db_path)?;
+  let guard = lock_owned();
+  let owned = guard
+    .as_ref()
+    .ok_or_else(|| Error::from_reason("native database not open"))?;
+  f(&owned.conn).map_err(|e| Error::from_reason(e.to_string()))
 }
 
 #[napi]
@@ -30,6 +56,23 @@ pub fn engine_id() -> String {
 #[napi]
 pub fn normalize_qty(value: f64, decimal_places: Option<i32>) -> f64 {
   metrika_core::normalize_qty(value, decimal_places.unwrap_or(0))
+}
+
+#[napi]
+pub fn open_org_db(db_path: String) -> Result<()> {
+  ensure_owned(&db_path)
+}
+
+#[napi]
+pub fn close_org_db() -> Result<()> {
+  let mut guard = lock_owned();
+  *guard = None;
+  Ok(())
+}
+
+#[napi]
+pub fn org_db_path() -> Option<String> {
+  lock_owned().as_ref().map(|d| d.path.clone())
 }
 
 #[napi(object)]

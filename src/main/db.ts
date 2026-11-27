@@ -37,6 +37,11 @@ export function initDatabase(customPath?: string) {
   }
   dbPath = customPath || path.join(app.getPath('userData'), 'metrika.db');
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  try {
+    const { closeNativeOrgDb, openNativeOrgDb } = require('./nativeCore') as typeof import('./nativeCore');
+    closeNativeOrgDb();
+    openNativeOrgDb(dbPath);
+  } catch { /* native optional */ }
   db = new Database(dbPath);
   db.pragma('foreign_keys = ON');
   db.pragma('journal_mode = WAL');
@@ -464,6 +469,10 @@ export function getDatabasePath() {
 }
 
 export function closeDatabase() {
+  try {
+    const { closeNativeOrgDb } = require('./nativeCore') as typeof import('./nativeCore');
+    closeNativeOrgDb();
+  } catch { /* native optional */ }
   if (!db) return;
   try { db.pragma('wal_checkpoint(TRUNCATE)'); } catch {  }
   try { db.close(); } catch {  }

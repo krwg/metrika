@@ -23,12 +23,8 @@ Done on `main` (see closed issues):
 
 Still open (priority order):
 
-- Split god modules `db.ts` / `ipc.ts` + versioned migrations
-- Partial Rust core (napi-rs) — epic + phases
-- COM scanner device profiles
-- `items:list` pagination / performance
-- Empty-warehouse onboarding polish
-- Renderer module splits
+- Deepen Rust core — epic #45 (owned DB, stocktake/docs, flip default)
+- Optional: analytics phase / further renderer thinning
 
 ## Later (on demand)
 
