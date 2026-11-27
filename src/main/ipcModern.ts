@@ -31,6 +31,8 @@ import {
   setMiapiWebhookSecret,
   startMiapiServer,
   stopMiapiServer,
+  setMiapiLan,
+  setMiapiCorsOrigins,
 } from './miapiServer';
 import * as eventBus from './eventBus';
 import * as plugins from './plugins';
@@ -759,6 +761,20 @@ export function registerModernIpcHandlers() {
     requirePerm('settings');
     const st = setMiapiWebhookSecret(String(secret || ''));
     audit('miapi.webhookSecret', 'miapi');
+    return st;
+  });
+  ipcMain.handle('miapi:setLan', (_e, enabled: boolean) => {
+    registry.requireSession();
+    requirePerm('settings');
+    const st = setMiapiLan(Boolean(enabled));
+    audit('miapi.lan', 'miapi', null, st.lan ? 'lan=1' : 'lan=0');
+    return st;
+  });
+  ipcMain.handle('miapi:setCorsOrigins', (_e, origins: string) => {
+    registry.requireSession();
+    requirePerm('settings');
+    const st = setMiapiCorsOrigins(String(origins || ''));
+    audit('miapi.cors', 'miapi', null, st.cors_origins || '(empty)');
     return st;
   });
   ipcMain.handle('miapi:issueToken', (_e, label?: string) => {
