@@ -214,10 +214,11 @@ npm run dist:win
 
 ```text
 metrika/
+├── .github/            Шаблоны issue/PR, CI, Dependabot
 ├── src/main/           Electron main: БД, IPC, устройства, интеграции
 ├── src/renderer/       React UI, страницы, i18n, темы
-├── scripts/            Headless e2e (*-e2e-selftest.mjs)
-├── docs/               Гайды + ассеты README
+├── scripts/            Headless self-tests (*-selftest.mjs)
+├── docs/               Гайды + ACL + архитектура
 ├── build/              Иконки приложения (ICO / PNG / SVG / tray)
 ├── package.json        Скрипты, Electron Builder (NSIS → Metrika Home)
 └── index.html          Вход Vite
@@ -227,16 +228,16 @@ metrika/
 
 | Горизонт | Фокус |
 | --- | --- |
-| **Сейчас — 0.5 Home** | Стабильный локальный склад, пустой first-run, брендированный установщик, бэкапы, CSV, этикетки |
-| **Дальше** | Канал обновлений, профили COM, более быстрый онбординг пустого склада |
+| **0.5 Home** | Стабильный локальный склад, пустой first-run, брендированный установщик, бэкапы, CSV, этикетки |
+| **0.6 (активно)** | Корректность остатков, ACL, hardening MIAPI/tray, self-tests/CI; далее распил модулей + частичный Rust |
 | **Позже** | Опциональный server-контур портала; богаче печать; честные внешние адаптеры |
 | **Не цели 0.x** | Облачный SaaS как обязательный режим; имитация оператора ЭДО; перепись UI без продуктовой нужды |
 
-Полные заметки: [docs/ROADMAP.md](docs/ROADMAP.md)
+Полные заметки: [docs/ROADMAP.md](docs/ROADMAP.md) · [milestone 0.6](https://github.com/krwg/metrika/milestone/1)
 
 ## Участие
 
-См. [CONTRIBUTING.md](CONTRIBUTING.md). Канонический язык README — английский; при смене структуры синхронизируйте `README.ru.md`.
+См. [CONTRIBUTING.md](CONTRIBUTING.md), [SUPPORT.md](SUPPORT.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). ACL: [docs/ACL.md](docs/ACL.md). Канонический язык README — английский; при смене структуры синхронизируйте `README.ru.md`.
 
 ## Лицензия
 

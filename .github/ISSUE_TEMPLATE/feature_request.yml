@@ -1,0 +1,40 @@
+name: Feature request
+description: Propose an improvement that fits the local-first product
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Metrika Home is offline-first. Cloud SaaS and certified EDO/УКЭП are **not** goals for 0.x — see `docs/ROADMAP.md`.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is hard or missing in daily warehouse work?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: How should it work in the local desktop app?
+    validations:
+      required: true
+  - type: dropdown
+    id: horizon
+    attributes:
+      label: Horizon
+      options:
+        - Core warehouse (catalog, bins, scanner, stocktake)
+        - Analytics / replenishment / print
+        - Local integrations (MIAPI, automation)
+        - Architecture / tests / docs
+        - Unsure
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Optional.

@@ -1,0 +1,69 @@
+name: Bug report
+description: Something in Metrika Home does not work as expected
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve Metrika. Please fill every section you can.
+        Security issues → [private advisory](https://github.com/krwg/metrika/security/advisories/new).
+  - type: input
+    id: version
+    attributes:
+      label: Metrika version
+      description: From package.json / About / installer (e.g. 0.5.0 or main commit).
+      placeholder: 0.5.0
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS
+      description: Windows build (e.g. Windows 11 24H2).
+      placeholder: Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Minimal steps from a fresh or known warehouse state.
+      placeholder: |
+        1. Open org …
+        2. Go to …
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Stock / lots / ledger
+        - Scanner / devices
+        - UI / workspace
+        - Organizations / ACL
+        - MIAPI / integrations
+        - Installer / packaging
+        - Docs
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / screenshots
+      description: Optional console output (no passwords, tokens, or full DB dumps).

@@ -1866,9 +1866,16 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
     requirePerm('inventory');
     const db = getDb();
     const actions = Array.isArray(data.actions) ? data.actions : [];
+    for (const action of actions) {
+      const locationId = Number(action.location_id);
+      if (!locationId) throw new Error('Укажите ячейку в каждой строке пакетной операции');
+      registry.requireLocationAccess(locationId);
+    }
     const apply = db.transaction(() => actions.map((action: any) => {
       const itemId = Number(action.item_id);
       const locationId = Number(action.location_id);
+      assertStockableItem(db, itemId);
+      registry.requireLocationAccess(locationId);
       const rawDelta = Number(action.delta) || 0;
       const delta = rawDelta === 0 ? 0 : (rawDelta > 0
         ? normalizeQtyForItem(itemId, rawDelta)
@@ -1911,6 +1918,7 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
     lines: Array<{ item_id: number; quantity: number }>;
   }) {
     requirePerm('inventory');
+    requirePerm('post_transfer');
     const db = getDb();
     const fromId = Number(data.from_location_id);
     const toId = Number(data.to_location_id);
@@ -2718,9 +2726,21 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
     return { id: sessionId };
   });
   ipcMain.handle('inventory:count', (_e, sessionId: number, itemId: number, quantity = 1) => {
-    getDb().prepare(`INSERT INTO inventory_counts (session_id, item_id, counted_quantity) VALUES (?, ?, ?) ON CONFLICT(session_id, item_id) DO UPDATE SET counted_quantity = counted_quantity + excluded.counted_quantity`).run(sessionId, itemId, quantity);
+    requirePerm('inventory');
+    const db = getDb();
+    const session = db.prepare('SELECT location_id FROM inventory_sessions WHERE id = ? AND status = ?').get(sessionId, 'open') as any;
+    if (!session) throw new Error('Акт ревизии не найден или уже закрыт');
+    registry.requireLocationAccess(Number(session.location_id));
+    db.prepare(`INSERT INTO inventory_counts (session_id, item_id, counted_quantity) VALUES (?, ?, ?) ON CONFLICT(session_id, item_id) DO UPDATE SET counted_quantity = counted_quantity + excluded.counted_quantity`).run(sessionId, itemId, quantity);
   });
-  ipcMain.handle('inventory:compare', (_e, sessionId: number) => getDb().prepare(`SELECT c.item_id, i.name, i.barcode, u.symbol AS unit_symbol, COALESCE(inv.quantity, 0) AS base_quantity, c.counted_quantity, c.counted_quantity - COALESCE(inv.quantity, 0) AS difference FROM inventory_counts c JOIN items i ON i.id = c.item_id LEFT JOIN units u ON u.id = i.unit_id LEFT JOIN inventory inv ON inv.item_id = c.item_id AND inv.location_id = (SELECT location_id FROM inventory_sessions WHERE id = c.session_id) WHERE c.session_id = ? ORDER BY i.name`).all(sessionId));
+  ipcMain.handle('inventory:compare', (_e, sessionId: number) => {
+    requirePerm('inventory');
+    const db = getDb();
+    const session = db.prepare('SELECT location_id FROM inventory_sessions WHERE id = ?').get(sessionId) as any;
+    if (!session) throw new Error('Акт ревизии не найден');
+    registry.requireLocationAccess(Number(session.location_id));
+    return db.prepare(`SELECT c.item_id, i.name, i.barcode, u.symbol AS unit_symbol, COALESCE(inv.quantity, 0) AS base_quantity, c.counted_quantity, c.counted_quantity - COALESCE(inv.quantity, 0) AS difference FROM inventory_counts c JOIN items i ON i.id = c.item_id LEFT JOIN units u ON u.id = i.unit_id LEFT JOIN inventory inv ON inv.item_id = c.item_id AND inv.location_id = (SELECT location_id FROM inventory_sessions WHERE id = c.session_id) WHERE c.session_id = ? ORDER BY i.name`).all(sessionId);
+  });
   ipcMain.handle('inventory:accept', (_e, sessionId: number) => {
     requirePerm('inventory');
     requirePerm('post_revision');
@@ -2781,6 +2801,8 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
 
   ipcMain.handle('inventory:assignStocktake', (_e, locationId: number, counts: Array<{ item_id: number; quantity: number }>) => {
     requirePerm('inventory');
+    requirePerm('post_revision');
+    registry.requireLocationAccess(Number(locationId));
     const db = getDb();
     const location = db.prepare('SELECT id, name FROM locations WHERE id = ?').get(locationId) as any;
     if (!location) throw new Error('Ячейка не найдена');
@@ -3130,7 +3152,6 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
           break;
         }
       }
-      // Списание без ТСД — если заказ уже отмечен скомплектованным / на сборке
       const statusAllows = project.status === 'picked' || project.status === 'assembly';
       if (!fullyScanned && !statusAllows) {
         throw new Error('Отсканируйте полную комплектацию в ТСД или отметьте статус «Скомплектован»');
@@ -3138,6 +3159,7 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
       const allocations = db.prepare('SELECT item_id, location_id, quantity FROM project_reservations WHERE project_id = ?').all(projectId) as any[];
       if (!allocations.length) throw new Error('Резерв проекта не найден. Снимите и повторите резервирование.');
       for (const allocation of allocations) {
+        registry.requireLocationAccess(Number(allocation.location_id));
         const stockQty = getStockAtLocation(allocation.item_id, allocation.location_id);
         if (stockQty < allocation.quantity) {
           throw new Error('Остаток изменился после резервирования. Снимите резерв и зарезервируйте снова.');
@@ -3164,7 +3186,6 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
         if (ok) db.prepare(`UPDATE item_conditions SET quantity = CASE WHEN quantity > ? THEN quantity - ? ELSE 0 END WHERE item_id = ? AND condition = 'ok'`).run(allocation.quantity, allocation.quantity, allocation.item_id);
       }
       db.prepare('DELETE FROM project_reservations WHERE project_id = ?').run(projectId);
-      // Приход готовой продукции, если в заказе указано изделие-результат
       const resultItemId = Number(project.result_item_id || 0);
       const buildQty = Math.max(1, Number(project.build_quantity) || 1);
       if (resultItemId) {
