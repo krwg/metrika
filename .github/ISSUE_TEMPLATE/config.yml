@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security report
+    url: https://github.com/krwg/metrika/security/advisories/new
+    about: Please report vulnerabilities privately — do not open a public issue with exploits.
+  - name: Discussions / questions
+    url: https://github.com/krwg/metrika/issues
+    about: Use a Feature request for product ideas; keep bugs in Bug report.
