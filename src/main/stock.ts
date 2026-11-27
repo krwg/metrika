@@ -2,9 +2,15 @@ import { getDb } from './database';
 import {
   rustAddStockAtLocation,
   rustAllocateLotsForIssue,
+  rustAutoReleaseHungReserves,
+  rustGetReservedQty,
   rustGetStockAtLocation,
   rustInsertLedger,
+  rustIssueSerials,
+  rustPurgeStaleReservations,
+  rustReceiveSerials,
   rustSetStockAtLocation,
+  rustTransferSerials,
   rustTransferStock,
 } from './nativeCore';
 
@@ -240,7 +246,10 @@ export function listHungReserves(staleDays?: number) {
 }
 
 export function autoReleaseHungReserves(staleDays?: number): number {
-  const hung = listHungReserves(staleDays);
+  const days = Math.min(365, Math.max(1, Number(staleDays) || getReserveStaleDays()));
+  const rust = rustAutoReleaseHungReserves(days);
+  if (rust != null) return rust;
+  const hung = listHungReserves(days);
   if (!hung.length) return 0;
   const apply = getDb().transaction(() => {
     let n = 0;
@@ -487,9 +496,11 @@ export function receiveSerials(input: {
   document_ref?: string | null;
   note?: string | null;
 }) {
+  const serials = parseSerialList(input.serials);
+  const rustRecv = rustReceiveSerials({ ...input, serials });
+  if (rustRecv != null) return rustRecv;
   const itemId = Number(input.item_id);
   const locationId = Number(input.location_id);
-  const serials = parseSerialList(input.serials);
   if (!itemId || !locationId) throw new Error('Товар и ячейка обязательны для серий');
   if (!serials.length) throw new Error('Укажите серийные номера');
   const item = getDb().prepare('SELECT id, name, track_serials FROM items WHERE id = ?').get(itemId) as any;
@@ -536,9 +547,11 @@ export function issueSerials(input: {
   serials: string[];
   document_ref?: string | null;
 }) {
+  const serials = parseSerialList(input.serials);
+  const rustIssue = rustIssueSerials({ ...input, serials });
+  if (rustIssue != null) return rustIssue;
   const itemId = Number(input.item_id);
   const locationId = Number(input.location_id);
-  const serials = parseSerialList(input.serials);
   if (!itemId || !locationId) throw new Error('Товар и ячейка обязательны для серий');
   if (!serials.length) throw new Error('Укажите серийные номера к выдаче');
   const item = getDb().prepare('SELECT id, name, track_serials FROM items WHERE id = ?').get(itemId) as any;
@@ -568,10 +581,12 @@ export function transferSerials(input: {
   serials: string[];
   document_ref?: string | null;
 }) {
+  const serials = parseSerialList(input.serials);
+  const rustXfer = rustTransferSerials({ ...input, serials });
+  if (rustXfer != null) return rustXfer;
   const itemId = Number(input.item_id);
   const fromId = Number(input.from_location_id);
   const toId = Number(input.to_location_id);
-  const serials = parseSerialList(input.serials);
   if (!itemId || !fromId || !toId) throw new Error('Товар и ячейки обязательны для серий');
   if (fromId === toId) throw new Error('Ячейки перемещения должны отличаться');
   if (!serials.length) throw new Error('Укажите серийные номера к перемещению');
@@ -624,7 +639,9 @@ export function ensureStockReservesView() {
 }
 
 export function purgeStaleReservations() {
-    const result = getDb().prepare(`
+  const rust = rustPurgeStaleReservations();
+  if (rust != null) return rust;
+  const result = getDb().prepare(`
     DELETE FROM project_reservations
     WHERE project_id IN (
       SELECT id FROM projects
@@ -637,6 +654,8 @@ export function purgeStaleReservations() {
 export const ACTIVE_RESERVE_STATUSES = ['reserved', 'picking', 'picked', 'assembly'] as const;
 
 export function getReservedQty(itemId: number, locationId?: number | null) {
+  const rust = rustGetReservedQty(Number(itemId), locationId === undefined ? null : locationId);
+  if (rust != null) return rust;
   if (locationId != null && Number(locationId) > 0) {
     return Number((getDb().prepare(`SELECT COALESCE(SUM(pr.quantity), 0) AS q
       FROM project_reservations pr

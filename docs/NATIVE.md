@@ -54,10 +54,17 @@ npm run test:all
 
 CI `Native core (Rust)` job builds the addon and requires golden + stock-rust.
 
+## Phase 2 (opt-in via `core.engine=rust`)
+
+- Reserves: `get_reserved_qty`, `purge_stale_reservations`, `auto_release_hung_reserves`
+- Kit: `kit_component_demand_qty` (scrap% × factor)
+- Serials: receive / issue / transfer (error strings match TS)
+
 ## Deferred (still TypeScript)
 
-- `apply_count_delta` / stocktake surplus lots + serials (phase 2 / stocktake)
-- Full document transfer (`postTransferDocument`) — uses TS; Rust covers single-item `transfer_stock`
+- `apply_count_delta` / stocktake surplus-lot creation helpers
+- Full document transfer (`postTransferDocument`); Rust covers single-item `transfer_stock`
+- Full `resolveKitBomLines` / project reserve mutation orchestration
 
 ## Electron 31
 
