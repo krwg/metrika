@@ -71,13 +71,18 @@ jobs:
       - name: Install (no native rebuild)
         run: npm ci --ignore-scripts
 
-      - name: cargo test metrika-core
-        run: cargo test -p metrika-core --lib
-
       - name: Build napi addon
         run: npm run build:native
+
+      - name: cargo test metrika-core
+        run: cargo test -p metrika-core --lib
 
       - name: Golden TS vs Rust
         run: npm run test:native-golden
         env:
           METRIKA_REQUIRE_RUST_GOLDEN: "1"
+
+      - name: Stock engine Rust selftest
+        run: npm run test:stock-rust
+        env:
+          METRIKA_REQUIRE_RUST_STOCK: "1"

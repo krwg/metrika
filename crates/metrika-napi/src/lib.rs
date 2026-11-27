@@ -1,4 +1,21 @@
+use std::sync::Mutex;
+
+use napi::bindgen_prelude::*;
 use napi_derive::napi;
+use rusqlite::Connection;
+
+static DB_LOCK: Mutex<()> = Mutex::new(());
+
+fn with_db<T>(db_path: String, f: impl FnOnce(&Connection) -> metrika_core::Result<T>) -> Result<T> {
+  let _guard = DB_LOCK
+    .lock()
+    .map_err(|_| Error::from_reason("database lock poisoned"))?;
+  let conn = Connection::open(db_path).map_err(|e| Error::from_reason(e.to_string()))?;
+  conn
+    .pragma_update(None, "foreign_keys", "ON")
+    .map_err(|e| Error::from_reason(e.to_string()))?;
+  f(&conn).map_err(|e| Error::from_reason(e.to_string()))
+}
 
 #[napi]
 pub fn ping() -> String {
@@ -6,11 +23,150 @@ pub fn ping() -> String {
 }
 
 #[napi]
+pub fn engine_id() -> String {
+  "rust".to_string()
+}
+
+#[napi]
 pub fn normalize_qty(value: f64, decimal_places: Option<i32>) -> f64 {
   metrika_core::normalize_qty(value, decimal_places.unwrap_or(0))
 }
 
+#[napi(object)]
+pub struct LotSliceJs {
+  #[napi(js_name = "lot_id")]
+  pub lot_id: i64,
+  pub quantity: f64,
+}
+
 #[napi]
-pub fn engine_id() -> String {
-  "rust".to_string()
+pub fn get_stock_at_location(
+  db_path: String,
+  item_id: i64,
+  location_id: i64,
+  lot_id: Option<i64>,
+) -> Result<f64> {
+  with_db(db_path, |conn| {
+    metrika_core::get_stock_at_location(conn, item_id, location_id, lot_id)
+  })
+}
+
+#[napi]
+pub fn set_stock_at_location(
+  db_path: String,
+  item_id: i64,
+  location_id: i64,
+  quantity: f64,
+  lot_id: Option<i64>,
+) -> Result<f64> {
+  with_db(db_path, |conn| {
+    metrika_core::set_stock_at_location(conn, item_id, location_id, quantity, lot_id)
+  })
+}
+
+#[napi]
+pub fn add_stock_at_location(
+  db_path: String,
+  item_id: i64,
+  location_id: i64,
+  delta: f64,
+  lot_id: Option<i64>,
+) -> Result<f64> {
+  with_db(db_path, |conn| {
+    metrika_core::add_stock_at_location(conn, item_id, location_id, delta, lot_id)
+  })
+}
+
+#[napi]
+pub fn allocate_lots_for_issue(
+  db_path: String,
+  item_id: i64,
+  location_id: i64,
+  need: f64,
+) -> Result<Vec<LotSliceJs>> {
+  with_db(db_path, |conn| {
+    let slices = metrika_core::allocate_lots_for_issue(conn, item_id, location_id, need)?;
+    Ok(
+      slices
+        .into_iter()
+        .map(|s| LotSliceJs {
+          lot_id: s.lot_id,
+          quantity: s.quantity,
+        })
+        .collect(),
+    )
+  })
+}
+
+#[napi(object)]
+pub struct LedgerEntryJs {
+  #[napi(js_name = "item_id")]
+  pub item_id: i64,
+  #[napi(js_name = "location_id")]
+  pub location_id: Option<i64>,
+  #[napi(js_name = "entry_type")]
+  pub entry_type: String,
+  pub quantity: f64,
+  pub comment: Option<String>,
+  pub reason: Option<String>,
+  pub source: Option<String>,
+  #[napi(js_name = "from_location_id")]
+  pub from_location_id: Option<i64>,
+  #[napi(js_name = "to_location_id")]
+  pub to_location_id: Option<i64>,
+  #[napi(js_name = "document_ref")]
+  pub document_ref: Option<String>,
+  #[napi(js_name = "project_id")]
+  pub project_id: Option<i64>,
+  #[napi(js_name = "user_name")]
+  pub user_name: Option<String>,
+  #[napi(js_name = "lot_id")]
+  pub lot_id: Option<i64>,
+}
+
+#[napi]
+pub fn insert_ledger(db_path: String, entry: LedgerEntryJs) -> Result<i64> {
+  with_db(db_path, |conn| {
+    metrika_core::insert_ledger(
+      conn,
+      &metrika_core::LedgerEntry {
+        item_id: entry.item_id,
+        location_id: entry.location_id,
+        entry_type: entry.entry_type,
+        quantity: entry.quantity,
+        comment: entry.comment,
+        reason: entry.reason,
+        source: entry.source,
+        from_location_id: entry.from_location_id,
+        to_location_id: entry.to_location_id,
+        document_ref: entry.document_ref,
+        project_id: entry.project_id,
+        user_name: entry.user_name,
+        lot_id: entry.lot_id,
+      },
+    )
+  })
+}
+
+#[napi]
+pub fn transfer_stock(
+  db_path: String,
+  item_id: i64,
+  from_location_id: i64,
+  to_location_id: i64,
+  quantity: f64,
+  comment: Option<String>,
+  document_ref: Option<String>,
+) -> Result<()> {
+  with_db(db_path, |conn| {
+    metrika_core::transfer_stock(
+      conn,
+      item_id,
+      from_location_id,
+      to_location_id,
+      quantity,
+      comment.as_deref(),
+      document_ref.as_deref(),
+    )
+  })
 }
