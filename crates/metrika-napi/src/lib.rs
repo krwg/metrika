@@ -34,6 +34,7 @@ pub fn normalize_qty(value: f64, decimal_places: Option<i32>) -> f64 {
 
 #[napi(object)]
 pub struct LotSliceJs {
+  #[napi(js_name = "lot_id")]
   pub lot_id: i64,
   pub quantity: f64,
 }
@@ -99,18 +100,27 @@ pub fn allocate_lots_for_issue(
 
 #[napi(object)]
 pub struct LedgerEntryJs {
+  #[napi(js_name = "item_id")]
   pub item_id: i64,
+  #[napi(js_name = "location_id")]
   pub location_id: Option<i64>,
+  #[napi(js_name = "entry_type")]
   pub entry_type: String,
   pub quantity: f64,
   pub comment: Option<String>,
   pub reason: Option<String>,
   pub source: Option<String>,
+  #[napi(js_name = "from_location_id")]
   pub from_location_id: Option<i64>,
+  #[napi(js_name = "to_location_id")]
   pub to_location_id: Option<i64>,
+  #[napi(js_name = "document_ref")]
   pub document_ref: Option<String>,
+  #[napi(js_name = "project_id")]
   pub project_id: Option<i64>,
+  #[napi(js_name = "user_name")]
   pub user_name: Option<String>,
+  #[napi(js_name = "lot_id")]
   pub lot_id: Option<i64>,
 }
 

@@ -165,7 +165,13 @@ export function rustAddStockAtLocation(itemId: number, locationId: number, delta
 export function rustAllocateLotsForIssue(itemId: number, locationId: number, need: number): LotSlice[] | null {
   if (!preferRust()) return null;
   try {
-    return tryLoadAddon()!.allocateLotsForIssue(dbPath(), itemId, locationId, need);
+    const raw = tryLoadAddon()!.allocateLotsForIssue(dbPath(), itemId, locationId, need) as Array<
+      LotSlice & { lotId?: number }
+    >;
+    return raw.map((s) => ({
+      lot_id: Number(s.lot_id ?? s.lotId ?? 0),
+      quantity: Number(s.quantity),
+    }));
   } catch (error) {
     console.warn('[Metrika] rust allocateLots failed, using ts:', error);
     return null;
