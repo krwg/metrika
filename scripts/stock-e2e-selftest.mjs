@@ -456,6 +456,28 @@ assert(reservedQty(plainItem, locId) === 5, 'reserve qty');
   assert(blocked, 'cannot transfer into reserved stock');
 }
 
+/* ═══════════════════════════════════════════════════════════════
+   negative stock rejected + rollback
+   ═══════════════════════════════════════════════════════════════ */
+
+const negItem = db.prepare(
+  'INSERT INTO items (name, track_lots) VALUES (?, 0)',
+).run('Neg guard').lastInsertRowid;
+setStock(negItem, locId, 2, 0);
+{
+  let rolled = false;
+  db.exec('BEGIN');
+  try {
+    addStock(negItem, locId, -5, 0);
+    db.exec('COMMIT');
+  } catch {
+    try { db.exec('ROLLBACK'); } catch {}
+    rolled = true;
+  }
+  assert(rolled, 'negative stock must throw');
+  assert(getStock(negItem, locId) === 2, 'rollback restores qty');
+}
+
 console.log('stock-e2e-selftest: OK');
 console.log(JSON.stringify({
   tmp,
@@ -465,6 +487,7 @@ console.log(JSON.stringify({
   plainB: getStock(plainItem, locB),
   kg: getStock(kgItem, locId),
   fefo: { early: getStock(fefoItem, locId, lotEarly.id), late: getStock(fefoItem, locId, lotLate.id) },
+  neg: getStock(negItem, locId),
 }, null, 2));
 
 try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {}
