@@ -70,7 +70,6 @@ import {
   setDocumentWorkflowStatus,
   getStockAtLocation,
   addStockAtLocation,
-  setStockAtLocation,
   findOrCreateLot,
   allocateLotsForIssue,
   applyCountDeltaAtLocation,
@@ -2700,24 +2699,17 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
     if (nextTotal > currentTotal) assertLocationCapacity(db, session.location_id, nextTotal - currentTotal);
     const accept = db.transaction(() => {
       for (const row of rows) {
-        const reserved = (db.prepare(`SELECT COALESCE(SUM(pr.quantity), 0) AS quantity FROM project_reservations pr JOIN projects p ON p.id = pr.project_id WHERE pr.item_id = ? AND pr.location_id = ? AND p.status IN ('reserved','picking','picked','assembly')`).get(row.item_id, session.location_id) as any).quantity;
-        if (row.counted_quantity < reserved) throw new Error(`Нельзя принять ревизию: товар #${row.item_id} зарезервирован (${reserved} шт.)`);
-        const delta = row.counted_quantity - row.base_quantity;
-        // Ревизия сводит остаток ячейки к факту на lot_id=0 (партии пересобираются в «без партии»)
-        db.prepare('DELETE FROM inventory WHERE item_id = ? AND location_id = ?').run(row.item_id, session.location_id);
-        setStockAtLocation(row.item_id, session.location_id, row.counted_quantity, 0);
-        if (delta !== 0) {
-          insertLedger({
-            item_id: row.item_id,
-            location_id: session.location_id,
-            type: delta > 0 ? 'in' : 'out',
-            quantity: Math.abs(delta),
-            comment: 'Корректировка ревизии',
-            reason: 'INVENTORY',
-            source: 'REVISION',
-            document_ref: docNo,
-          });
-        }
+        applyCountDeltaAtLocation({
+          item_id: Number(row.item_id),
+          location_id: Number(session.location_id),
+          target_quantity: Number(row.counted_quantity) || 0,
+          comment: 'Корректировка ревизии',
+          reason: 'INVENTORY',
+          source: 'REVISION',
+          document_ref: docNo,
+          auto_surplus_lot_no: docNo || 'REV',
+          skip_serials: true,
+        });
       }
       db.prepare("UPDATE inventory_sessions SET status = 'completed', completed_at = CURRENT_TIMESTAMP WHERE id = ?").run(sessionId);
       const loc = db.prepare('SELECT name FROM locations WHERE id = ?').get(session.location_id) as any;
@@ -2756,28 +2748,22 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
     const currentTotal = Number((db.prepare('SELECT COALESCE(SUM(quantity), 0) AS qty FROM inventory WHERE location_id = ?')
       .get(locationId) as any).qty || 0);
     if (nextTotal > currentTotal) assertLocationCapacity(db, locationId, nextTotal - currentTotal);
+    const stocktakeRef = `ST-${locationId}`;
     const apply = db.transaction(() => {
       for (const row of rows) {
         const itemId = Number(row.item_id);
         const quantity = Math.max(0, Number(row.quantity) || 0);
-        const previous = getStockAtLocation(itemId, locationId);
-        const reserved = (db.prepare(`SELECT COALESCE(SUM(pr.quantity), 0) AS quantity FROM project_reservations pr JOIN projects p ON p.id = pr.project_id WHERE pr.item_id = ? AND pr.location_id = ? AND p.status IN ('reserved','picking','picked','assembly')`).get(itemId, locationId) as any).quantity;
-        if (quantity < reserved) throw new Error(`Нельзя назначить ниже резерва для товара #${itemId} (${reserved} шт.)`);
-        const delta = quantity - previous;
-        db.prepare('DELETE FROM inventory WHERE item_id = ? AND location_id = ?').run(itemId, locationId);
-        setStockAtLocation(itemId, locationId, quantity, 0);
-        if (delta !== 0) {
-          insertLedger({
-            item_id: itemId,
-            location_id: locationId,
-            type: delta > 0 ? 'in' : 'out',
-            quantity: Math.abs(delta),
-            comment: `Быстрая инвентаризация · ${location.name}`,
-            reason: 'INITIAL_INVENTORY',
-            source: 'SCANNER',
-            document_ref: `ST-${locationId}`,
-          });
-        }
+        applyCountDeltaAtLocation({
+          item_id: itemId,
+          location_id: locationId,
+          target_quantity: quantity,
+          comment: `Быстрая инвентаризация · ${location.name}`,
+          reason: 'INITIAL_INVENTORY',
+          source: 'SCANNER',
+          document_ref: stocktakeRef,
+          auto_surplus_lot_no: stocktakeRef,
+          skip_serials: true,
+        });
       }
       return rows.length;
     });
