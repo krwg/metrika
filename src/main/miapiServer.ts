@@ -10,8 +10,43 @@ import * as automation from './automation';
 
 let server: http.Server | null = null;
 let listenPort: number | null = null;
-const listenHost = '0.0.0.0';
+let listenHost = '127.0.0.1';
 const DEFAULT_PORT = 47832;
+const writeHits = new Map<string, { n: number; t: number }>();
+
+function isLanBindEnabled() {
+  return readMeta('setting:miapi.lan', '0') === '1';
+}
+
+function resolveListenHost() {
+  return isLanBindEnabled() ? '0.0.0.0' : '127.0.0.1';
+}
+
+function corsAllowOrigin(req: http.IncomingMessage) {
+  const origin = String(req.headers.origin || '').trim();
+  if (!isLanBindEnabled()) {
+    if (/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin)) return origin;
+    return 'http://127.0.0.1';
+  }
+  const allow = readMeta('setting:miapi.cors_origins', '').trim();
+  if (allow === '*') return '*';
+  const list = allow.split(',').map((s) => s.trim()).filter(Boolean);
+  if (origin && list.includes(origin)) return origin;
+  return 'null';
+}
+
+function assertWriteRateLimit(req: http.IncomingMessage) {
+  const ip = String(req.socket.remoteAddress || 'unknown');
+  const now = Date.now();
+  const row = writeHits.get(ip) || { n: 0, t: now };
+  if (now - row.t > 60_000) {
+    row.n = 0;
+    row.t = now;
+  }
+  row.n += 1;
+  writeHits.set(ip, row);
+  if (row.n > 120) throw new Error('Слишком много запросов к MIAPI');
+}
 
 function readMeta(key: string, fallback = '') {
   try {
@@ -28,14 +63,15 @@ function writeMeta(key: string, value: string) {
   `).run(key, value);
 }
 
-function json(res: http.ServerResponse, status: number, body: any) {
-  const payload = JSON.stringify(body);
-  res.writeHead(status, {
+function json(res: http.ServerResponse, status: number, body: any, req?: http.IncomingMessage) {
+  const payload = body === undefined ? '' : JSON.stringify(body);
+  const headers: Record<string, string> = {
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Metrika-Secret',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  });
+  };
+  if (req) headers['Access-Control-Allow-Origin'] = corsAllowOrigin(req);
+  res.writeHead(status, headers);
   res.end(payload);
 }
 
@@ -220,7 +256,7 @@ function listDocumentsLite(limit = 100) {
 async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
   try {
     if (req.method === 'OPTIONS') {
-      json(res, 204, {});
+      json(res, 204, {}, req);
       return;
     }
     const host = req.headers.host || `127.0.0.1:${listenPort || DEFAULT_PORT}`;
@@ -234,15 +270,18 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
         service: 'metrika-miapi',
         version: '0.5',
         remote_ready: Boolean(server?.listening),
+        bind: listenHost,
+        lan: isLanBindEnabled(),
         organization_id: session?.organization?.id ?? null,
         organization_name: session?.organization?.name ?? null,
-      });
+      }, req);
       return;
     }
 
     requireOrgSession();
 
     if (req.method === 'POST' && (pathName === '/v1/webhooks/incoming' || pathName === '/v1/hooks')) {
+      assertWriteRateLimit(req);
       const body = await readBody(req);
       const secretHdr = String(req.headers['x-metrika-secret'] || '');
       const expected = readMeta('setting:miapi.webhook_secret', '');
@@ -254,7 +293,7 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
         authorized = true;
       }
       if (!authorized) {
-        json(res, 401, { error: 'Требуется X-Metrika-Secret или Bearer API-токен' });
+        json(res, 401, { error: 'Требуется X-Metrika-Secret или Bearer API-токен' }, req);
         return;
       }
       const event = String(body.event || body.trigger || 'incoming_webhook');
@@ -271,50 +310,51 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse) {
         entityId: null,
         detail: `${event} · rules=${fired.length}`,
       });
-      json(res, 200, { ok: true, event, fired: fired.length, results: fired });
+      json(res, 200, { ok: true, event, fired: fired.length, results: fired }, req);
       return;
     }
 
     const token = bearer(req);
     if (!token) {
-      json(res, 401, { error: 'Требуется Authorization: Bearer <miapi_token>' });
+      json(res, 401, { error: 'Требуется Authorization: Bearer <miapi_token>' }, req);
       return;
     }
     resolveMiapiToken(token);
 
     if (req.method === 'GET' && pathName === '/v1/items') {
       const items = listItemsLite(url.searchParams.get('q') || undefined, Number(url.searchParams.get('limit') || 100));
-      json(res, 200, { items });
+      json(res, 200, { items }, req);
       return;
     }
     if (req.method === 'GET' && /^\/v1\/items\/\d+$/.test(pathName)) {
       const id = Number(pathName.split('/').pop());
       const item = getItemLite(id);
       if (!item) {
-        json(res, 404, { error: 'Товар не найден' });
+        json(res, 404, { error: 'Товар не найден' }, req);
         return;
       }
-      json(res, 200, item);
+      json(res, 200, item, req);
       return;
     }
     if (req.method === 'GET' && pathName === '/v1/stock') {
       const itemId = url.searchParams.get('item_id');
       const rows = listStockLite(itemId ? Number(itemId) : undefined, Number(url.searchParams.get('limit') || 200));
-      json(res, 200, { stock: rows });
+      json(res, 200, { stock: rows }, req);
       return;
     }
     if (req.method === 'GET' && pathName === '/v1/documents') {
-      json(res, 200, { documents: listDocumentsLite(Number(url.searchParams.get('limit') || 100)) });
+      json(res, 200, { documents: listDocumentsLite(Number(url.searchParams.get('limit') || 100)) }, req);
       return;
     }
 
-    json(res, 404, { error: 'Неизвестный маршрут MIAPI' });
+    json(res, 404, { error: 'Неизвестный маршрут MIAPI' }, req);
   } catch (e: any) {
     const msg = e?.message || 'Ошибка';
     const status = /токен|Authorization|Secret|недействителен/i.test(msg) ? 401
       : /сессии организации/i.test(msg) ? 503
-        : 400;
-    json(res, status, { error: msg });
+        : /Слишком много запросов/i.test(msg) ? 429
+          : 400;
+    json(res, status, { error: msg }, req);
   }
 }
 
@@ -324,16 +364,23 @@ export function getMiapiStatus() {
   const listening = Boolean(server?.listening);
   const addrs = lanAddresses();
   const hasWebhookSecret = Boolean(readMeta('setting:miapi.webhook_secret', ''));
+  const lan = isLanBindEnabled();
+  const host = listening ? listenHost : resolveListenHost();
+  const urls = !listening
+    ? []
+    : lan
+      ? [`http://127.0.0.1:${listenPort}`, ...addrs.map((a) => `http://${a}:${listenPort}`)]
+      : [`http://127.0.0.1:${listenPort}`];
   return {
     enabled,
     listening,
     port: listenPort || port,
-    host: listenHost,
-    urls: listening
-      ? [`http://127.0.0.1:${listenPort}`, ...addrs.map((a) => `http://${a}:${listenPort}`)]
-      : [],
+    host,
+    lan,
+    cors_origins: readMeta('setting:miapi.cors_origins', ''),
+    urls,
     lan_addresses: addrs,
-    remote_ready: listening,
+    remote_ready: listening && lan,
     webhook_secret_set: hasWebhookSecret,
     endpoints: [
       'GET /v1/health',
@@ -343,10 +390,28 @@ export function getMiapiStatus() {
       'GET /v1/documents?limit=',
       'POST /v1/webhooks/incoming',
     ],
-    note: listening
-      ? 'MIAPI активен: внешние системы могут читать склад и слать входящие webhooks.'
-      : 'MIAPI выключен. Включите в Настройки → Интеграции.',
+    note: !listening
+      ? 'MIAPI выключен. Включите в Настройки → Интеграции.'
+      : lan
+        ? 'MIAPI слушает все интерфейсы (LAN). Убедитесь, что firewall и токены настроены.'
+        : 'MIAPI только на 127.0.0.1. Для доступа из сети включите LAN-режим.',
   };
+}
+
+export function setMiapiLan(enabled: boolean) {
+  writeMeta('setting:miapi.lan', enabled ? '1' : '0');
+  if (server?.listening) {
+    const p = listenPort || DEFAULT_PORT;
+    stopMiapiServer();
+    writeMeta('setting:miapi.enabled', '1');
+    startMiapiServer(p);
+  }
+  return getMiapiStatus();
+}
+
+export function setMiapiCorsOrigins(raw: string) {
+  writeMeta('setting:miapi.cors_origins', String(raw || '').trim());
+  return getMiapiStatus();
 }
 
 export function setMiapiPort(port: number) {
@@ -368,10 +433,13 @@ export function startMiapiServer(port?: number) {
   requireOrgSession();
   const status = getMiapiStatus();
   const p = port != null ? Math.max(1024, Math.min(65535, Math.round(Number(port)))) : status.port;
+  const host = resolveListenHost();
   writeMeta('setting:miapi.port', String(p));
   writeMeta('setting:miapi.enabled', '1');
-  if (server?.listening && listenPort === p) return getMiapiStatus();
+  if (server?.listening && listenPort === p && listenHost === host) return getMiapiStatus();
   stopMiapiServer();
+  writeMeta('setting:miapi.enabled', '1');
+  listenHost = host;
   server = http.createServer((req, res) => { void handle(req, res); });
   server.listen(p, listenHost);
   listenPort = p;
