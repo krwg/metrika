@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Sidebar from './components/Sidebar';
 import Dashboard from './components/Dashboard';
 import NotificationCenter, { loadNotifications, pushNotification, saveNotifications, type AppNotification } from './components/NotificationCenter';
@@ -38,7 +38,11 @@ import ConfiguratorShell from './components/ConfiguratorShell';
 import CrmShell from './components/CrmShell';
 import ClientPortalShell from './components/ClientPortalShell';
 import CustomFormPage, { isCustomFormPage, customFormCodeFromPage } from './components/CustomFormPage';
-import WorkspaceChrome, { PAGE_TITLES, Page, WorkspaceTab, resolvePageTitle } from './components/WorkspaceChrome';
+import WorkspaceChrome, { PAGE_TITLES, Page } from './components/WorkspaceChrome';
+import { makeTab, PagePane, paneRole } from './components/WorkspacePane';
+import BatchCart from './components/BatchCart';
+import LocationDialog from './components/LocationDialog';
+import LocationContentsDialog from './components/LocationContentsDialog';
 import FloatingWidget from './components/FloatingWidget';
 import ItemDialog from './components/ItemDialog';
 import CommandPalette from './components/CommandPalette';
@@ -57,37 +61,6 @@ const ALLOWED_THEMES = new Set(['light', 'dark', 'oled', 'aurora', '1c-light', '
 const THEME_ALIASES: Record<string, string> = {
   graphite: 'dark',
 };
-
-function makeTab(page: Page, titleOverride?: string): WorkspaceTab {
-  return { id: page, page, title: titleOverride || resolvePageTitle(page) };
-}
-
-function PagePane({
-  active,
-  splitRole,
-  children,
-}: {
-  active: boolean;
-  splitRole?: 'primary' | 'secondary' | null;
-  children: ReactNode;
-}) {
-  const roleClass = splitRole === 'primary' ? ' is-split-primary' : splitRole === 'secondary' ? ' is-split-secondary' : '';
-  return (
-    <div
-      className={`page-pane${active ? ' is-active' : ''}${roleClass}`}
-      hidden={!active}
-      aria-hidden={!active}
-    >
-      {children}
-    </div>
-  );
-}
-
-function paneRole(pageId: Page, primary: Page, secondary: Page | null): 'primary' | 'secondary' | null {
-  if (secondary && pageId === secondary) return 'secondary';
-  if (pageId === primary) return 'primary';
-  return null;
-}
 
 function parseDetachedPageFromHash(hash: string): Page | null {
   const m = String(hash || '').match(/#detached\/([a-z][a-z0-9_]{0,63})\b/i);
@@ -1140,138 +1113,5 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
         />
       )}
     </div>
-  );
-}
-
-const ISSUE_REASONS: { id: string; label: string }[] = [
-  { id: 'USAGE', label: 'Использование / расход' },
-  { id: 'PROJECT', label: 'На проект / сборку' },
-  { id: 'DEFECT', label: 'Брак' },
-  { id: 'LOSS', label: 'Потеря / недостача' },
-  { id: 'MANUAL', label: 'Прочее' },
-];
-
-function BatchCart({ items, onChange, onApplied }: { items: any[]; onChange: (items: any[]) => void; onApplied: () => void }) {
-  const [locations, setLocations] = useState<any[]>([]);
-  const [locationId, setLocationId] = useState('');
-  const [reason, setReason] = useState('USAGE');
-  const [note, setNote] = useState('');
-  const [error, setError] = useState('');
-  useEffect(() => { (window as any).api.getLocations().then(setLocations); }, []);
-  async function apply() {
-    if (!locationId) { setError('Выберите ячейку для списания'); return; }
-    const totalQuantity = items.reduce((sum, entry) => sum + Number(entry.quantity || 0), 0);
-    const reasonLabel = ISSUE_REASONS.find((r) => r.id === reason)?.label || reason;
-    if (!window.confirm(`Списать ${totalQuantity} ед. (${reasonLabel}) без накладной?`)) return;
-    const comment = [reasonLabel, note.trim()].filter(Boolean).join(' · ') || 'Пакетный расход';
-    try {
-      await (window as any).api.batchAdjustInventory({
-        actions: items.map((entry) => ({ item_id: entry.item.id, location_id: locationId, delta: -entry.quantity })),
-        comment,
-        reason,
-        source: 'SCANNER',
-      });
-      onApplied();
-    } catch (applyError: any) {
-      setError(applyError?.message || 'Пакетная операция не выполнена');
-    }
-  }
-  return (
-    <section className="batch-panel card">
-      <div className="batch-heading">
-        <div>
-          <div className="section-label">Корзина операции</div>
-          <h2>Пакетный расход</h2>
-          <p className="subtext" style={{ margin: '4px 0 0' }}>Без документа-накладной: укажите причину и ячейку, затем примените.</p>
-        </div>
-        <button className="btn btn-text" onClick={() => onChange([])}>Очистить</button>
-      </div>
-      <div className="batch-list">
-        {items.map((entry) => (
-          <div className="batch-row" key={entry.item.id}>
-            <span>{entry.item.name}</span>
-            <strong>{entry.quantity} {entry.item.unit_symbol || 'шт.'}</strong>
-            <button className="btn btn-danger" onClick={() => onChange(items.filter((item) => item.item.id !== entry.item.id))}>Убрать</button>
-          </div>
-        ))}
-      </div>
-      <div className="form-grid" style={{ padding: '0 12px 8px' }}>
-        <label>Ячейка списания
-          <select value={locationId} onChange={(event) => setLocationId(event.target.value)}>
-            <option value="">Выберите ячейку</option>
-            {locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
-          </select>
-        </label>
-        <label>Причина расхода
-          <select value={reason} onChange={(event) => setReason(event.target.value)}>
-            {ISSUE_REASONS.map((row) => <option key={row.id} value={row.id}>{row.label}</option>)}
-          </select>
-        </label>
-        <label className="field-wide">Комментарий (необязательно)
-          <input value={note} onChange={(event) => setNote(event.target.value)} placeholder="напр. сборка дрона, подарок, тест…" />
-        </label>
-      </div>
-      <div className="batch-footer">
-        <button className="btn btn-primary" onClick={() => void apply()}>Списать без накладной</button>
-      </div>
-      {error && <div className="form-error">{error}</div>}
-    </section>
-  );
-}
-
-function LocationDialog({ location, onClose, onSaved }: any) {
-  const [form, setForm] = useState({ barcode: location.barcode, name: location.name, description: location.description || '' });
-  const [error, setError] = useState('');
-  async function save(event: React.FormEvent) {
-    event.preventDefault();
-    try { await (window as any).api.updateLocation(location.id, form); onSaved(); } catch (saveError: any) { setError(saveError?.message || 'Не удалось сохранить ячейку'); }
-  }
-  return (
-    <FloatingWidget title={location.name || 'Ячейка хранения'} open onClose={onClose} width={520} zIndex={1720}>
-      <form onSubmit={save}>
-        <p className="subtext" style={{ marginTop: 0 }}>Изменение адреса, найденного сканером</p>
-        <div className="form-grid">
-          <label>Код ячейки<input value={form.barcode} onChange={(event) => setForm({ ...form, barcode: event.target.value })} /></label>
-          <label>Название<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
-          <label className="field-wide">Описание<textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
-        </div>
-        {error && <div className="form-error">{error}</div>}
-        <div className="modal-actions">
-          <button type="button" className="btn btn-text" onClick={onClose}>Отмена</button>
-          <button className="btn btn-primary">Сохранить</button>
-        </div>
-      </form>
-    </FloatingWidget>
-  );
-}
-
-function LocationContentsDialog({ location, onClose, onCleared, onStartRevision }: any) {
-  const [contents, setContents] = useState<any[]>([]);
-  const [error, setError] = useState('');
-  useEffect(() => { (window as any).api.getLocationContents(location.id).then(setContents).catch(() => setError('Не удалось загрузить содержимое')); }, [location.id]);
-  async function clear() {
-    if (!window.confirm(`Очистить ячейку «${location.name}»? Все позиции будут списаны.`)) return;
-    try { await (window as any).api.clearLocation(location.id); onCleared(); } catch (clearError: any) { setError(clearError?.message || 'Не удалось очистить ячейку'); }
-  }
-  return (
-    <FloatingWidget title={`Содержимое: ${location.name}`} open onClose={onClose} width={560} zIndex={1720}>
-      <p className="mono subtext" style={{ marginTop: 0 }}>{location.barcode}</p>
-      {contents.length ? (
-        <div className="contents-list">{contents.map((item) => (
-          <div className="wizard-stock-row" key={item.id}>
-            <span>{item.print_name || item.name}<small className="subtext">{item.barcode || 'Еще не определен'}</small></span>
-            <strong>{item.on_hand ?? item.quantity} физ. · {item.reserved || 0} рез. · {item.available ?? item.quantity} дост. {item.unit_symbol || 'шт.'}</strong>
-          </div>
-        ))}</div>
-      ) : (
-        <div className="empty"><h3>Ячейка пуста</h3><p>Отсканируйте товар в режиме оприходования.</p></div>
-      )}
-      {error && <div className="form-error">{error}</div>}
-      <div className="modal-actions">
-        <button className="btn btn-secondary" onClick={onStartRevision}>Начать ревизию этой ячейки</button>
-        <button className="btn btn-danger" onClick={clear} disabled={!contents.length}>Очистить ячейку</button>
-        <button className="btn btn-primary" onClick={onClose}>Готово</button>
-      </div>
-    </FloatingWidget>
   );
 }
