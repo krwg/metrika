@@ -1997,6 +1997,8 @@ export function initDatabase(customPath?: string) {
     db.prepare("INSERT INTO schema_meta (key, value) VALUES ('setting:miapi.port', '47832') ON CONFLICT(key) DO NOTHING").run();
     db.prepare("INSERT INTO schema_meta (key, value) VALUES ('setting:miapi.enabled', '0') ON CONFLICT(key) DO NOTHING").run();
     db.prepare("INSERT INTO schema_meta (key, value) VALUES ('setting:miapi.webhook_secret', '') ON CONFLICT(key) DO NOTHING").run();
+    db.prepare("INSERT INTO schema_meta (key, value) VALUES ('setting:miapi.lan', '0') ON CONFLICT(key) DO NOTHING").run();
+    db.prepare("INSERT INTO schema_meta (key, value) VALUES ('setting:miapi.cors_origins', '') ON CONFLICT(key) DO NOTHING").run();
     db.prepare("INSERT INTO schema_meta (key, value) VALUES ('version', '66') ON CONFLICT(key) DO UPDATE SET value = excluded.value").run();
   }
 

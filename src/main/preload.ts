@@ -466,6 +466,8 @@ contextBridge.exposeInMainWorld('api', {
   miapiStop: () => ipcRenderer.invoke('miapi:stop'),
   miapiSetPort: (port: number) => ipcRenderer.invoke('miapi:setPort', port),
   miapiSetWebhookSecret: (secret: string) => ipcRenderer.invoke('miapi:setWebhookSecret', secret),
+  miapiSetLan: (enabled: boolean) => ipcRenderer.invoke('miapi:setLan', enabled),
+  miapiSetCorsOrigins: (origins: string) => ipcRenderer.invoke('miapi:setCorsOrigins', origins),
   miapiIssueToken: (label?: string) => ipcRenderer.invoke('miapi:issueToken', label),
   miapiListTokens: () => ipcRenderer.invoke('miapi:listTokens'),
   miapiRevokeToken: (id: number) => ipcRenderer.invoke('miapi:revokeToken', id),
