@@ -12,13 +12,16 @@
     "package:win": "npm run build && electron-builder --win --dir --publish never",
     "dist:win": "npm run build && electron-builder --win --publish never",
     "rebuild": "electron-rebuild -f -w serialport",
+    "build:native": "npm exec --yes --package=@napi-rs/cli@3 -- napi build --platform --js index.js --manifest-path Cargo.toml --package metrika-napi --cwd crates/metrika-napi",
+    "build:native:release": "npm exec --yes --package=@napi-rs/cli@3 -- napi build --platform --release --js index.js --manifest-path Cargo.toml --package metrika-napi --cwd crates/metrika-napi",
     "test:crm": "node --experimental-sqlite scripts/crm-e2e-selftest.mjs",
     "test:miapi": "node --experimental-sqlite scripts/miapi-e2e-selftest.mjs",
     "test:tsd": "node --experimental-sqlite scripts/tsd-e2e-selftest.mjs",
     "test:stock": "node --experimental-sqlite scripts/stock-e2e-selftest.mjs",
     "test:sql-guard": "node scripts/sql-guard-selftest.mjs",
     "test:acl": "node scripts/acl-scope-selftest.mjs",
-    "test:all": "npm run test:crm && npm run test:miapi && npm run test:tsd && npm run test:stock && npm run test:sql-guard && npm run test:acl"
+    "test:native-golden": "node scripts/native-golden-selftest.mjs",
+    "test:all": "npm run test:crm && npm run test:miapi && npm run test:tsd && npm run test:stock && npm run test:sql-guard && npm run test:acl && npm run test:native-golden"
   },
   "dependencies": {
     "better-sqlite3": "^11.3.0",
@@ -59,7 +62,14 @@
       "build/icon-tray.png",
       "build/icon.ico",
       "package.json",
-      "node_modules/**/*"
+      "node_modules/**/*",
+      "crates/metrika-napi/index.js",
+      "crates/metrika-napi/index.d.ts",
+      "crates/metrika-napi/*.node",
+      "crates/metrika-napi/package.json"
+    ],
+    "asarUnpack": [
+      "crates/metrika-napi/**/*.node"
     ],
     "extraResources": [
       {
