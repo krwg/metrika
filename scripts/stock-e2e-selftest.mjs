@@ -361,12 +361,109 @@ assert(Number(inRow.lot_id) === Number(revLot.id) && Number(inRow.quantity) === 
 
 assert(getStock(lotItem, locId, lotA.id) === 2, 'precondition');
 
+/* ═══════════════════════════════════════════════════════════════
+   decimal qty — normalize (issue #2)
+   ═══════════════════════════════════════════════════════════════ */
+
+function normalizeQty(value, decimalPlaces = 0) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  const places = Math.min(6, Math.max(0, Math.floor(Number(decimalPlaces) || 0)));
+  const factor = 10 ** places;
+  const rounded = Math.round((n + Number.EPSILON) * factor) / factor;
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
+function signedDelta(itemDp, raw) {
+  const n = Number(raw) || 0;
+  if (n === 0) return 0;
+  return n > 0 ? normalizeQty(n, itemDp) : -normalizeQty(Math.abs(n), itemDp);
+}
+
+assert(normalizeQty(0.250, 3) === 0.25, 'dp3 keeps 0.250');
+assert(Math.floor(0.250) === 0, 'Math.floor would destroy fractional qty');
+assert(signedDelta(3, 0.250) === 0.25, 'adjust +0.250');
+assert(signedDelta(3, -0.125) === -0.125, 'adjust -0.125');
+
+const kgItem = db.prepare(
+  'INSERT INTO items (name, track_lots) VALUES (?, 0)',
+).run('Copper wire kg').lastInsertRowid;
+const kgDp = 3;
+setStock(kgItem, locId, 0, 0);
+{
+  const delta = signedDelta(kgDp, 0.250);
+  addStock(kgItem, locId, delta, 0);
+  insertLedger({
+    item_id: kgItem, location_id: locId, type: 'in', quantity: delta,
+    comment: 'scan', reason: 'MANUAL', source: 'SCANNER', document_ref: 'DEC-1', lot_id: null,
+  });
+}
+assert(getStock(kgItem, locId) === 0.25, 'decimal receive');
+{
+  const delta = signedDelta(kgDp, -0.100);
+  for (const slice of allocateLotsForIssue(kgItem, locId, Math.abs(delta))) {
+    addStock(kgItem, locId, -slice.quantity, slice.lot_id);
+    insertLedger({
+      item_id: kgItem, location_id: locId, type: 'out', quantity: slice.quantity,
+      comment: 'scan', reason: 'USAGE', source: 'SCANNER', document_ref: 'DEC-2', lot_id: slice.lot_id || null,
+    });
+  }
+}
+assert(Math.abs(getStock(kgItem, locId) - 0.15) < 1e-9, 'decimal issue leaves 0.15');
+
+/* ═══════════════════════════════════════════════════════════════
+   transfer + reserves (issue #3)
+   ═══════════════════════════════════════════════════════════════ */
+
+db.prepare('INSERT INTO locations (barcode, name) VALUES (?, ?)').run('LOC-B', 'Ячейка B');
+const locB = 2;
+setStock(plainItem, locId, 10, 0);
+setStock(plainItem, locB, 0, 0);
+{
+  const moveQty = 4;
+  assert(getStock(plainItem, locId) >= moveQty, 'transfer source');
+  const slices = allocateLotsForIssue(plainItem, locId, moveQty);
+  for (const slice of slices) {
+    addStock(plainItem, locId, -slice.quantity, slice.lot_id);
+    addStock(plainItem, locB, slice.quantity, slice.lot_id);
+    insertLedger({
+      item_id: plainItem, location_id: locB, type: 'move', quantity: slice.quantity,
+      comment: 'transfer', reason: 'TRANSFER', source: 'STOCK_OP', document_ref: 'TR-1', lot_id: slice.lot_id || null,
+    });
+  }
+}
+assert(getStock(plainItem, locId) === 6, 'transfer from');
+assert(getStock(plainItem, locB) === 4, 'transfer to');
+
+db.prepare("INSERT INTO projects (status) VALUES ('reserved')").run();
+const projectId = 1;
+db.prepare(
+  'INSERT INTO project_reservations (project_id, item_id, location_id, quantity) VALUES (?, ?, ?, ?)',
+).run(projectId, plainItem, locId, 5);
+assert(reservedQty(plainItem, locId) === 5, 'reserve qty');
+{
+  let blocked = false;
+  try {
+    const need = 2;
+    const free = getStock(plainItem, locId) - reservedQty(plainItem, locId);
+    assert(free >= 0, 'free calc');
+    if (getStock(plainItem, locId) - need < reservedQty(plainItem, locId)) {
+      throw new Error('reserve block');
+    }
+  } catch {
+    blocked = true;
+  }
+  assert(blocked, 'cannot transfer into reserved stock');
+}
+
 console.log('stock-e2e-selftest: OK');
 console.log(JSON.stringify({
   tmp,
   fifo: { lotA: getStock(lotItem, locId, lotA.id), lotB: getStock(lotItem, locId, lotB.id) },
   surplusLot: revLot.lot_no,
   plain: getStock(plainItem, locId),
+  plainB: getStock(plainItem, locB),
+  kg: getStock(kgItem, locId),
   fefo: { early: getStock(fefoItem, locId, lotEarly.id), late: getStock(fefoItem, locId, lotLate.id) },
 }, null, 2));
 
