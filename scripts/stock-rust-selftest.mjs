@@ -91,11 +91,49 @@ CREATE TABLE transactions (
   lot_id INTEGER,
   timestamp TEXT DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE documents (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  doc_type TEXT NOT NULL,
+  doc_no TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'draft',
+  doc_date TEXT,
+  posted_at TEXT,
+  posted_by TEXT,
+  author TEXT,
+  party TEXT,
+  note TEXT,
+  ref_table TEXT,
+  ref_id INTEGER,
+  UNIQUE(doc_type, doc_no)
+);
+CREATE TABLE document_lines (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  document_id INTEGER NOT NULL,
+  item_id INTEGER NOT NULL,
+  location_id INTEGER,
+  quantity REAL NOT NULL DEFAULT 0,
+  counterpart_item_id INTEGER,
+  line_role TEXT NOT NULL DEFAULT 'main',
+  note TEXT
+);
+CREATE TABLE document_series (
+  doc_type TEXT PRIMARY KEY,
+  label TEXT NOT NULL,
+  prefix TEXT NOT NULL,
+  pad INTEGER NOT NULL DEFAULT 4,
+  period TEXT NOT NULL DEFAULT 'none',
+  include_period INTEGER NOT NULL DEFAULT 0,
+  last_period_key TEXT,
+  last_seq INTEGER NOT NULL DEFAULT 0
+);
 INSERT INTO items (name, track_lots, lot_policy) VALUES ('Widget', 1, 'fifo');
-INSERT INTO locations (name) VALUES ('A');
-INSERT INTO locations (name) VALUES ('B');
+INSERT INTO items (name) VALUES ('Bolt');
+INSERT INTO locations (name, capacity_qty) VALUES ('A', NULL);
+INSERT INTO locations (name, capacity_qty) VALUES ('B', 12);
 INSERT INTO lots (id, item_id, lot_no, received_at) VALUES (1, 1, 'L1', '2024-01-01');
 INSERT INTO lots (id, item_id, lot_no, received_at) VALUES (2, 1, 'L2', '2024-02-01');
+INSERT INTO document_series (doc_type, label, prefix, pad, period, include_period, last_seq)
+VALUES ('transfer', 'Transfer', 'TR', 4, 'none', 0, 0);
 `);
 db.close();
 
@@ -154,5 +192,73 @@ if (typeof rust.applyCountDeltaAtLocation === 'function') {
   assert(rust.getStockAtLocation(dbPath, 1, 2) === 6, 'after count delta');
 }
 
+let transferDoc = false;
+if (typeof rust.postTransferDocument === 'function') {
+  rust.setStockAtLocation(dbPath, 2, 1, 5, 0);
+  const posted = rust.postTransferDocument(dbPath, {
+    from_location_id: 1,
+    to_location_id: 2,
+    note: 'multi',
+    reason: 'TRANSFER',
+    source: 'TEST',
+    user_name: 'selftest',
+    lines: [
+      { item_id: 1, quantity: 1 },
+      { item_id: 2, quantity: 2 },
+      { item_id: 1, quantity: 1 },
+    ],
+  });
+  assert(posted.lines === 2 && posted.quantity === 4, `posted lines ${JSON.stringify(posted)}`);
+  assert(String(posted.doc_no).startsWith('TR-'), `doc_no ${posted.doc_no}`);
+  assert(rust.getStockAtLocation(dbPath, 1, 1) === 2, 'from after multi');
+  assert(rust.getStockAtLocation(dbPath, 2, 1) === 3, 'bolt from after multi');
+  assert(rust.getStockAtLocation(dbPath, 2, 2) === 2, 'bolt to after multi');
+
+  const capDb = new DatabaseSync(dbPath);
+  const onB = Number(capDb.prepare('SELECT COALESCE(SUM(quantity), 0) AS q FROM inventory WHERE location_id = 2').get().q);
+  capDb.prepare('UPDATE locations SET capacity_qty = ? WHERE id = 2').run(onB);
+  capDb.close();
+
+  let capacityBlocked = false;
+  try {
+    rust.postTransferDocument(dbPath, {
+      from_location_id: 1,
+      to_location_id: 2,
+      lines: [{ item_id: 1, quantity: 1 }],
+    });
+  } catch {
+    capacityBlocked = true;
+  }
+  assert(capacityBlocked, 'capacity block');
+
+  const seed = new DatabaseSync(dbPath);
+  seed.prepare('UPDATE locations SET capacity_qty = NULL WHERE id = 2').run();
+  seed.prepare("INSERT INTO projects (id, status) VALUES (1, 'reserved')").run();
+  seed.prepare(
+    'INSERT INTO project_reservations (project_id, item_id, location_id, quantity) VALUES (1, 2, 1, 3)',
+  ).run();
+  seed.close();
+
+  let reserveBlocked = false;
+  try {
+    rust.postTransferDocument(dbPath, {
+      from_location_id: 1,
+      to_location_id: 2,
+      lines: [{ item_id: 2, quantity: 1 }],
+    });
+  } catch {
+    reserveBlocked = true;
+  }
+  assert(reserveBlocked, 'reserve block');
+  transferDoc = true;
+}
+
 if (typeof rust.closeOrgDb === 'function') rust.closeOrgDb();
-console.log(JSON.stringify({ ok: true, dbPath, moves: Number(moves), owned: true, countDelta: true }));
+console.log(JSON.stringify({
+  ok: true,
+  dbPath,
+  moves: Number(moves),
+  owned: true,
+  countDelta: true,
+  transferDoc,
+}));

@@ -157,6 +157,7 @@ import * as automation from './automation';
 import * as assetsHub from './assets';
 import * as partiesHub from './parties';
 import { syncCategoryTaxonomy } from './categoryTaxonomy';
+import { rustPostTransferDocument } from './nativeCore';
 import {
   backupOnSessionBoundary,
   exportOrganizationDatabase,
@@ -1910,6 +1911,26 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
       .filter((row) => row.item_id && row.quantity > 0);
     if (!lines.length) throw new Error('Добавьте хотя бы одну строку перемещения');
 
+    const actor = actorName();
+    const rust = rustPostTransferDocument({
+      from_location_id: fromId,
+      to_location_id: toId,
+      note: data.note || null,
+      reason: data.reason || 'TRANSFER',
+      source: data.source || 'STOCK_OP',
+      user_name: actor,
+      lines,
+    });
+    if (rust) {
+      audit('stock.transfer', 'document', rust.document_id, `${rust.doc_no}: ${rust.lines} поз. · ${rust.quantity} ед.`);
+      touchUi('stock');
+      return {
+        document_id: Number(rust.document_id),
+        doc_no: String(rust.doc_no),
+        lines: Number(rust.lines),
+        quantity: Number(rust.quantity),
+      };
+    }
 
     const merged = new Map<number, number>();
     for (const row of lines) merged.set(row.item_id, (merged.get(row.item_id) || 0) + row.quantity);
@@ -1933,7 +1954,6 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
 
     const fromLoc = db.prepare('SELECT name FROM locations WHERE id = ?').get(fromId) as any;
     const toLoc = db.prepare('SELECT name FROM locations WHERE id = ?').get(toId) as any;
-    const actor = actorName();
     let docId = 0;
     let docNo = '';
 
