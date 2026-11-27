@@ -86,3 +86,8 @@ jobs:
         run: npm run test:stock-rust
         env:
           METRIKA_REQUIRE_RUST_STOCK: "1"
+
+      - name: Rust phase 2 exports
+        run: npm run test:rust-phase2
+        env:
+          METRIKA_REQUIRE_RUST_PHASE2: "1"

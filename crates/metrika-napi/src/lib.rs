@@ -170,3 +170,72 @@ pub fn transfer_stock(
     )
   })
 }
+
+#[napi]
+pub fn get_reserved_qty(db_path: String, item_id: i64, location_id: Option<i64>) -> Result<f64> {
+  with_db(db_path, |conn| metrika_core::get_reserved_qty(conn, item_id, location_id))
+}
+
+#[napi]
+pub fn purge_stale_reservations(db_path: String) -> Result<i64> {
+  with_db(db_path, metrika_core::purge_stale_reservations)
+}
+
+#[napi]
+pub fn auto_release_hung_reserves(db_path: String, stale_days: i64) -> Result<i64> {
+  with_db(db_path, |conn| metrika_core::auto_release_hung_reserves(conn, stale_days))
+}
+
+#[napi]
+pub fn kit_component_demand_qty(quantity: f64, scrap_pct: Option<f64>, factor: Option<f64>) -> f64 {
+  metrika_core::kit_component_demand_qty(quantity, scrap_pct.unwrap_or(0.0), factor.unwrap_or(1.0))
+}
+
+#[napi]
+pub fn receive_serials(
+  db_path: String,
+  item_id: i64,
+  location_id: i64,
+  serials: Vec<String>,
+  lot_id: Option<i64>,
+  document_ref: Option<String>,
+  note: Option<String>,
+) -> Result<Vec<String>> {
+  with_db(db_path, |conn| {
+    metrika_core::receive_serials(
+      conn,
+      item_id,
+      location_id,
+      &serials,
+      lot_id,
+      document_ref.as_deref(),
+      note.as_deref(),
+    )
+  })
+}
+
+#[napi]
+pub fn issue_serials(
+  db_path: String,
+  item_id: i64,
+  location_id: i64,
+  serials: Vec<String>,
+  document_ref: Option<String>,
+) -> Result<Vec<String>> {
+  with_db(db_path, |conn| {
+    metrika_core::issue_serials(conn, item_id, location_id, &serials, document_ref.as_deref())
+  })
+}
+
+#[napi]
+pub fn transfer_serials(
+  db_path: String,
+  item_id: i64,
+  from_location_id: i64,
+  to_location_id: i64,
+  serials: Vec<String>,
+) -> Result<Vec<String>> {
+  with_db(db_path, |conn| {
+    metrika_core::transfer_serials(conn, item_id, from_location_id, to_location_id, &serials)
+  })
+}
