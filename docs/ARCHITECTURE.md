@@ -113,4 +113,4 @@ npm run build       # tsc main + vite renderer → dist/
 npm run dist:win    # electron-builder → release/ (gitignored)
 ```
 
-`package.json → build` sets `appId`, NSIS, and pack `files`.
+`package.json → build` sets `appId`, assisted NSIS (license RU/EN, dir, shortcuts, run after finish), and pack `files`. See [PACKAGING.md](PACKAGING.md).

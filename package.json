@@ -2,6 +2,7 @@
   "name": "metrika",
   "version": "0.5.0",
   "description": "Metrika Home [0.5] — offline warehouse inventory",
+  "homepage": "https://github.com/krwg/metrika",
   "main": "dist/main/main.js",
   "scripts": {
     "dev": "concurrently -k -n vite,main,app -c cyan,yellow,green \"npm run dev:vite\" \"npm run dev:main\" \"npm run dev:electron\"",
@@ -52,8 +53,10 @@
     "appId": "com.metrika.home",
     "productName": "Metrika",
     "executableName": "Metrika",
+    "copyright": "Copyright © krwg",
     "directories": {
-      "output": "release"
+      "output": "release",
+      "buildResources": "build"
     },
     "files": [
       "dist/**/*",
@@ -91,12 +94,22 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
       "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "license": "build/license_en.txt",
+      "installerLanguages": [
+        "ru_RU",
+        "en_US"
+      ],
+      "language": "ru_RU",
+      "multiLanguageInstaller": true,
+      "displayLanguageSelector": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Metrika",
-      "menuCategory": false,
+      "menuCategory": "Metrika",
+      "uninstallDisplayName": "Metrika",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "installerHeaderIcon": "build/icon.ico",
