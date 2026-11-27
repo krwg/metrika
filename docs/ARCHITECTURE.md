@@ -1,14 +1,14 @@
-# Architecture — Метрика
+# Architecture — Metrika
 
-## Обзор
+## Overview
 
-Метрика — **Electron**-приложение с разделением на:
+Metrika is an **Electron** app split into:
 
-- **main** — Node/Electron: SQLite, IPC, COM-сканер, печать, фоновые задачи;
+- **main** — Node/Electron: SQLite, IPC, COM scanner, print, background tasks;
 - **renderer** — React UI (Vite);
-- **preload** — узкий мост API без прямого доступа к Node из страницы.
+- **preload** — narrow bridge API without giving the page full Node/`fs`.
 
-Данные по умолчанию живут в одном файле SQLite на машине пользователя.
+Default data lives in local SQLite under `%APPDATA%\metrika\`.
 
 ```mermaid
 flowchart LR
@@ -20,73 +20,81 @@ flowchart LR
   end
   subgraph Main
     IPC[ipc handlers]
+    Reg[registry ACL]
     DB[(better-sqlite3)]
     Devices[serialport / print]
+    Ext[MIAPI / automation]
   end
   React --> Bridge --> IPC
+  IPC --> Reg
   IPC --> DB
   IPC --> Devices
+  IPC --> Ext
 ```
 
-## Каталоги исходников
+## Source layout
 
 ```
 src/
-  main/          Electron main, БД, IPC, устройства
-  renderer/      React UI, страницы, i18n
-  shared/        Общие типы (если используются)
+  main/          Electron main, DB, IPC, devices
+  renderer/      React UI, pages, i18n
+  shared/        Shared types (growing)
+scripts/         Headless e2e self-tests
+docs/            Guides + architecture
+.github/         Issue/PR templates, CI
 ```
 
-Ключевые точки входа:
-
-| Файл | Роль |
+| File | Role |
 | --- | --- |
-| `src/main/main.ts` | Старт приложения, окна |
-| `src/main/preload.ts` | API для renderer |
-| `src/main/ipc.ts` / `ipcModern.ts` | Обработчики IPC |
-| `src/main/db.ts` | Схема и доступ к SQLite |
-| `src/main/scanner.ts` | COM-сканер |
-| `src/renderer/App.tsx` | Навигация и рабочие места |
-| `src/renderer/main.tsx` | Монтирование React |
+| `src/main/main.ts` | App lifecycle, tray, windows |
+| `src/main/preload.ts` | API for renderer |
+| `src/main/ipc.ts` / `ipcModern.ts` | IPC handlers |
+| `src/main/db.ts` | Schema + SQLite access |
+| `src/main/registry.ts` | Orgs, sessions, ACL |
+| `src/main/scanner.ts` | COM scanner |
+| `src/renderer/App.tsx` | Navigation / workplaces |
 
-## Данные
+## Data
 
-- Файл БД (Windows): `%APPDATA%\metrika\metrika.db`
-- Миграции выполняются при старте main-процесса
-- Экспорт/импорт — полный снимок учёта; перед импортом пишется страховка в `backups`
+- Registry + per-organization warehouse databases under `%APPDATA%\metrika\`
+- Migrations run at main startup (`schema_meta` version ladder)
+- Export/import is a full accounting snapshot; import writes a safety copy under `backups`
 
-Организационный контур (если включён) может использовать registry + org DB — см. код `registry.ts`, `companyHub.ts`. Для сценария «домашний склад» достаточно одной пользовательской БД.
+## IPC and security
 
-## IPC и безопасность UI
+- Renderer cannot run arbitrary Node/`fs`
+- Mutations go through explicit preload methods
+- Roles / permissions / **location scope**: [ACL.md](ACL.md)
+- Raw SQL: admin `db:query` (read-only); `db:run` blocked for ledger tables unless documented escape hatch
+- MIAPI: default listen `127.0.0.1`; LAN opt-in
 
-- Renderer не получает произвольный Node/`fs`.
-- Операции идут через явные методы preload.
-- Чувствительные действия (сырой SQL, админ-операции) ограничиваются сессией/ролью в main (см. `permissions.ts`).
+## Devices and print
 
-## Устройства и печать
+- **serialport** — COM scanners
+- **bwip-js** — Code 128 labels
+- Print forms/templates — `printForms.ts`, `printTemplates.ts`
 
-- **serialport** — сканеры в режиме COM.
-- **bwip-js** — генерация Code 128 для этикеток.
-- Печатные формы/шаблоны — модули `printForms.ts`, `printTemplates.ts`.
+## Tests
 
-## Тесты
-
-Самопроверки без GUI:
+Headless (no Electron GUI):
 
 ```powershell
 npm run test:crm
 npm run test:miapi
 npm run test:tsd
+npm run test:stock
+npm run test:sql-guard
+npm run test:acl
 npm run test:all
 ```
 
-Они поднимают временные SQLite и прогоняют сквозные сценарии из `scripts/`.
+CI on GitHub Actions runs `test:all` and main `tsc` on Windows (see `.github/workflows/ci.yml`).
 
-## Сборка
+## Build
 
 ```powershell
 npm run build       # tsc main + vite renderer → dist/
-npm run dist:win    # electron-builder → release/ (gitignore)
+npm run dist:win    # electron-builder → release/ (gitignored)
 ```
 
-`package.json → build` задаёт `appId`, NSIS и состав `files` для упаковки.
+`package.json → build` sets `appId`, NSIS, and pack `files`.

@@ -252,10 +252,11 @@ Runs SQLite e2e scripts for CRM, MIAPI, and TSD under `scripts/`.
 
 ```text
 metrika/
+├── .github/            Issue/PR templates, CI, Dependabot
 ├── src/main/           Electron main: DB, IPC, devices, integrations
 ├── src/renderer/       React UI, pages, i18n, themes
-├── scripts/            Headless e2e self-tests (*-e2e-selftest.mjs)
-├── docs/               Guides + README assets
+├── scripts/            Headless self-tests (*-selftest.mjs)
+├── docs/               Guides + ACL + architecture
 ├── build/              App icons (ICO / PNG / SVG / tray)
 ├── package.json        Scripts, Electron Builder (NSIS → Metrika Home)
 └── index.html          Vite entry
@@ -265,21 +266,21 @@ metrika/
 
 | Horizon | Focus |
 | --- | --- |
-| **Now — 0.5 Home** | Stable local warehouse, empty first-run, branded installer, backups, CSV, labels, ABC/replenishment |
-| **Next** | Update channel polish, COM device profiles, faster empty-warehouse onboarding |
+| **0.5 Home** | Stable local warehouse, empty first-run, branded installer, backups, CSV, labels, ABC/replenishment |
+| **0.6 (active)** | Stock correctness, ACL, MIAPI/tray hardening, self-tests/CI; then module split + partial Rust |
 | **Later** | Optional server contour for client portal off-box; richer print forms; honest external adapters |
 | **Not goals for 0.x** | Cloud SaaS as required mode; pretending to be a certified EDO operator; UI rewrite without product need |
 
-Full notes: [docs/ROADMAP.md](docs/ROADMAP.md)
+Full notes: [docs/ROADMAP.md](docs/ROADMAP.md) · [milestone 0.6](https://github.com/krwg/metrika/milestone/1)
 
 ## Contributing
 
 1. Fork / branch from `main`.  
 2. `npm install && npm run rebuild && npm run dev`.  
-3. Run the relevant `npm run test:*` for the contour you touch.  
+3. Run the relevant `npm run test:*` (or `npm run test:all`) for the contour you touch.  
 4. Open a PR with *why* and how to verify.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Prefer warehouse/scanner bugs, onboarding UX, tests, and documentation. Large architecture shifts — discuss in an issue first.
+See [CONTRIBUTING.md](CONTRIBUTING.md), [SUPPORT.md](SUPPORT.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Prefer warehouse/scanner bugs, onboarding UX, tests, and documentation. Large architecture shifts — discuss in an issue first. ACL details: [docs/ACL.md](docs/ACL.md).
 
 English is the canonical README language; keep `README.ru.md` in sync when you change structure or claims.
 
