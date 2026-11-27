@@ -102,10 +102,13 @@ try {
 }
 assert(rejected, 'reject negative stock');
 
-const slices = rust.allocateLotsForIssue(dbPath, 1, 1, 4);
-assert(slices.length === 2, 'two slices');
-assert(slices[0].lot_id === 1 && slices[0].quantity === 3, 'fifo first lot');
-assert(slices[1].lot_id === 2 && slices[1].quantity === 1, 'fifo second lot');
+const slices = rust.allocateLotsForIssue(dbPath, 1, 1, 4).map((s) => ({
+  lot_id: Number(s.lot_id ?? s.lotId),
+  quantity: Number(s.quantity),
+}));
+assert(slices.length === 2, `two slices got ${JSON.stringify(slices)}`);
+assert(slices[0].lot_id === 1 && slices[0].quantity === 3, `fifo first lot ${JSON.stringify(slices[0])}`);
+assert(slices[1].lot_id === 2 && slices[1].quantity === 1, `fifo second lot ${JSON.stringify(slices[1])}`);
 
 rust.transferStock(dbPath, 1, 1, 2, 4, 'test-move', null);
 assert(rust.getStockAtLocation(dbPath, 1, 1) === 4, 'after transfer from');
