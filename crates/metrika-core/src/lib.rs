@@ -1,7 +1,9 @@
+pub mod count_delta;
 pub mod dbutil;
 pub mod error;
 pub mod kit;
 pub mod ledger;
+pub mod lot_mgmt;
 pub mod lots;
 pub mod qty;
 pub mod reserves;
@@ -9,10 +11,12 @@ pub mod serials;
 pub mod stock;
 pub mod transfer;
 
+pub use count_delta::{apply_count_delta_at_location, CountDeltaInput, CountDeltaResult};
 pub use dbutil::{configure_connection, with_transaction};
 pub use error::{CoreError, Result};
 pub use kit::kit_component_demand_qty;
 pub use ledger::{insert_ledger, LedgerEntry};
+pub use lot_mgmt::{find_or_create_lot, LotRow};
 pub use lots::{allocate_lots_for_issue, LotSlice};
 pub use qty::{normalize_lot_id, normalize_qty};
 pub use reserves::{auto_release_hung_reserves, list_hung_reserve_ids, purge_stale_reservations};
@@ -53,8 +57,24 @@ mod tests {
         item_id INTEGER NOT NULL,
         lot_no TEXT NOT NULL,
         expiry_date TEXT,
+        unit_cost REAL,
+        note TEXT,
         received_at TEXT DEFAULT CURRENT_TIMESTAMP,
         UNIQUE(item_id, lot_no)
+      );
+      CREATE TABLE serial_numbers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        item_id INTEGER NOT NULL,
+        serial_no TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'in_stock',
+        location_id INTEGER,
+        lot_id INTEGER,
+        document_ref_in TEXT,
+        document_ref_out TEXT,
+        note TEXT,
+        received_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        issued_at TEXT,
+        UNIQUE(item_id, serial_no)
       );
       CREATE TABLE inventory (
         item_id INTEGER NOT NULL,
@@ -142,6 +162,23 @@ mod tests {
     transfer_stock(&conn, 1, 1, 2, 4.0, Some("move"), None).unwrap();
     assert_eq!(get_stock_at_location(&conn, 1, 1, None).unwrap(), 4.0);
     assert_eq!(get_stock_at_location(&conn, 1, 2, None).unwrap(), 4.0);
+    apply_count_delta_at_location(
+      &conn,
+      &CountDeltaInput {
+        item_id: 1,
+        location_id: 2,
+        target_quantity: 6.0,
+        comment: "rev".into(),
+        reason: "stocktake".into(),
+        source: "TEST".into(),
+        skip_serials: true,
+        auto_surplus_lot_no: Some("REV-1".into()),
+        ..Default::default()
+      },
+    )
+    .unwrap();
+    assert_eq!(get_stock_at_location(&conn, 1, 2, None).unwrap(), 6.0);
+
     let moves: i64 = conn
       .query_row(
         "SELECT COUNT(*) FROM transactions WHERE type = 'move'",

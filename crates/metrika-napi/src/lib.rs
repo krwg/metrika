@@ -282,3 +282,81 @@ pub fn transfer_serials(
     metrika_core::transfer_serials(conn, item_id, from_location_id, to_location_id, &serials)
   })
 }
+
+#[napi(object)]
+pub struct CountDeltaInputJs {
+  #[napi(js_name = "item_id")]
+  pub item_id: i64,
+  #[napi(js_name = "location_id")]
+  pub location_id: i64,
+  #[napi(js_name = "target_quantity")]
+  pub target_quantity: f64,
+  pub comment: String,
+  pub reason: String,
+  pub source: String,
+  #[napi(js_name = "document_ref")]
+  pub document_ref: Option<String>,
+  pub serials: Option<Vec<String>>,
+  #[napi(js_name = "surplus_lot_id")]
+  pub surplus_lot_id: Option<i64>,
+  #[napi(js_name = "auto_surplus_lot_no")]
+  pub auto_surplus_lot_no: Option<String>,
+  #[napi(js_name = "skip_serials")]
+  pub skip_serials: Option<bool>,
+}
+
+#[napi(object)]
+pub struct CountDeltaResultJs {
+  pub delta: f64,
+  pub previous: f64,
+  pub target: f64,
+}
+
+#[napi]
+pub fn apply_count_delta_at_location(db_path: String, input: CountDeltaInputJs) -> Result<CountDeltaResultJs> {
+  with_db(db_path, |conn| {
+    let out = metrika_core::apply_count_delta_at_location(
+      conn,
+      &metrika_core::CountDeltaInput {
+        item_id: input.item_id,
+        location_id: input.location_id,
+        target_quantity: input.target_quantity,
+        comment: input.comment,
+        reason: input.reason,
+        source: input.source,
+        document_ref: input.document_ref,
+        serials: input.serials.unwrap_or_default(),
+        surplus_lot_id: input.surplus_lot_id,
+        auto_surplus_lot_no: input.auto_surplus_lot_no,
+        skip_serials: input.skip_serials.unwrap_or(false),
+      },
+    )?;
+    Ok(CountDeltaResultJs {
+      delta: out.delta,
+      previous: out.previous,
+      target: out.target,
+    })
+  })
+}
+
+#[napi]
+pub fn find_or_create_lot(
+  db_path: String,
+  item_id: i64,
+  lot_no: String,
+  expiry_date: Option<String>,
+  unit_cost: Option<f64>,
+  note: Option<String>,
+) -> Result<i64> {
+  with_db(db_path, |conn| {
+    let lot = metrika_core::find_or_create_lot(
+      conn,
+      item_id,
+      &lot_no,
+      expiry_date.as_deref(),
+      unit_cost,
+      note.as_deref(),
+    )?;
+    Ok(lot.id)
+  })
+}
