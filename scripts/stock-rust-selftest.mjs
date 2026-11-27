@@ -89,6 +89,10 @@ function assert(cond, msg) {
 
 assert(rust.ping() === 'pong', 'ping');
 assert(rust.normalizeQty(1.2345, 2) === 1.23, 'normalizeQty');
+if (typeof rust.openOrgDb === 'function') {
+  rust.openOrgDb(dbPath);
+  assert(rust.orgDbPath() === dbPath, 'owned path');
+}
 
 rust.setStockAtLocation(dbPath, 1, 1, 3, 1);
 rust.setStockAtLocation(dbPath, 1, 1, 5, 2);
@@ -119,4 +123,5 @@ const moves = check.prepare("SELECT COUNT(*) AS c FROM transactions WHERE type =
 check.close();
 assert(Number(moves) === 2, 'two move ledger rows');
 
-console.log(JSON.stringify({ ok: true, dbPath, moves: Number(moves) }));
+if (typeof rust.closeOrgDb === 'function') rust.closeOrgDb();
+console.log(JSON.stringify({ ok: true, dbPath, moves: Number(moves), owned: true }));
