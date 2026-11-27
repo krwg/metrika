@@ -153,7 +153,27 @@ export default function ScannerPanel({ onScan, pairStatus = '', page, forcedMode
   async function connect() {
     if (!selectedPort) return;
     await (window as any).api.setSetting('scannerPort', selectedPort);
-    await (window as any).api.reconnectToPort(selectedPort, Number(baudRate));
+    const profileId = (await (window as any).api.getSetting('scannerProfileId', 'generic-cr')) || 'generic-cr';
+    const delimiter = (await (window as any).api.getSetting('scannerDelimiter', '\r')) || '\r';
+    const debounceMs = Number((await (window as any).api.getSetting('scannerDebounceMs', '300')) || 300);
+    const dataBits = Number((await (window as any).api.getSetting('scannerDataBits', '8')) || 8);
+    const prefixStrip = (await (window as any).api.getSetting('scannerPrefixStrip', '')) || '';
+    const suffixStrip = (await (window as any).api.getSetting('scannerSuffixStrip', '')) || '';
+    let portOverrides: any = {};
+    try {
+      const raw = await (window as any).api.getSetting('scannerPortProfiles', '{}');
+      const map = JSON.parse(raw || '{}');
+      if (map && typeof map === 'object' && map[selectedPort]) portOverrides = map[selectedPort];
+    } catch { /* ignore */ }
+    await (window as any).api.reconnectToPort(selectedPort, {
+      profileId: portOverrides.profileId || profileId,
+      baudRate: Number(portOverrides.baudRate || baudRate) || 9600,
+      delimiter: portOverrides.delimiter || delimiter,
+      debounceMs: Number(portOverrides.debounceMs ?? debounceMs) || 0,
+      dataBits: Number(portOverrides.dataBits || dataBits) || 8,
+      prefixStrip: portOverrides.prefixStrip ?? prefixStrip,
+      suffixStrip: portOverrides.suffixStrip ?? suffixStrip,
+    });
   }
 
   function changeMode(next: ScanMode) {

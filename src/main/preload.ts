@@ -19,7 +19,21 @@ contextBridge.exposeInMainWorld('api', {
   },
   reconnectScanner: () => ipcRenderer.invoke('scanner:reconnect'),
   listScannerPorts: () => ipcRenderer.invoke('scanner:ports'),
-  reconnectToPort: (port: string, baudRate?: number) => ipcRenderer.invoke('scanner:reconnect', port, baudRate),
+  listScannerProfiles: () => ipcRenderer.invoke('scanner:listProfiles'),
+  reconnectToPort: (
+    port: string,
+    baudOrOpts?: number | {
+      profileId?: string;
+      baudRate?: number;
+      dataBits?: number;
+      stopBits?: number;
+      parity?: string;
+      delimiter?: string;
+      prefixStrip?: string;
+      suffixStrip?: string;
+      debounceMs?: number;
+    },
+  ) => ipcRenderer.invoke('scanner:reconnect', port, baudOrOpts),
 
   query: (sql: string, params?: any[]) => ipcRenderer.invoke('db:query', sql, params),
   run: (sql: string, params?: any[]) => ipcRenderer.invoke('db:run', sql, params),
