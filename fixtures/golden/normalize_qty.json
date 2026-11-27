@@ -1,0 +1,17 @@
+[
+  { "value": 0, "decimalPlaces": 0, "expected": 0 },
+  { "value": 1, "decimalPlaces": 0, "expected": 1 },
+  { "value": 1.4, "decimalPlaces": 0, "expected": 1 },
+  { "value": 1.5, "decimalPlaces": 0, "expected": 2 },
+  { "value": 1.2345, "decimalPlaces": 2, "expected": 1.23 },
+  { "value": 1.2355, "decimalPlaces": 3, "expected": 1.236 },
+  { "value": -1.234, "decimalPlaces": 2, "expected": -1.23 },
+  { "value": -0, "decimalPlaces": 2, "expected": 0 },
+  { "value": null, "decimalPlaces": 2, "expected": 0 },
+  { "value": "nope", "decimalPlaces": 2, "expected": 0 },
+  { "value": 12.3456789, "decimalPlaces": 6, "expected": 12.345679 },
+  { "value": 12.3456789, "decimalPlaces": 9, "expected": 12.345679 },
+  { "value": 1.999999, "decimalPlaces": 0, "expected": 2 },
+  { "value": 0.1, "decimalPlaces": 1, "expected": 0.1 },
+  { "value": 0.15, "decimalPlaces": 1, "expected": 0.2 }
+]
