@@ -9,6 +9,10 @@ node_modules/
 # ════════════════════════════════════════
 # Build & release artifacts
 # ════════════════════════════════════════
+target/
+crates/metrika-napi/*.node
+crates/metrika-napi/index.js
+crates/metrika-napi/index.d.ts
 dist/
 release/
 build/nsis/

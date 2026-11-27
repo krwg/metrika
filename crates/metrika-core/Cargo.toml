@@ -1,0 +1,9 @@
+[package]
+name = "metrika-core"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Pure Rust stock helpers for Metrika (phase 0+)"
+publish = false
+
+[dependencies]
