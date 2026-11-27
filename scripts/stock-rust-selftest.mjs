@@ -40,8 +40,24 @@ CREATE TABLE lots (
   item_id INTEGER NOT NULL,
   lot_no TEXT NOT NULL,
   expiry_date TEXT,
+  unit_cost REAL,
+  note TEXT,
   received_at TEXT DEFAULT CURRENT_TIMESTAMP,
   UNIQUE(item_id, lot_no)
+);
+CREATE TABLE serial_numbers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  item_id INTEGER NOT NULL,
+  serial_no TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'in_stock',
+  location_id INTEGER,
+  lot_id INTEGER,
+  document_ref_in TEXT,
+  document_ref_out TEXT,
+  note TEXT,
+  received_at TEXT DEFAULT CURRENT_TIMESTAMP,
+  issued_at TEXT,
+  UNIQUE(item_id, serial_no)
 );
 CREATE TABLE inventory (
   item_id INTEGER NOT NULL,
