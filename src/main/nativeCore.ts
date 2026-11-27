@@ -36,6 +36,33 @@ type NativeAddon = {
     comment?: string | null,
     documentRef?: string | null,
   ) => void;
+  getReservedQty: (dbPath: string, itemId: number, locationId?: number | null) => number;
+  purgeStaleReservations: (dbPath: string) => number;
+  autoReleaseHungReserves: (dbPath: string, staleDays: number) => number;
+  kitComponentDemandQty: (quantity: number, scrapPct?: number | null, factor?: number | null) => number;
+  receiveSerials: (
+    dbPath: string,
+    itemId: number,
+    locationId: number,
+    serials: string[],
+    lotId?: number | null,
+    documentRef?: string | null,
+    note?: string | null,
+  ) => string[];
+  issueSerials: (
+    dbPath: string,
+    itemId: number,
+    locationId: number,
+    serials: string[],
+    documentRef?: string | null,
+  ) => string[];
+  transferSerials: (
+    dbPath: string,
+    itemId: number,
+    fromLocationId: number,
+    toLocationId: number,
+    serials: string[],
+  ) => string[];
 };
 
 let cached: NativeAddon | null | undefined;
@@ -211,6 +238,113 @@ export function rustTransferStock(
   } catch (error) {
     console.warn('[Metrika] rust transfer failed, using ts:', error);
     return false;
+  }
+}
+
+export function rustGetReservedQty(itemId: number, locationId?: number | null): number | null {
+  if (!preferRust()) return null;
+  try {
+    return tryLoadAddon()!.getReservedQty(dbPath(), itemId, locationId ?? null);
+  } catch (error) {
+    console.warn('[Metrika] rust getReservedQty failed, using ts:', error);
+    return null;
+  }
+}
+
+export function rustPurgeStaleReservations(): number | null {
+  if (!preferRust()) return null;
+  try {
+    return tryLoadAddon()!.purgeStaleReservations(dbPath());
+  } catch (error) {
+    console.warn('[Metrika] rust purgeStaleReservations failed, using ts:', error);
+    return null;
+  }
+}
+
+export function rustAutoReleaseHungReserves(staleDays: number): number | null {
+  if (!preferRust()) return null;
+  try {
+    return tryLoadAddon()!.autoReleaseHungReserves(dbPath(), staleDays);
+  } catch (error) {
+    console.warn('[Metrika] rust autoReleaseHungReserves failed, using ts:', error);
+    return null;
+  }
+}
+
+export function rustKitComponentDemandQty(quantity: number, scrapPct = 0, factor = 1): number | null {
+  if (!preferRust()) return null;
+  try {
+    return tryLoadAddon()!.kitComponentDemandQty(quantity, scrapPct, factor);
+  } catch (error) {
+    console.warn('[Metrika] rust kitComponentDemandQty failed, using ts:', error);
+    return null;
+  }
+}
+
+export function rustReceiveSerials(input: {
+  item_id: number;
+  location_id: number;
+  serials: string[];
+  lot_id?: number | null;
+  document_ref?: string | null;
+  note?: string | null;
+}): string[] | null {
+  if (!preferRust()) return null;
+  try {
+    return tryLoadAddon()!.receiveSerials(
+      dbPath(),
+      input.item_id,
+      input.location_id,
+      input.serials,
+      input.lot_id ?? null,
+      input.document_ref ?? null,
+      input.note ?? null,
+    );
+  } catch (error) {
+    console.warn('[Metrika] rust receiveSerials failed, using ts:', error);
+    return null;
+  }
+}
+
+export function rustIssueSerials(input: {
+  item_id: number;
+  location_id: number;
+  serials: string[];
+  document_ref?: string | null;
+}): string[] | null {
+  if (!preferRust()) return null;
+  try {
+    return tryLoadAddon()!.issueSerials(
+      dbPath(),
+      input.item_id,
+      input.location_id,
+      input.serials,
+      input.document_ref ?? null,
+    );
+  } catch (error) {
+    console.warn('[Metrika] rust issueSerials failed, using ts:', error);
+    return null;
+  }
+}
+
+export function rustTransferSerials(input: {
+  item_id: number;
+  from_location_id: number;
+  to_location_id: number;
+  serials: string[];
+}): string[] | null {
+  if (!preferRust()) return null;
+  try {
+    return tryLoadAddon()!.transferSerials(
+      dbPath(),
+      input.item_id,
+      input.from_location_id,
+      input.to_location_id,
+      input.serials,
+    );
+  } catch (error) {
+    console.warn('[Metrika] rust transferSerials failed, using ts:', error);
+    return null;
   }
 }
 

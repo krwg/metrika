@@ -1,5 +1,6 @@
 import { getDb } from './database';
 import { nextCatalogCode } from './catalogExtras';
+import { rustKitComponentDemandQty } from './nativeCore';
 import { normalizeQty } from './stock';
 import { moneyQty, roundMoney, toPackagePrice, toUnitPrice } from './pricing';
 
@@ -178,6 +179,8 @@ export function listKitAlternatives(kitItemId: number, componentItemId?: number,
 }
 
 export function kitComponentDemandQty(quantity: number, scrapPct = 0, factor = 1) {
+  const rust = rustKitComponentDemandQty(Number(quantity) || 0, Number(scrapPct) || 0, Number(factor) || 1);
+  if (rust != null) return rust;
   const base = Math.max(0, Number(quantity) || 0);
   const scrap = Math.max(0, Math.min(100, Number(scrapPct) || 0));
   const mult = Math.max(0.0001, Number(factor) || 1);
