@@ -5566,6 +5566,25 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
 
 
 
+  ipcMain.handle('core:status', () => {
+    registry.requireSession();
+    const { isNativeCoreAvailable, getNativeLoadError, nativePing, resolveCoreEngine } = require('./nativeCore') as typeof import('./nativeCore');
+    let preferred = 'ts';
+    try {
+      preferred = String(process.env.METRIKA_CORE_ENGINE || '').trim()
+        || String((getDb().prepare("SELECT value FROM schema_meta WHERE key = 'setting:core.engine'").get() as any)?.value || 'ts');
+    } catch { preferred = String(process.env.METRIKA_CORE_ENGINE || 'ts'); }
+    const engine = resolveCoreEngine(preferred);
+    const ping = nativePing();
+    return {
+      engine,
+      preferred: String(preferred || 'ts').toLowerCase() === 'rust' ? 'rust' : 'ts',
+      available: isNativeCoreAvailable(),
+      load_error: getNativeLoadError(),
+      ping,
+    };
+  });
+
   registerModernIpcHandlers();
   } finally {
     (ipcMain as any).handle = originalHandle;

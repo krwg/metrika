@@ -5,6 +5,7 @@ import { pathToFileURL } from 'url';
 import { getDatabasePath, getDb } from './db';
 import { initRegistry, getSession, closeSession } from './registry';
 import { registerIpcHandlers } from './ipc';
+import { logNativeCoreStatus } from './nativeCore';
 import { ScannerManager } from './scanner';
 import { runAutoBackup, stopAutoBackupScheduler } from './autobackup';
 import { stopAutomationScheduler } from './automation';
@@ -297,6 +298,7 @@ app.whenReady().then(() => {
   });
 
   registerIpcHandlers(scanner);
+  logNativeCoreStatus();
   createWindow();
   createTray();
   startKeepAlive();

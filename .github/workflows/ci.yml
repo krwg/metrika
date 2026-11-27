@@ -50,3 +50,34 @@ jobs:
 
       - name: tsc main
         run: npx tsc -p tsconfig.main.json --noEmit
+
+  native-core:
+    name: Native core (Rust)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install (no native rebuild)
+        run: npm ci --ignore-scripts
+
+      - name: cargo test metrika-core
+        run: cargo test -p metrika-core --lib
+
+      - name: Build napi addon
+        run: npm run build:native
+
+      - name: Golden TS vs Rust
+        run: npm run test:native-golden
+        env:
+          METRIKA_REQUIRE_RUST_GOLDEN: "1"
