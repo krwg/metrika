@@ -46,6 +46,9 @@ contextBridge.exposeInMainWorld('api', {
     itemIds?: number[] | null;
     lite?: boolean | null;
   }) => ipcRenderer.invoke('items:list', search),
+  getOnboardingStatus: () => ipcRenderer.invoke('onboarding:status'),
+  bootstrapStarterLayout: () => ipcRenderer.invoke('onboarding:bootstrapLayout'),
+  downloadSampleItemsCsv: () => ipcRenderer.invoke('onboarding:sampleCsv'),
   findItemByBarcode: (barcode: string) => ipcRenderer.invoke('items:findByBarcode', barcode),
   getItemById: (id: number) => ipcRenderer.invoke('items:getById', id),
   listItemAnalogs: (itemId: number) => ipcRenderer.invoke('items:listAnalogs', itemId),
