@@ -573,6 +573,7 @@ export {
   listInventoryLedgerDrift,
   rebuildInventoryFromLedger,
   healLedgerDriftToInventory,
+  transferStockRustPreferred,
 } from './stock';
 export type { LedgerEntry } from './stock';
 

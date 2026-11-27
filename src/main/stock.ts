@@ -1,4 +1,12 @@
 import { getDb } from './database';
+import {
+  rustAddStockAtLocation,
+  rustAllocateLotsForIssue,
+  rustGetStockAtLocation,
+  rustInsertLedger,
+  rustSetStockAtLocation,
+  rustTransferStock,
+} from './nativeCore';
 
 const RESERVE_LINES_SQL = `
   SELECT
@@ -48,6 +56,8 @@ export function normalizeLotId(lotId?: number | null): number {
 }
 
 export function getStockAtLocation(itemId: number, locationId: number, lotId?: number | null): number {
+  const rust = rustGetStockAtLocation(Number(itemId), Number(locationId), lotId === undefined ? null : lotId);
+  if (rust != null) return rust;
   const id = Number(itemId);
   const loc = Number(locationId);
   if (lotId === undefined) {
@@ -62,6 +72,8 @@ export function getStockAtLocation(itemId: number, locationId: number, lotId?: n
 }
 
 export function setStockAtLocation(itemId: number, locationId: number, quantity: number, lotId: number | null = 0) {
+  const rust = rustSetStockAtLocation(Number(itemId), Number(locationId), Number(quantity), lotId);
+  if (rust != null) return rust;
   const lid = normalizeLotId(lotId);
   const qty = normalizeQtyForItem(itemId, quantity);
   if (qty <= 0) {
@@ -75,11 +87,31 @@ export function setStockAtLocation(itemId: number, locationId: number, quantity:
 }
 
 export function addStockAtLocation(itemId: number, locationId: number, delta: number, lotId: number | null = 0) {
+  const rust = rustAddStockAtLocation(Number(itemId), Number(locationId), Number(delta || 0), lotId);
+  if (rust != null) return rust;
   const lid = normalizeLotId(lotId);
   const current = getStockAtLocation(itemId, locationId, lid);
   const next = normalizeQtyForItem(itemId, current + Number(delta || 0));
   if (next < 0) throw new Error(`Отрицательный остаток по товару #${itemId}`);
   return setStockAtLocation(itemId, locationId, next, lid);
+}
+
+export function transferStockRustPreferred(
+  itemId: number,
+  fromLocationId: number,
+  toLocationId: number,
+  quantity: number,
+  comment?: string | null,
+  documentRef?: string | null,
+): boolean {
+  return rustTransferStock(
+    Number(itemId),
+    Number(fromLocationId),
+    Number(toLocationId),
+    Number(quantity),
+    comment,
+    documentRef,
+  );
 }
 
 export function findOrCreateLot(input: {
@@ -359,6 +391,8 @@ export function allocateLotsForIssue(
   locationId: number,
   need: number,
 ): Array<{ lot_id: number; quantity: number }> {
+  const rust = rustAllocateLotsForIssue(Number(itemId), Number(locationId), Number(need));
+  if (rust) return rust;
   const qtyNeed = Math.max(0, normalizeQtyForItem(itemId, need));
   if (!qtyNeed) return [];
   const item = getDb().prepare('SELECT track_lots, lot_policy FROM items WHERE id = ?').get(Number(itemId)) as any;
@@ -953,6 +987,22 @@ export type LedgerEntry = {
 };
 
 export function insertLedger(entry: LedgerEntry) {
+  const rustId = rustInsertLedger({
+    item_id: entry.item_id,
+    location_id: entry.location_id ?? null,
+    entry_type: entry.type,
+    quantity: entry.quantity,
+    comment: entry.comment ?? null,
+    reason: entry.reason ?? null,
+    source: entry.source ?? null,
+    from_location_id: entry.from_location_id ?? null,
+    to_location_id: entry.to_location_id ?? null,
+    document_ref: entry.document_ref ?? null,
+    project_id: entry.project_id ?? null,
+    user_name: entry.user_name ?? null,
+    lot_id: entry.lot_id ?? null,
+  });
+  if (rustId != null) return { lastInsertRowid: rustId, changes: 1 };
   const locationId = entry.location_id ?? entry.to_location_id ?? entry.from_location_id ?? null;
   const lotId = entry.lot_id != null && Number(entry.lot_id) > 0 ? Math.floor(Number(entry.lot_id)) : null;
   return getDb().prepare(`INSERT INTO transactions (
