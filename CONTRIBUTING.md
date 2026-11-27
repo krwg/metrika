@@ -35,22 +35,29 @@ npm run dev
    npm run test:crm
    npm run test:miapi
    npm run test:tsd
+   npm run test:stock
+   npm run test:sql-guard
+   npm run test:acl
    # or
    npm run test:all
    ```
 
-4. Open a Pull Request that explains:
+4. Open a Pull Request (template under `.github/`). Explain:
    - **Why** the change is needed
    - **How** to verify it
    - Any intentional behavior changes or limits
 
+Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). Support / triage pointers: [SUPPORT.md](SUPPORT.md).
+
 ## Code and PR guidelines
 
 - TypeScript — avoid `any` unless there is a clear reason.
+- Prefer no narrative comments in code; use clear names and, if needed, short ASCII section frames in large scripts.
 - Match existing UI patterns and themes in `src/renderer/App.css`.
 - Do not commit `dist/`, `release/`, `node_modules/`, logs, or local `.db` files.
 - Do not include secrets, personal databases, or private working notes (`listtodo`, audit dumps, scratch scripts).
 - Keep commits free of credentials and machine-local paths that are not part of the product.
+- Do not add `Co-authored-by` trailers for automation accounts.
 
 ## Good first areas
 

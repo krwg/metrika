@@ -1,29 +1,43 @@
-# Roadmap — Метрика 0.x
+# Roadmap — Metrika 0.x
 
-Публичный ориентир. Детали реализации живут в issues и коде.
+Public orientation. Implementation detail lives in [milestones](https://github.com/krwg/metrika/milestones) and issues.
 
-## Сейчас (0.5 «Домашняя»)
+## Shipped — 0.5 Home
 
-- Стабильный локальный склад: каталог, ячейки, сканер, ревизия, сборка
-- Бэкапы SQLite, CSV-импорт, этикетки
-- Аналитика ABC и план пополнения
-- Расширенный локальный контур (организации / CRM / внутренний ЭДО) — без обещания облака
+- Stable local warehouse: catalog, bins, scanner, stocktake, assembly
+- SQLite backups, CSV import, labels
+- ABC / replenishment analytics
+- Extended local contour (orgs / CRM / internal EDO) without promising cloud
 
-## Ближайшее
+## In progress — milestone [0.6](https://github.com/krwg/metrika/milestone/1)
 
-- Полировка установщика и обновлений
-- Устойчивость COM-сканера и профилей устройств
-- Упрощение онбординга «пустой склад → первая приёмка за 5 минут»
-- Документация и скриншоты под реальные сценарии мастерской
+Done on `main` (see closed issues):
 
-## Позже (по запросу)
+- Stocktake preserves lots (FIFO/FEFO); surplus uses document lot
+- Decimal quantities via `normalizeQtyForItem` (no `Math.floor` on stock paths)
+- Stock / SQL-guard / ACL self-tests in `npm run test:all`
+- Tray minimize that stays hidden; `ui.closeToTray`
+- MIAPI default bind `127.0.0.1`, opt-in LAN, tighter CORS
+- Hardened `db:run` (ledger tables blocked; `security.allowRawSql` escape hatch)
+- Location scope enforced on batch stock paths
 
-- Опциональный серверный контур для клиентского портала с другого устройства
-- Более гибкие печатные формы
-- Импорт/экспорт обменов с внешними системами (честные адаптеры, без «магического 1С-всего»)
+Still open (priority order):
 
-## Не цели 0.x
+- Split god modules `db.ts` / `ipc.ts` + versioned migrations
+- Partial Rust core (napi-rs) — epic + phases
+- COM scanner device profiles
+- `items:list` pagination / performance
+- Empty-warehouse onboarding polish
+- Renderer module splits
 
-- Облачный SaaS как обязательный режим
-- Подмена оператора ЭДО / УКЭП
-- Переписывание ядра на другой UI-фреймворк без продуктовой нужды
+## Later (on demand)
+
+- Optional server contour for client portal off-box
+- Richer print forms
+- Honest external exchange adapters (no “magic 1C-everything”)
+
+## Not goals for 0.x
+
+- Cloud SaaS as required mode
+- Pretending to be a certified EDO / УКЭП operator
+- UI framework rewrite without product need
