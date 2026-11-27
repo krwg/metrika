@@ -48,6 +48,7 @@ src/
     ipc.ts            Thin registrar → ipcHandlers + ipcModern
     ipcHandlers.ts    Legacy IPC channel bodies (further domain split TBD)
     nativeCore.ts     Optional Rust core loader (napi-rs; TS fallback)
+    autoUpdate.ts     GitHub Releases updater (electron-updater)
   crates/
     metrika-core/     Pure Rust stock helpers
     metrika-napi/     Node-API bindings (see docs/NATIVE.md)
