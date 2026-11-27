@@ -11,22 +11,35 @@ Packaged Windows builds use `electron-updater` with `provider: github` → `krwg
 
 ## Publishing so the updater works
 
-1. Bump `package.json` `version`
-2. Build NSIS with publish metadata:
+### Recommended: tag → GitHub Actions
+
+1. Bump `package.json` `version` (e.g. `0.5.1`) and commit to `main`
+2. Tag and push:
+
+```powershell
+git tag v0.5.1
+git push origin v0.5.1
+```
+
+3. Workflow [`.github/workflows/release.yml`](../.github/workflows/release.yml) builds NSIS and publishes the GitHub Release (uses `GITHUB_TOKEN`)
+4. Confirm the Release contains:
+   - `Metrika-Setup-<version>.exe`
+   - `latest.yml` (and blockmap if produced)
+
+Tag **must** be `v` + exact `package.json` version or the job fails.
+
+Manual dispatch of the same workflow is available from the Actions tab (builds current checkout; prefer tags for production).
+
+### Local publish (optional)
 
 ```powershell
 $env:GH_TOKEN = "<github token with repo scope>"
 npm run rebuild
-npx electron-builder --win --publish always
+npm run build:native:release
+npm run release:win
 ```
 
-3. Confirm the GitHub Release contains:
-   - `Metrika-Setup-<version>.exe`
-   - `latest.yml` (and blockmap if produced)
-
 Without `latest.yml`, in-app check cannot resolve a newer version.
-
-Automated tag publish is tracked separately (`area:release` CI issue).
 
 ## Smoke
 

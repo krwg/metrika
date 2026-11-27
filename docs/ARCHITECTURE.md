@@ -105,7 +105,7 @@ npm run test:acl
 npm run test:all
 ```
 
-CI on GitHub Actions runs `test:all` and main `tsc` on Windows (see `.github/workflows/ci.yml`).
+CI on GitHub Actions runs `test:all` and main `tsc` on Windows (see `.github/workflows/ci.yml`). Tag `v*` runs `.github/workflows/release.yml` (NSIS + GitHub Release for auto-update).
 
 ## Build
 

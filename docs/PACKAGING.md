@@ -42,7 +42,11 @@ Shortcuts created by default:
 - [ ] Uninstall removes app files but leaves `%APPDATA%\metrika`
 - [ ] Reinstall over existing install succeeds
 
+## Release / updater artifacts
+
+Tag `vX.Y.Z` (matching `package.json`) triggers `.github/workflows/release.yml` → GitHub Release with NSIS + `latest.yml` for `electron-updater`. See [UPDATES.md](UPDATES.md).
+
 ## Related
 
-- Auto-update from GitHub Releases: issue track `area:release` (electron-updater)
+- Auto-update: [UPDATES.md](UPDATES.md)
 - Icons / `afterPack` embed: `scripts/afterPack.js`

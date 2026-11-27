@@ -12,6 +12,7 @@
     "build": "tsc -p tsconfig.main.json && vite build",
     "package:win": "npm run build && electron-builder --win --dir --publish never",
     "dist:win": "npm run build && electron-builder --win --publish never",
+    "release:win": "npm run build && electron-builder --win --publish always",
     "rebuild": "electron-rebuild -f -w serialport",
     "build:native": "npm exec --yes --package=@napi-rs/cli@3 -- napi build --platform --js index.js --manifest-path Cargo.toml --package metrika-napi --cwd crates/metrika-napi",
     "build:native:release": "npm exec --yes --package=@napi-rs/cli@3 -- napi build --platform --release --js index.js --manifest-path Cargo.toml --package metrika-napi --cwd crates/metrika-napi",
