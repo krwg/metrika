@@ -43,6 +43,10 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
   const [cfKey, setCfKey] = useState('');
   const [cfMode, setCfMode] = useState<'eq' | 'contains' | 'filled' | 'empty' | 'gt' | 'lt'>('eq');
   const [cfValue, setCfValue] = useState('');
+  const [totalCount, setTotalCount] = useState(0);
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const PAGE_SIZE = 200;
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search), 220);
@@ -57,78 +61,83 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
     }
   }
 
+  async function resolveCustomFieldIds(query: string): Promise<number[] | null> {
+    let fieldKey = cfKey;
+    let mode = cfMode;
+    let value = cfValue;
+    if (query.startsWith('~')) {
+      const body = query.slice(1).trim();
+      const emptyMatch = body.match(/^([^=!\s]+)\s*!=\s*$/);
+      const eqMatch = body.match(/^([^=!\s]+)\s*=\s*(.*)$/);
+      if (emptyMatch) {
+        fieldKey = emptyMatch[1];
+        mode = 'empty';
+        value = '';
+      } else if (eqMatch) {
+        fieldKey = eqMatch[1];
+        value = eqMatch[2].trim();
+        mode = value ? 'eq' : 'filled';
+      } else {
+        fieldKey = body;
+        mode = 'filled';
+        value = '';
+      }
+      if (fieldKey) {
+        setCfKey(fieldKey);
+        setCfMode(mode);
+        setCfValue(value);
+      }
+    }
+    if (!fieldKey) return null;
+    const result = await (window as any).api.idsByCustomField({ fieldKey, value, mode });
+    return (result?.ids || []).map(Number);
+  }
+
+  async function fetchPage(offset: number, append: boolean) {
+    const query = debouncedSearch.trim();
+    const searchArg = query.startsWith('~') ? undefined : (query || undefined);
+    const itemIds = await resolveCustomFieldIds(query);
+    const page = await (window as any).api.getItems({
+      search: searchArg,
+      filter,
+      limit: PAGE_SIZE,
+      offset,
+      itemIds: itemIds || undefined,
+      lite: true,
+    });
+    const rows = Array.isArray(page) ? page : (page?.items || []);
+    const total = Array.isArray(page) ? rows.length : Number(page?.total || 0);
+    const next = Array.isArray(page) ? null : (page?.nextOffset ?? null);
+    setTotalCount(total);
+    setNextOffset(next);
+    setItems((prev) => (append ? [...prev, ...rows] : rows));
+    if (!append) setSelectedIds(new Set());
+  }
+
   async function load() {
     try {
-      const query = debouncedSearch.trim();
-      const isSpecial = query.startsWith('#') || query.startsWith('@') || query.startsWith('!')
-        || query.startsWith('<') || query.startsWith('=') || query.startsWith('~');
-
-      const [data, categoryData, fieldDefs] = await Promise.all([
-        (window as any).api.getItems(query && !isSpecial ? query : undefined),
+      const [, categoryData, fieldDefs] = await Promise.all([
+        fetchPage(0, false),
         (window as any).api.getCategories(),
         (window as any).api.listCustomFields?.() || [],
       ]);
       setCategories(categoryData || []);
       setCustomFields(Array.isArray(fieldDefs) ? fieldDefs : []);
-      let next = data;
-      const hasBarcode = (item: any, q: string) => (item.barcodes || [item.barcode]).some((code: string) => code && String(code).toLowerCase().includes(q.toLowerCase()));
-      if (query.startsWith('#')) next = next.filter((item: any) => hasBarcode(item, query.slice(1)));
-      else if (query.startsWith('@')) next = next.filter((item: any) => item.name.toLowerCase().includes(query.slice(1).toLowerCase()));
-      else if (query.startsWith('!')) next = next.filter((item: any) => (item.category || '').toLowerCase().includes(query.slice(1).toLowerCase()));
-      else if (query.startsWith('<')) next = next.filter((item: any) => Number(item.available ?? item.total_qty) < Number(query.slice(1)));
-      else if (query.startsWith('~')) {
-
-        const body = query.slice(1).trim();
-        const emptyMatch = body.match(/^([^=!\s]+)\s*!=\s*$/);
-        const eqMatch = body.match(/^([^=!\s]+)\s*=\s*(.*)$/);
-        let fieldKey = '';
-        let mode: 'eq' | 'filled' | 'empty' | 'contains' = 'filled';
-        let value = '';
-        if (emptyMatch) {
-          fieldKey = emptyMatch[1];
-          mode = 'empty';
-        } else if (eqMatch) {
-          fieldKey = eqMatch[1];
-          value = eqMatch[2].trim();
-          mode = value ? 'eq' : 'filled';
-        } else {
-          fieldKey = body;
-          mode = 'filled';
-        }
-        if (fieldKey) {
-          const result = await (window as any).api.idsByCustomField({ fieldKey, value, mode });
-          const ids = new Set((result?.ids || []).map(Number));
-          next = next.filter((item: any) => ids.has(Number(item.id)));
-          setCfKey(fieldKey);
-          setCfMode(mode);
-          setCfValue(value);
-        }
-      } else if (query && !query.startsWith('=')) {
-        next = next.filter((item: any) => hasBarcode(item, query) || item.name.toLowerCase().includes(query.toLowerCase()) || String(item.sku || '').toLowerCase().includes(query.toLowerCase()) || String(item.brand || '').toLowerCase().includes(query.toLowerCase()));
-      }
-      if (query.startsWith('=')) {
-        const locations = (await (window as any).api.getLocations()) || [];
-        const location = locations.find((entry: any) => entry.name.toLowerCase().includes(query.slice(1).toLowerCase()) || entry.barcode.toLowerCase().includes(query.slice(1).toLowerCase()));
-        const contents = location ? await (window as any).api.getLocationContents(location.id) : [];
-        const ids = new Set(contents.map((entry: any) => entry.id));
-        next = next.filter((item: any) => ids.has(item.id));
-      }
-
-      if (!query.startsWith('~') && cfKey) {
-        const result = await (window as any).api.idsByCustomField({ fieldKey: cfKey, value: cfValue, mode: cfMode });
-        const ids = new Set((result?.ids || []).map(Number));
-        next = next.filter((item: any) => ids.has(Number(item.id)));
-      }
-      if (filter === 'stock') next = next.filter((item: any) => Number(item.available ?? item.total_qty) > 0);
-      if (filter === 'low') next = next.filter((item: any) => Number(item.available ?? item.total_qty) <= item.min_stock);
-      if (filter === 'over') next = next.filter((item: any) => item.max_stock != null && Number(item.max_stock) > 0 && Number(item.available ?? item.total_qty) > Number(item.max_stock));
-      if (filter === 'empty') next = next.filter((item: any) => Number(item.on_hand ?? item.total_qty) === 0);
-      if (filter === 'new') next = next.filter((item: any) => Date.now() - new Date(item.created_at).getTime() < 7 * 24 * 60 * 60 * 1000);
-      setItems(next);
-      setSelectedIds(new Set());
       setError('');
     } catch (e: any) {
       setError(e?.message || 'Не удалось загрузить товары');
+    }
+  }
+
+  async function loadMore() {
+    if (nextOffset == null || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      await fetchPage(nextOffset, true);
+    } catch (e: any) {
+      setError(e?.message || 'Не удалось подгрузить товары');
+    } finally {
+      setLoadingMore(false);
     }
   }
   async function reloadHistory() {
@@ -421,6 +430,9 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
       )}
       {error && <div className="form-error page-error">{error}</div>}
       {items.length === 0 ? <div className="empty"><h3>Товары не найдены</h3><p>Измените фильтр или добавьте товар.</p>{can(session, 'items_create') && <button className="btn btn-primary" onClick={onCreate}>Добавить товар</button>}</div> : <>
+        <div className="subtext" style={{ margin: '8px 0' }}>
+          Показано {items.length}{totalCount ? ` из ${totalCount}` : ''}
+        </div>
         <div className="items-scroll-top" ref={topScrollRef} onScroll={(event) => syncScroll(event.currentTarget, tableScrollRef.current)} style={{ visibility: tableOverflow ? 'visible' : 'hidden' }}><div style={{ width: tableWidth }} /></div>
         <div className="table-scroll" ref={tableScrollRef} onScroll={(event) => syncScroll(event.currentTarget, topScrollRef.current)}>
           <table className="items-table"><thead><tr>
@@ -510,6 +522,13 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
             })}</tbody>
           </table>
         </div>
+        {nextOffset != null && (
+          <div style={{ marginTop: 12 }}>
+            <button type="button" className="btn btn-secondary" disabled={loadingMore} onClick={() => void loadMore()}>
+              {loadingMore ? 'Загрузка…' : `Ещё (${totalCount - items.length})`}
+            </button>
+          </div>
+        )}
       </>}
     </section>
     {csvPreview && (
