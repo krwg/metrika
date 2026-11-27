@@ -24,6 +24,11 @@ import {
 } from './printTemplates';
 import { listItems } from './itemsList';
 import {
+  SAMPLE_ITEMS_CSV,
+  bootstrapStarterLayout,
+  getOnboardingStatus,
+} from './onboarding';
+import {
   ACTIVE_RESERVE_STATUSES,
   assertBarcodesAvailable,
   attachBarcodes,
@@ -297,6 +302,21 @@ export function registerIpcHandlers(scanner: ScannerManager) {
   });
 
   ipcMain.handle('items:list', (_e, search?: string | import('./itemsList').ItemsListQuery) => listItems(search));
+
+  ipcMain.handle('onboarding:status', () => getOnboardingStatus());
+  ipcMain.handle('onboarding:bootstrapLayout', () => {
+    requirePerm('locations_edit');
+    return bootstrapStarterLayout();
+  });
+  ipcMain.handle('onboarding:sampleCsv', async () => {
+    const result = await dialog.showSaveDialog({
+      defaultPath: stampedFileName('metrika-sample-items', 'csv'),
+      filters: [{ name: 'CSV', extensions: ['csv'] }],
+    });
+    if (result.canceled || !result.filePath) return null;
+    fs.writeFileSync(result.filePath, SAMPLE_ITEMS_CSV, 'utf8');
+    return result.filePath;
+  });
 
   ipcMain.handle('items:findByBarcode', (_e, barcode: string) => {
     const db = getDb();

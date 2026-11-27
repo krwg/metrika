@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import PrintJobDialog, { type PrintFormChoice, type PrintJobResult } from './PrintJobDialog';
+import OnboardingChecklist from './OnboardingChecklist';
 import { greetingName } from '../userProfile';
 
 const OPERATION_LABEL: Record<string, string> = { in: 'Приход', out: 'Расход', move: 'Перемещение' };
@@ -125,6 +126,13 @@ export default function Dashboard({ refreshToken, session, onCreate, onOpenItem,
       </div>
     </div>
     {error && <div className="form-error page-error">{error}</div>}
+
+    <OnboardingChecklist
+      refreshToken={refreshToken}
+      onOpenPage={(p) => onOpenPage?.(p)}
+      onNotice={onNotice}
+      onCreateItem={onCreate}
+    />
 
     <button type="button" className="dashboard-section-toggle" onClick={() => toggle('stats')}>
       <span>Сводка</span><strong>{expanded.stats ? '▾' : '▸'}</strong>

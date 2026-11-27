@@ -7,15 +7,18 @@ import {
   type KbRole,
 } from '../knowledgeBase';
 import { getProcedure, type ProcedureHit } from '../procedureCatalog';
+import OnboardingChecklist from './OnboardingChecklist';
 
 type Props = {
   session?: any;
   compact?: boolean;
   onRunProcedure?: (proc: ProcedureHit) => void;
   onClose?: () => void;
+  onOpenPage?: (page: string) => void;
+  refreshToken?: number;
 };
 
-export default function InfoPage({ session, compact = false, onRunProcedure, onClose }: Props) {
+export default function InfoPage({ session, compact = false, onRunProcedure, onClose, onOpenPage, refreshToken = 0 }: Props) {
   const { locale, t } = useI18n();
   const role = normalizeKbRole(session?.user?.role) as KbRole;
   const [query, setQuery] = useState('');
@@ -73,6 +76,14 @@ export default function InfoPage({ session, compact = false, onRunProcedure, onC
         <p className="subtext" style={{ margin: '0 0 12px' }}>
           {locale === 'en' ? `Role: ${roleName}` : `Роль: ${roleName}`}
         </p>
+      )}
+
+      {onOpenPage && (
+        <OnboardingChecklist
+          refreshToken={refreshToken}
+          forceShow
+          onOpenPage={(page) => { onOpenPage(page); onClose?.(); }}
+        />
       )}
 
       <div className="kb-toolbar">
