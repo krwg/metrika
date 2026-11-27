@@ -1,0 +1,61 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Windows NSIS + GitHub Release
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Verify tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $ver = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($tag -ne "v$ver") {
+            throw "Git tag '$tag' must equal package.json version 'v$ver'. Bump package.json, commit, then tag."
+          }
+          Write-Host "OK tag=$tag version=$ver"
+
+      - name: Install
+        run: npm ci
+
+      - name: Rebuild native Electron modules
+        run: npm run rebuild
+
+      - name: Build metrika-napi (release)
+        run: npm run build:native:release
+
+      - name: Build app (tsc + vite)
+        run: npm run build
+
+      - name: Publish NSIS to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx electron-builder --win --publish always
