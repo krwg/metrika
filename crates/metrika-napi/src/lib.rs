@@ -360,3 +360,65 @@ pub fn find_or_create_lot(
     Ok(lot.id)
   })
 }
+
+#[napi(object)]
+pub struct TransferLineJs {
+  #[napi(js_name = "item_id")]
+  pub item_id: i64,
+  pub quantity: f64,
+}
+
+#[napi(object)]
+pub struct TransferDocInputJs {
+  #[napi(js_name = "from_location_id")]
+  pub from_location_id: i64,
+  #[napi(js_name = "to_location_id")]
+  pub to_location_id: i64,
+  pub note: Option<String>,
+  pub reason: Option<String>,
+  pub source: Option<String>,
+  #[napi(js_name = "user_name")]
+  pub user_name: Option<String>,
+  pub lines: Vec<TransferLineJs>,
+}
+
+#[napi(object)]
+pub struct TransferDocResultJs {
+  #[napi(js_name = "document_id")]
+  pub document_id: i64,
+  #[napi(js_name = "doc_no")]
+  pub doc_no: String,
+  pub lines: i64,
+  pub quantity: f64,
+}
+
+#[napi]
+pub fn post_transfer_document(db_path: String, input: TransferDocInputJs) -> Result<TransferDocResultJs> {
+  with_db(db_path, |conn| {
+    let out = metrika_core::post_transfer_document(
+      conn,
+      &metrika_core::TransferDocInput {
+        from_location_id: input.from_location_id,
+        to_location_id: input.to_location_id,
+        note: input.note,
+        reason: input.reason,
+        source: input.source,
+        user_name: input.user_name,
+        lines: input
+          .lines
+          .into_iter()
+          .map(|l| metrika_core::TransferLine {
+            item_id: l.item_id,
+            quantity: l.quantity,
+          })
+          .collect(),
+      },
+    )?;
+    Ok(TransferDocResultJs {
+      document_id: out.document_id,
+      doc_no: out.doc_no,
+      lines: out.lines,
+      quantity: out.quantity,
+    })
+  })
+}
