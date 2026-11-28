@@ -4,6 +4,7 @@ pub mod error;
 pub mod kit;
 pub mod kit_bom;
 pub mod ledger;
+pub mod ledger_heal;
 pub mod project_flow;
 pub mod lot_mgmt;
 pub mod lots;
@@ -16,6 +17,11 @@ pub mod transfer_doc;
 
 pub use count_delta::{apply_count_delta_at_location, CountDeltaInput, CountDeltaResult};
 pub use kit_bom::{resolve_kit_bom_lines, BomAltResolved, BomLineResolved, ResolveKitBomInput};
+pub use ledger_heal::{
+  compute_ledger_balances, heal_ledger_drift_to_inventory, list_inventory_ledger_drift,
+  month_movement_totals, rebuild_inventory_from_ledger, DriftRow, HealResult, LedgerBalance,
+  MonthMovementTotals, RebuildResult,
+};
 pub use project_flow::{
   consume_project, release_project, reserve_project, ConsumeProjectResult, ReserveProjectResult,
 };

@@ -570,3 +570,146 @@ pub fn consume_project(
     })
   })
 }
+
+#[napi(object)]
+pub struct LedgerBalanceJs {
+  #[napi(js_name = "item_id")]
+  pub item_id: i64,
+  #[napi(js_name = "location_id")]
+  pub location_id: i64,
+  #[napi(js_name = "lot_id")]
+  pub lot_id: i64,
+  pub quantity: f64,
+}
+
+#[napi]
+pub fn compute_ledger_balances(db_path: String) -> Result<Vec<LedgerBalanceJs>> {
+  with_db(db_path, |conn| {
+    let rows = metrika_core::compute_ledger_balances(conn)?;
+    Ok(
+      rows
+        .into_iter()
+        .map(|r| LedgerBalanceJs {
+          item_id: r.item_id,
+          location_id: r.location_id,
+          lot_id: r.lot_id,
+          quantity: r.quantity,
+        })
+        .collect(),
+    )
+  })
+}
+
+#[napi(object)]
+pub struct DriftRowJs {
+  #[napi(js_name = "item_id")]
+  pub item_id: i64,
+  #[napi(js_name = "location_id")]
+  pub location_id: i64,
+  #[napi(js_name = "lot_id")]
+  pub lot_id: i64,
+  #[napi(js_name = "inventory_qty")]
+  pub inventory_qty: f64,
+  #[napi(js_name = "ledger_qty")]
+  pub ledger_qty: f64,
+  pub delta: f64,
+  #[napi(js_name = "item_name")]
+  pub item_name: String,
+  #[napi(js_name = "location_name")]
+  pub location_name: String,
+  #[napi(js_name = "lot_no")]
+  pub lot_no: String,
+}
+
+#[napi]
+pub fn list_inventory_ledger_drift(db_path: String, limit: Option<i64>) -> Result<Vec<DriftRowJs>> {
+  with_db(db_path, |conn| {
+    let rows = metrika_core::list_inventory_ledger_drift(conn, limit.unwrap_or(200))?;
+    Ok(
+      rows
+        .into_iter()
+        .map(|r| DriftRowJs {
+          item_id: r.item_id,
+          location_id: r.location_id,
+          lot_id: r.lot_id,
+          inventory_qty: r.inventory_qty,
+          ledger_qty: r.ledger_qty,
+          delta: r.delta,
+          item_name: r.item_name,
+          location_name: r.location_name,
+          lot_no: r.lot_no,
+        })
+        .collect(),
+    )
+  })
+}
+
+#[napi(object)]
+pub struct RebuildResultJs {
+  pub rewritten: i64,
+  #[napi(js_name = "before_drift")]
+  pub before_drift: i64,
+  #[napi(js_name = "after_drift")]
+  pub after_drift: i64,
+  pub ok: bool,
+}
+
+#[napi]
+pub fn rebuild_inventory_from_ledger(db_path: String) -> Result<RebuildResultJs> {
+  with_db(db_path, |conn| {
+    let out = metrika_core::rebuild_inventory_from_ledger(conn)?;
+    Ok(RebuildResultJs {
+      rewritten: out.rewritten,
+      before_drift: out.before_drift,
+      after_drift: out.after_drift,
+      ok: out.ok,
+    })
+  })
+}
+
+#[napi(object)]
+pub struct HealResultJs {
+  pub adjusted: i64,
+  #[napi(js_name = "before_drift")]
+  pub before_drift: i64,
+  #[napi(js_name = "after_drift")]
+  pub after_drift: i64,
+  pub ok: bool,
+}
+
+#[napi]
+pub fn heal_ledger_drift_to_inventory(
+  db_path: String,
+  item_id: Option<i64>,
+  location_id: Option<i64>,
+  lot_id: Option<i64>,
+) -> Result<HealResultJs> {
+  with_db(db_path, |conn| {
+    let out = metrika_core::heal_ledger_drift_to_inventory(conn, item_id, location_id, lot_id)?;
+    Ok(HealResultJs {
+      adjusted: out.adjusted,
+      before_drift: out.before_drift,
+      after_drift: out.after_drift,
+      ok: out.ok,
+    })
+  })
+}
+
+#[napi(object)]
+pub struct MonthMovementTotalsJs {
+  #[napi(js_name = "month_received")]
+  pub month_received: f64,
+  #[napi(js_name = "month_issued")]
+  pub month_issued: f64,
+}
+
+#[napi]
+pub fn month_movement_totals(db_path: String) -> Result<MonthMovementTotalsJs> {
+  with_db(db_path, |conn| {
+    let out = metrika_core::month_movement_totals(conn)?;
+    Ok(MonthMovementTotalsJs {
+      month_received: out.month_received,
+      month_issued: out.month_issued,
+    })
+  })
+}
