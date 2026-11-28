@@ -67,9 +67,13 @@ CI `Native core (Rust)` job builds the addon and requires golden + stock-rust.
 
 - `apply_count_delta` + `find_or_create_lot` (stocktake foundation; serials via Rust helpers)
 
+## Phase 2c (opt-in via `core.engine=rust`)
+
+- Multi-line `post_transfer_document` (capacity + reserve checks, document + lines, ledger moves)
+- TS `postTransferDocument` keeps ACL/audit and falls back when addon path is unavailable
+
 ## Deferred (still TypeScript)
 
-- Full document transfer (`postTransferDocument`); Rust covers single-item `transfer_stock`
 - Full `resolveKitBomLines` / project reserve mutation orchestration
 
 ## Electron 31

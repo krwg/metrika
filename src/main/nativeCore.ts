@@ -75,6 +75,26 @@ type NativeAddon = {
     unitCost?: number | null,
     note?: string | null,
   ) => number;
+  postTransferDocument: (dbPath: string, input: TransferDocInputJs) => TransferDocResultJs;
+};
+
+type TransferLineJs = { item_id: number; quantity: number };
+
+type TransferDocInputJs = {
+  from_location_id: number;
+  to_location_id: number;
+  note?: string | null;
+  reason?: string | null;
+  source?: string | null;
+  user_name?: string | null;
+  lines: TransferLineJs[];
+};
+
+type TransferDocResultJs = {
+  document_id: number;
+  doc_no: string;
+  lines: number;
+  quantity: number;
 };
 
 type CountDeltaInputJs = {
@@ -436,6 +456,24 @@ export function rustFindOrCreateLot(input: {
     console.warn('[Metrika] rust findOrCreateLot failed, using ts:', error);
     return null;
   }
+}
+
+export function rustPostTransferDocument(input: TransferDocInputJs): TransferDocResultJs | null {
+  if (!preferRust()) return null;
+  const addon = tryLoadAddon();
+  if (!addon || typeof addon.postTransferDocument !== 'function') return null;
+  return addon.postTransferDocument(dbPath(), {
+    from_location_id: Number(input.from_location_id),
+    to_location_id: Number(input.to_location_id),
+    note: input.note ?? null,
+    reason: input.reason ?? null,
+    source: input.source ?? null,
+    user_name: input.user_name ?? null,
+    lines: (input.lines || []).map((row) => ({
+      item_id: Number(row.item_id),
+      quantity: Number(row.quantity),
+    })),
+  });
 }
 
 export function logNativeCoreStatus() {
