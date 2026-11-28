@@ -1,6 +1,6 @@
 import { getDb } from './database';
 import { nextCatalogCode } from './catalogExtras';
-import { rustKitComponentDemandQty } from './nativeCore';
+import { rustKitComponentDemandQty, rustResolveKitBomLines } from './nativeCore';
 import { normalizeQty } from './stock';
 import { moneyQty, roundMoney, toPackagePrice, toUnitPrice } from './pricing';
 
@@ -345,9 +345,36 @@ export function resolveKitBomLines(
     bom_version_id?: number | null;
   } = {},
 ) {
+  const overrides = opts.overrides || {};
+  const rustOverrides = Object.entries(overrides)
+    .map(([primary, alt]) => ({ primary_id: Number(primary), alt_id: Number(alt) }))
+    .filter((row) => row.primary_id && row.alt_id);
+  const rust = rustResolveKitBomLines({
+    kit_item_id: Number(kitItemId),
+    kit_qty: Math.max(0, Number(kitQty) || 0),
+    auto_alt: Boolean(opts.autoAlt),
+    location_id: opts.locationId ?? null,
+    bom_version_id: opts.bom_version_id ?? null,
+    overrides: rustOverrides,
+  });
+  if (rust) {
+    return rust.map((row) => ({
+      primary_id: Number(row.primary_id),
+      item_id: Number(row.item_id),
+      name: String(row.name || ''),
+      quantity: Number(row.quantity),
+      scrap_pct: Number(row.scrap_pct) || 0,
+      alt: row.alt
+        ? {
+          id: Number(row.alt.id),
+          name: String(row.alt.name || ''),
+          quantity_factor: Number(row.alt.quantity_factor) || 1,
+        }
+        : null,
+    }));
+  }
   const n = Math.max(0, Number(kitQty) || 0);
   const bom = listKitComponents(kitItemId, opts.bom_version_id);
-  const overrides = opts.overrides || {};
   return bom.map((row) => {
     const primaryId = Number(row.id);
     const scrap = Number(row.scrap_pct) || 0;
