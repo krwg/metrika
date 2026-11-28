@@ -76,6 +76,15 @@ type NativeAddon = {
     note?: string | null,
   ) => number;
   postTransferDocument: (dbPath: string, input: TransferDocInputJs) => TransferDocResultJs;
+  resolveKitBomLines?: (dbPath: string, input: ResolveKitBomInputJs) => BomLineJs[];
+  reserveProject?: (dbPath: string, projectId: number, userName?: string | null) => ReserveProjectResultJs;
+  releaseProject?: (dbPath: string, projectId: number, userName?: string | null) => void;
+  consumeProject?: (
+    dbPath: string,
+    projectId: number,
+    userName?: string | null,
+    skipScanCheck?: boolean | null,
+  ) => ConsumeProjectResultJs;
 };
 
 type TransferLineJs = { item_id: number; quantity: number };
@@ -95,6 +104,33 @@ type TransferDocResultJs = {
   doc_no: string;
   lines: number;
   quantity: number;
+};
+
+type ResolveKitBomInputJs = {
+  kit_item_id: number;
+  kit_qty: number;
+  auto_alt?: boolean | null;
+  location_id?: number | null;
+  bom_version_id?: number | null;
+  overrides?: Array<{ primary_id: number; alt_id: number }> | null;
+};
+
+type BomLineJs = {
+  primary_id: number;
+  item_id: number;
+  name: string;
+  quantity: number;
+  scrap_pct: number;
+  alt?: { id: number; name: string; quantity_factor: number } | null;
+};
+
+type ReserveProjectResultJs = { project_id: number; already: boolean };
+
+type ConsumeProjectResultJs = {
+  project_id: number;
+  result_item_id?: number | null;
+  result_location_id?: number | null;
+  build_quantity: number;
 };
 
 type CountDeltaInputJs = {
@@ -474,6 +510,46 @@ export function rustPostTransferDocument(input: TransferDocInputJs): TransferDoc
       quantity: Number(row.quantity),
     })),
   });
+}
+
+export function rustResolveKitBomLines(input: ResolveKitBomInputJs): BomLineJs[] | null {
+  if (!preferRust()) return null;
+  const addon = tryLoadAddon();
+  if (!addon || typeof addon.resolveKitBomLines !== 'function') return null;
+  return addon.resolveKitBomLines(dbPath(), {
+    kit_item_id: Number(input.kit_item_id),
+    kit_qty: Number(input.kit_qty),
+    auto_alt: Boolean(input.auto_alt),
+    location_id: input.location_id ?? null,
+    bom_version_id: input.bom_version_id ?? null,
+    overrides: input.overrides ?? [],
+  });
+}
+
+export function rustReserveProject(projectId: number, userName?: string | null): ReserveProjectResultJs | null {
+  if (!preferRust()) return null;
+  const addon = tryLoadAddon();
+  if (!addon || typeof addon.reserveProject !== 'function') return null;
+  return addon.reserveProject(dbPath(), Number(projectId), userName ?? null);
+}
+
+export function rustReleaseProject(projectId: number, userName?: string | null): boolean {
+  if (!preferRust()) return false;
+  const addon = tryLoadAddon();
+  if (!addon || typeof addon.releaseProject !== 'function') return false;
+  addon.releaseProject(dbPath(), Number(projectId), userName ?? null);
+  return true;
+}
+
+export function rustConsumeProject(
+  projectId: number,
+  userName?: string | null,
+  skipScanCheck = false,
+): ConsumeProjectResultJs | null {
+  if (!preferRust()) return null;
+  const addon = tryLoadAddon();
+  if (!addon || typeof addon.consumeProject !== 'function') return null;
+  return addon.consumeProject(dbPath(), Number(projectId), userName ?? null, skipScanCheck);
 }
 
 export function logNativeCoreStatus() {

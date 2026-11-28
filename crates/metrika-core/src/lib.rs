@@ -2,7 +2,9 @@ pub mod count_delta;
 pub mod dbutil;
 pub mod error;
 pub mod kit;
+pub mod kit_bom;
 pub mod ledger;
+pub mod project_flow;
 pub mod lot_mgmt;
 pub mod lots;
 pub mod qty;
@@ -13,6 +15,10 @@ pub mod transfer;
 pub mod transfer_doc;
 
 pub use count_delta::{apply_count_delta_at_location, CountDeltaInput, CountDeltaResult};
+pub use kit_bom::{resolve_kit_bom_lines, BomAltResolved, BomLineResolved, ResolveKitBomInput};
+pub use project_flow::{
+  consume_project, release_project, reserve_project, ConsumeProjectResult, ReserveProjectResult,
+};
 pub use dbutil::{configure_connection, with_transaction};
 pub use error::{CoreError, Result};
 pub use kit::kit_component_demand_qty;
