@@ -713,3 +713,155 @@ pub fn month_movement_totals(db_path: String) -> Result<MonthMovementTotalsJs> {
     })
   })
 }
+
+#[napi(object)]
+pub struct AbcRowJs {
+  pub id: i64,
+  pub name: String,
+  pub barcode: Option<String>,
+  pub category: Option<String>,
+  #[napi(js_name = "used_qty")]
+  pub used_qty: f64,
+  #[napi(js_name = "total_stock")]
+  pub total_stock: f64,
+  #[napi(js_name = "last_out")]
+  pub last_out: Option<String>,
+  pub running: f64,
+  #[napi(js_name = "average_daily")]
+  pub average_daily: f64,
+  #[napi(js_name = "coverage_days")]
+  pub coverage_days: Option<f64>,
+  #[napi(js_name = "cumulative_share")]
+  pub cumulative_share: f64,
+  #[napi(js_name = "abc_class")]
+  pub abc_class: String,
+}
+
+#[napi]
+pub fn abc_by_days(db_path: String, days: i64) -> Result<Vec<AbcRowJs>> {
+  with_db(db_path, |conn| {
+    let rows = metrika_core::abc_by_days(conn, days)?;
+    Ok(
+      rows
+        .into_iter()
+        .map(|r| AbcRowJs {
+          id: r.id,
+          name: r.name,
+          barcode: r.barcode,
+          category: r.category,
+          used_qty: r.used_qty,
+          total_stock: r.total_stock,
+          last_out: r.last_out,
+          running: r.running,
+          average_daily: r.average_daily,
+          coverage_days: r.coverage_days,
+          cumulative_share: r.cumulative_share,
+          abc_class: r.abc_class,
+        })
+        .collect(),
+    )
+  })
+}
+
+#[napi(object)]
+pub struct ReplenishmentRowJs {
+  pub id: i64,
+  pub name: String,
+  pub sku: Option<String>,
+  pub category: Option<String>,
+  #[napi(js_name = "min_stock")]
+  pub min_stock: f64,
+  #[napi(js_name = "package_qty")]
+  pub package_qty: Option<f64>,
+  pub moq: Option<f64>,
+  #[napi(js_name = "pack_multiple")]
+  pub pack_multiple: Option<f64>,
+  #[napi(js_name = "lead_time_days")]
+  pub lead_time_days: Option<f64>,
+  #[napi(js_name = "on_hand")]
+  pub on_hand: f64,
+  pub reserved: f64,
+  #[napi(js_name = "blocked_qty")]
+  pub blocked_qty: f64,
+  #[napi(js_name = "ok_qty")]
+  pub ok_qty: f64,
+  #[napi(js_name = "cost_price")]
+  pub cost_price: f64,
+  #[napi(js_name = "used_90d")]
+  pub used_90d: f64,
+  #[napi(js_name = "used_30d")]
+  pub used_30d: f64,
+  #[napi(js_name = "used_prev_30d")]
+  pub used_prev_30d: f64,
+  #[napi(js_name = "average_daily")]
+  pub average_daily: f64,
+  #[napi(js_name = "recent_daily")]
+  pub recent_daily: f64,
+  #[napi(js_name = "trend_pct")]
+  pub trend_pct: f64,
+  #[napi(js_name = "seasonal_factor")]
+  pub seasonal_factor: f64,
+  pub available: f64,
+  #[napi(js_name = "already_ordered")]
+  pub already_ordered: f64,
+  #[napi(js_name = "target_stock")]
+  pub target_stock: f64,
+  #[napi(js_name = "suggested_quantity")]
+  pub suggested_quantity: f64,
+  #[napi(js_name = "estimated_cost")]
+  pub estimated_cost: f64,
+  #[napi(js_name = "coverage_days")]
+  pub coverage_days: Option<f64>,
+  #[napi(js_name = "lead_days_used")]
+  pub lead_days_used: f64,
+}
+
+#[napi]
+pub fn replenishment_suggestions(
+  db_path: String,
+  lead_time: Option<i64>,
+  safety_days: Option<i64>,
+) -> Result<Vec<ReplenishmentRowJs>> {
+  with_db(db_path, |conn| {
+    let rows = metrika_core::replenishment_suggestions(
+      conn,
+      lead_time.unwrap_or(14),
+      safety_days.unwrap_or(7),
+    )?;
+    Ok(
+      rows
+        .into_iter()
+        .map(|r| ReplenishmentRowJs {
+          id: r.id,
+          name: r.name,
+          sku: r.sku,
+          category: r.category,
+          min_stock: r.min_stock,
+          package_qty: r.package_qty,
+          moq: r.moq,
+          pack_multiple: r.pack_multiple,
+          lead_time_days: r.lead_time_days,
+          on_hand: r.on_hand,
+          reserved: r.reserved,
+          blocked_qty: r.blocked_qty,
+          ok_qty: r.ok_qty,
+          cost_price: r.cost_price,
+          used_90d: r.used_90d,
+          used_30d: r.used_30d,
+          used_prev_30d: r.used_prev_30d,
+          average_daily: r.average_daily,
+          recent_daily: r.recent_daily,
+          trend_pct: r.trend_pct,
+          seasonal_factor: r.seasonal_factor,
+          available: r.available,
+          already_ordered: r.already_ordered,
+          target_stock: r.target_stock,
+          suggested_quantity: r.suggested_quantity,
+          estimated_cost: r.estimated_cost,
+          coverage_days: r.coverage_days,
+          lead_days_used: r.lead_days_used,
+        })
+        .collect(),
+    )
+  })
+}
