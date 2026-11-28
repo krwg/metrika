@@ -405,13 +405,14 @@ let analyticsAbc = false;
 let analyticsReplenishment = false;
 if (typeof rust.abcByDays === 'function') {
   const seed = new DatabaseSync(dbPath);
+  seed.prepare("DELETE FROM transactions WHERE type = 'out'").run();
   seed.prepare(
     `INSERT INTO transactions (item_id, location_id, type, quantity, timestamp, reversed_at)
      VALUES (1, 1, 'out', 80, datetime('now', '-5 days'), NULL)`,
   ).run();
   seed.prepare(
     `INSERT INTO transactions (item_id, location_id, type, quantity, timestamp, reversed_at)
-     VALUES (2, 1, 'out', 15, datetime('now', '-3 days'), NULL)`,
+     VALUES (2, 1, 'out', 20, datetime('now', '-3 days'), NULL)`,
   ).run();
   seed.close();
   const abc = rust.abcByDays(dbPath, 90);
