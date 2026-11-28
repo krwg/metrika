@@ -14,6 +14,10 @@ import {
   rustSetStockAtLocation,
   rustTransferSerials,
   rustTransferStock,
+  rustComputeLedgerBalances,
+  rustListInventoryLedgerDrift,
+  rustRebuildInventoryFromLedger,
+  rustHealLedgerDriftToInventory,
 } from './nativeCore';
 
 const RESERVE_LINES_SQL = `
@@ -805,6 +809,15 @@ export function backfillLegacyMoveEndpoints() {
 }
 
 export function computeLedgerBalances(): Array<{ item_id: number; location_id: number; lot_id: number; quantity: number }> {
+  const rust = rustComputeLedgerBalances();
+  if (rust) {
+    return rust.map((row) => ({
+      item_id: Number(row.item_id),
+      location_id: Number(row.location_id),
+      lot_id: Number(row.lot_id),
+      quantity: Number(row.quantity),
+    }));
+  }
   const map = new Map<string, { item_id: number; location_id: number; lot_id: number; quantity: number }>();
   const add = (itemId: number, locationId: number | null | undefined, lotId: number, delta: number) => {
     const loc = Number(locationId);
@@ -850,6 +863,20 @@ export function computeLedgerBalances(): Array<{ item_id: number; location_id: n
 }
 
 export function listInventoryLedgerDrift(limit = 200) {
+  const rust = rustListInventoryLedgerDrift(limit);
+  if (rust) {
+    return rust.map((row) => ({
+      item_id: Number(row.item_id),
+      location_id: Number(row.location_id),
+      lot_id: Number(row.lot_id),
+      inventory_qty: Number(row.inventory_qty),
+      ledger_qty: Number(row.ledger_qty),
+      delta: Number(row.delta),
+      item_name: String(row.item_name || ''),
+      location_name: String(row.location_name || ''),
+      lot_no: String(row.lot_no || ''),
+    }));
+  }
   const ledger = computeLedgerBalances();
   const invRows = getDb().prepare(`SELECT item_id, location_id, lot_id, quantity FROM inventory`).all() as any[];
   const map = new Map<string, { item_id: number; location_id: number; lot_id: number; inventory_qty: number; ledger_qty: number }>();
@@ -899,6 +926,15 @@ export function listInventoryLedgerDrift(limit = 200) {
 }
 
 export function rebuildInventoryFromLedger() {
+  const rust = rustRebuildInventoryFromLedger();
+  if (rust) {
+    return {
+      rewritten: Number(rust.rewritten),
+      before_drift: Number(rust.before_drift),
+      after_drift: Number(rust.after_drift),
+      ok: Boolean(rust.ok),
+    };
+  }
   const balances = computeLedgerBalances();
   const beforeDrift = listInventoryLedgerDrift(5000).length;
   const rebuild = getDb().transaction(() => {
@@ -939,6 +975,15 @@ export function healLedgerDriftToInventory(filter?: {
   location_id?: number;
   lot_id?: number;
 }) {
+  const rust = rustHealLedgerDriftToInventory(filter);
+  if (rust) {
+    return {
+      adjusted: Number(rust.adjusted),
+      before_drift: Number(rust.before_drift),
+      after_drift: Number(rust.after_drift),
+      ok: Boolean(rust.ok),
+    };
+  }
   let drifts = listInventoryLedgerDrift(5000);
   if (filter?.item_id != null) {
     const itemId = Number(filter.item_id);

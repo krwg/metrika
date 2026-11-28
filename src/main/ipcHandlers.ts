@@ -159,6 +159,7 @@ import * as partiesHub from './parties';
 import { syncCategoryTaxonomy } from './categoryTaxonomy';
 import {
   rustConsumeProject,
+  rustMonthMovementTotals,
   rustPostTransferDocument,
   rustReleaseProject,
   rustReserveProject,
@@ -1498,6 +1499,11 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
     const occupancy_pct = capacityTotal > 0
       ? Math.min(999, Math.round((filledCapacity / capacityTotal) * 100))
       : (cellCount > 0 ? Math.round((occupiedCells / cellCount) * 100) : 0);
+    const rustMonth = rustMonthMovementTotals();
+    if (rustMonth) {
+      summary.month_received = Number(rustMonth.month_received) || 0;
+      summary.month_issued = Number(rustMonth.month_issued) || 0;
+    }
     const lowStock = db.prepare(`SELECT i.id, i.name, i.barcode, i.category, i.min_stock,
       COALESCE((SELECT SUM(inv.quantity) FROM inventory inv WHERE inv.item_id = i.id), 0) AS on_hand,
       COALESCE((SELECT SUM(pr.quantity) FROM project_reservations pr JOIN projects p ON p.id = pr.project_id WHERE pr.item_id = i.id AND p.status IN ('reserved','picking','picked','assembly')), 0) AS reserved,

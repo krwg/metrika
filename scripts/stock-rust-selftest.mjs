@@ -104,7 +104,8 @@ CREATE TABLE transactions (
   project_id INTEGER,
   user_name TEXT,
   lot_id INTEGER,
-  timestamp TEXT DEFAULT CURRENT_TIMESTAMP
+  timestamp TEXT DEFAULT CURRENT_TIMESTAMP,
+  reversed_at TEXT
 );
 CREATE TABLE documents (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -361,6 +362,20 @@ if (typeof rust.reserveProject === 'function' && typeof rust.consumeProject === 
   projectFlow = true;
 }
 
+let ledgerHeal = false;
+if (typeof rust.computeLedgerBalances === 'function' && typeof rust.healLedgerDriftToInventory === 'function') {
+  rust.setStockAtLocation(dbPath, 1, 1, 9, 1);
+  const drifts = rust.listInventoryLedgerDrift(dbPath, 100);
+  assert(drifts.some((d) => Number(d.item_id) === 1 && Number(d.delta) !== 0), `drift ${JSON.stringify(drifts)}`);
+  const healed = rust.healLedgerDriftToInventory(dbPath, 1, 1, 1);
+  assert(healed.adjusted >= 1, `heal ${JSON.stringify(healed)}`);
+  const rebuilt = rust.rebuildInventoryFromLedger(dbPath);
+  assert(rebuilt.ok || rebuilt.after_drift === 0, `rebuild ${JSON.stringify(rebuilt)}`);
+  const month = rust.monthMovementTotals(dbPath);
+  assert(month && Number.isFinite(Number(month.month_received)), `month ${JSON.stringify(month)}`);
+  ledgerHeal = true;
+}
+
 if (typeof rust.closeOrgDb === 'function') rust.closeOrgDb();
 console.log(JSON.stringify({
   ok: true,
@@ -371,4 +386,5 @@ console.log(JSON.stringify({
   transferDoc,
   kitBom,
   projectFlow,
+  ledgerHeal,
 }));
