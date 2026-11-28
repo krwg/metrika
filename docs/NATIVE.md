@@ -77,6 +77,11 @@ CI `Native core (Rust)` job builds the addon and requires golden + stock-rust.
 - `resolve_kit_bom_lines` (scrap%, alternatives, auto-alt by location)
 - Project `reserve_project` / `release_project` / `consume_project` (stock + reservations; TS keeps ACL/doc sync)
 
+## Phase 2e (opt-in via `core.engine=rust`)
+
+- Ledger heal: `compute_ledger_balances`, drift list, `rebuild_inventory_from_ledger`, `heal_ledger_drift_to_inventory`
+- Dashboard hot aggregate: `month_movement_totals` (in/out since start of month)
+
 ## Electron 31
 
 Node-API stable ABI; rebuild only if Electron drops N-API for the target.
