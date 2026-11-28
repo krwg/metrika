@@ -243,7 +243,7 @@ export default function DocumentsPage({
       await load();
     } catch (e: any) {
       const msg = e?.message || tr('Не удалось отменить акт', 'Could not отменить акт');
-      if (!cascade && /следстви/i.test(msg)) {
+      if (!cascade && /\u0441\u043b\u0435\u0434\u0441\u0442\u0432/i.test(msg)) {
         setBusy(false);
         const ok = window.confirm(tr(`${msg}nnОтменить следствия и акт каскадом?`, `${msg}nnОтменить слunitствия и акт каскадом?`));
         if (ok) {
@@ -387,7 +387,7 @@ export default function DocumentsPage({
         <div className="stat-card">
           <div className="stat-label">{tr('Всего в журнале', 'Allго в журнале')}</div>
           <div className="stat-value">{visible.length}</div>
-          <div className="stat-hint">из {rows.length} за период</div>
+          <div className="stat-hint">{tr('из', 'of')} {rows.length} {tr('за период', 'in period')}</div>
         </div>
         <div className="stat-card">
           <div className="stat-label">{tr('Закупки', 'Purchasing')}</div>
@@ -525,9 +525,9 @@ export default function DocumentsPage({
         >
           <div className="section-label">{KIND_LABELS[detail.doc_type] || detail.doc_type}</div>
           <p className="subtext" style={{ marginTop: 4 }}>
-            Статус: <strong>{detail.status_display?.label || detail.status}</strong>
+            {tr('Статус:', 'Status:')} <strong>{detail.status_display?.label || detail.status}</strong>
             {detail.status_display?.is_workflow ? (
-              <span className="subtext"> · реестр: {detail.status}</span>
+              <span className="subtext"> · {tr('реестр:', 'registry:')} {detail.status}</span>
             ) : null}
             {detail.party ? ` · ${detail.party}` : ''}
             {detail.author ? ` · ${detail.author}` : ''}
@@ -569,7 +569,7 @@ export default function DocumentsPage({
           </div>
           {detail.parent_doc_no && (
             <p className="subtext">
-              Основание:{' '}
+              {tr('Основание:', 'Basis:')}{' '}
               {detail.parent_id ? (
                 <button type="button" className="btn btn-text mono" onClick={() => void openDetailById(Number(detail.parent_id))}>
                   {detail.parent_doc_no}

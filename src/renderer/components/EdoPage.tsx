@@ -403,7 +403,7 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
           <div className="section-label">{tr('Документооборот', 'Document flow')}</div>
           <h1>{tr('ЭДО', 'EDI')}</h1>
           <p>
-            Внутренний контур организации: каталог заявлений, шаблоны, журнал статусов.
+            {tr('Внутренний контур организации: каталог заявлений, шаблоны, журнал статусов.', 'In-org workflow: request catalog, templates, status journal.')}
             {tr('Локальная «Подпись» — штамп Metrika. Юридический контур: кнопка «Пакет оператору» (Диадок/СБИС/файл) и Настройки → Интеграции (КЭП/API).', 'Локальная «Toдпись» — штамп Metrika. Юридический контур: кнопка «Operator package» (Диадок/FromБИFrom/файл) и Settings → Интеграции (КЭП/API).')}
                       </p>
         </div>
@@ -443,7 +443,7 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
                   <span className="section-label" style={{ margin: 0 }}>{item.category_label}</span>
                 </div>
                 <h3>{item.name}</h3>
-                <p className="edo-code-hint mono">поток {item.reg_stream || item.code}</p>
+                <p className="edo-code-hint mono">{tr('поток', 'stream')} {item.reg_stream || item.code}</p>
                 <p>{item.description}</p>
                 <button type="button" className="btn btn-primary" onClick={() => void startWizard(item)}>
                   {tr('Создать', 'Create')}
@@ -579,7 +579,7 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
                   void linkRecipientFromUser(uid).then(setForm);
                 }}
               >
-                <option value="">— выберите подписанта —</option>
+                <option value="">{tr('— выберите подписанта —', '— choose signatory —')}</option>
                 {users.map((u) => (
                   <option key={u.id} value={u.id}>
                     {[u.last_name, u.first_name || u.display_name].filter(Boolean).join(' ') || u.login} ({u.login})
@@ -679,7 +679,7 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
                 }}
                 disabled={!canEdit}
               >
-                <option value="">— выберите —</option>
+                <option value="">{tr('— выберите —', '— choose —')}</option>
                 {users.map((u) => (
                   <option key={u.id} value={u.id}>
                     {[u.last_name, u.first_name || u.display_name].filter(Boolean).join(' ') || u.login} ({u.login})

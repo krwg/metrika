@@ -109,7 +109,7 @@ export default function CabinetPage({ session, refreshToken, onNotice, onSession
   async function sign(doc: any) {
     try {
       const signed = await (window as any).api.signEdoDocument(doc.id);
-      onNotice(tr(`Подписан ${doc.doc_no}${signed?.stamp_key ? `, `Toдписан ${doc.doc_no}${signed?.stamp_key ? `) · ${signed.stamp_key}` : ''}`);
+      onNotice(tr(`Подписан ${doc.doc_no}${signed?.stamp_key ? ` · ${signed.stamp_key}` : ''}`, `Signed ${doc.doc_no}${signed?.stamp_key ? ` · ${signed.stamp_key}` : ''}`));
       setViewDoc(signed || doc);
       try {
         const res = await (window as any).api.previewEdoDocument?.(doc.id);
@@ -172,7 +172,7 @@ export default function CabinetPage({ session, refreshToken, onNotice, onSession
         <section className="card">
           <h2>{tr('Учётная запись', 'Account')}</h2>
           <p className="muted" style={{ marginTop: 0 }}>
-            Логин: <strong>{user.login}</strong> · роль: <strong>{user.role}</strong>
+            {tr('Логин:', 'Login:')} <strong>{user.login}</strong> · {tr('роль:', 'role:')} <strong>{user.role}</strong>
             {session?.organization?.name ? <> · {session.organization.name}</> : null}
           </p>
           {error && <div className="form-error">{error}</div>}
@@ -189,7 +189,7 @@ export default function CabinetPage({ session, refreshToken, onNotice, onSession
 
           <h2 style={{ marginTop: 28 }}>{tr('Электронная подпись METRIKA', 'Электронная подпись METRIKA')}</h2>
           <p className="muted" style={{ marginTop: 0 }}>
-            Ключ регистрируется один раз и используется для подписания документов ЭДО.
+            {tr('Ключ регистрируется один раз и используется для подписания документов ЭДО.', 'The signing key is registered once and used for EDI document signing.')}
             {tr('На бланке появится штамп «ДОКУМЕНТ ПОДПИСАН ЭЛЕКТРОННОЙ ПОДПИСЬЮ».', 'На бланке появится штамп «ДОКУМЕНТ ПОДПИFromАН ЭЛЕКТРОННОЙ ПОДПИFromЬЮ».')}
                       </p>
           {esign?.has_esign ? (
@@ -208,7 +208,7 @@ export default function CabinetPage({ session, refreshToken, onNotice, onSession
         </section>
 
         <section className="card">
-          <h2>На подписание · {inbox.length}</h2>
+          <h2>{tr('На подписание', 'Awaiting signature')} · {inbox.length}</h2>
           {inbox.length === 0 ? (
             <p className="muted">{tr('Нет документов, ожидающих вашей подписи.', 'Нет документов, ожидающих вашей подписи.')}</p>
           ) : (
@@ -242,7 +242,7 @@ export default function CabinetPage({ session, refreshToken, onNotice, onSession
 
         {user.role === 'admin' && (
           <section className="card" style={{ gridColumn: '1 / -1' }}>
-            <h2>Ключи ЭП организации · {orgKeys.length}</h2>
+            <h2>{tr('Ключи ЭП организации', 'Organization signing keys')} · {orgKeys.length}</h2>
             <p className="muted" style={{ marginTop: 0 }}>{tr('Видимость для администратора: кто зарегистрировал сертификат и срок действия.', 'Kindимqtyь для администратора: кто зарегистрировал сертификат и срок действия.')}</p>
             <div className="table-scroll">
               <table>
@@ -331,7 +331,7 @@ export default function CabinetPage({ session, refreshToken, onNotice, onSession
                 <div className="card" style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{viewDoc.body || '—'}</div>
               )}
             </div>
-            {viewDoc.reject_reason && <div className="form-error">Причина отклонения: {viewDoc.reject_reason}</div>}
+            {viewDoc.reject_reason && <div className="form-error">{tr('Причина отклонения:', 'Rejection reason:')} {viewDoc.reject_reason}</div>}
             <div className="modal-actions">
               <button type="button" className="btn btn-secondary" onClick={() => void (window as any).api.printEdoDocument(viewDoc.id).then(() => onNotice(tr('Печать…', 'Print…'))).catch((e: any) => onNotice(e?.message || tr('Ошибка печати', 'Error печати')))}>{tr('Печать', 'Print')}</button>
               <button type="button" className="btn btn-secondary" onClick={() => void (window as any).api.exportEdoPdf?.(viewDoc.id).then((r: any) => onNotice(r?.ok ? `PDF: ${r.path}` : tr('Отменено', 'Cancelled')))}>PDF</button>
