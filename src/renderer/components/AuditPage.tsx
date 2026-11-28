@@ -1,57 +1,64 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useI18n } from '../i18n';
 import FloatingWidget from './FloatingWidget';
 
-const ACTION_LABELS: Record<string, string> = {
-  'session.open': 'Вход',
-  'session.close': 'Выход',
-  'item.create': 'Товар создан',
-  'item.update': 'Товар изменён',
-  'item.delete': 'Товар удалён',
-  'unit.update': 'Единица изменена',
-  'category.update': 'Категория изменена',
-  'location.update': 'Адрес изменён',
-  'supplier.update': 'Поставщик изменён',
-  'purchase.create': 'Заказ создан',
-  'purchase.update': 'Заказ изменён',
-  'purchase.delete': 'Заказ удалён',
-  'purchase.status': 'Статус заказа',
-  'purchase.receive': 'Приёмка PO',
-  'purchase.unreceive': 'Отмена приёмки',
-  'inventory.accept': 'Ревизия принята',
-  'user.create': 'Пользователь создан',
-  'user.update': 'Пользователь изменён',
-  'user.delete': 'Пользователь удалён',
-  'group.create': 'Группа создана',
-  'group.update': 'Группа изменена',
-  'group.delete': 'Группа удалена',
-  'backup.create': 'Резервная копия',
-  'backup.restore': 'Восстановление БД',
-  'backup.auto': 'Автокопия',
-  'backup.exportOrg': 'Экспорт организации',
-  'app.error': 'Ошибка приложения',
-  'app.warn': 'Предупреждение',
-  'counterparty.create': 'Контрагент создан',
-  'counterparty.update': 'Контрагент изменён',
-  'counterparty.hide': 'Контрагент скрыт',
-  'counterparty.purge': 'Контрагент удалён',
-  'counterparty.delete': 'Контрагент удалён',
-  'db.healLedgerDrift': 'Выравнивание учёта (качество)',
-  'db.rebuildInventory': 'Пересчёт остатков из журнала',
-  'db.diagnose': 'Диагностика базы',
-};
+type TrFn = (ru: string, en: string) => string;
 
-const ENTITY_LABELS: Record<string, string> = {
-  item: 'Товар',
-  unit: 'Единица',
-  category: 'Категория',
-  location: 'Адрес',
-  supplier: 'Поставщик',
-  purchase_order: 'Заказ',
-  user: 'Пользователь',
-  session: 'Сессия',
-  counterparty: 'Контрагент',
-  settings: 'Настройки',
-};
+function buildActionLabels(tr: TrFn): Record<string, string> {
+  return {
+    'session.open': tr('Вход', 'Sign in'),
+    'session.close': tr('Выход', 'Sign out'),
+    'item.create': tr('Товар создан', 'Item created'),
+    'item.update': tr('Товар изменён', 'Item updated'),
+    'item.delete': tr('Товар удалён', 'Item deleted'),
+    'unit.update': tr('Единица изменена', 'Unit updated'),
+    'category.update': tr('Категория изменена', 'Category updated'),
+    'location.update': tr('Адрес изменён', 'Location updated'),
+    'supplier.update': tr('Поставщик изменён', 'Supplier updated'),
+    'purchase.create': tr('Заказ создан', 'Order created'),
+    'purchase.update': tr('Заказ изменён', 'Order updated'),
+    'purchase.delete': tr('Заказ удалён', 'Order deleted'),
+    'purchase.status': tr('Статус заказа', 'Order status'),
+    'purchase.receive': tr('Приёмка PO', 'PO receipt'),
+    'purchase.unreceive': tr('Отмена приёмки', 'Receipt cancelled'),
+    'inventory.accept': tr('Ревизия принята', 'Stocktake accepted'),
+    'user.create': tr('Пользователь создан', 'User created'),
+    'user.update': tr('Пользователь изменён', 'User updated'),
+    'user.delete': tr('Пользователь удалён', 'User deleted'),
+    'group.create': tr('Группа создана', 'Group created'),
+    'group.update': tr('Группа изменена', 'Group updated'),
+    'group.delete': tr('Группа удалена', 'Group deleted'),
+    'backup.create': tr('Резервная копия', 'Backup'),
+    'backup.restore': tr('Восстановление БД', 'Database restore'),
+    'backup.auto': tr('Автокопия', 'Auto backup'),
+    'backup.exportOrg': tr('Экспорт организации', 'Organization export'),
+    'app.error': tr('Ошибка приложения', 'Application error'),
+    'app.warn': tr('Предупреждение', 'Warning'),
+    'counterparty.create': tr('Контрагент создан', 'Counterparty created'),
+    'counterparty.update': tr('Контрагент изменён', 'Counterparty updated'),
+    'counterparty.hide': tr('Контрагент скрыт', 'Counterparty hidden'),
+    'counterparty.purge': tr('Контрагент удалён', 'Counterparty removed'),
+    'counterparty.delete': tr('Контрагент удалён', 'Counterparty removed'),
+    'db.healLedgerDrift': tr('Выравнивание учёта (качество)', 'Ledger alignment (quality)'),
+    'db.rebuildInventory': tr('Пересчёт остатков из журнала', 'Rebuild stock from journal'),
+    'db.diagnose': tr('Диагностика базы', 'Database diagnostics'),
+  };
+}
+
+function buildEntityLabels(tr: TrFn): Record<string, string> {
+  return {
+    item: tr('Товар', 'Item'),
+    unit: tr('Единица', 'Unit'),
+    category: tr('Категория', 'Category'),
+    location: tr('Адрес', 'Location'),
+    supplier: tr('Поставщик', 'Supplier'),
+    purchase_order: tr('Заказ', 'Order'),
+    user: tr('Пользователь', 'User'),
+    session: tr('Сессия', 'Session'),
+    counterparty: tr('Контрагент', 'Counterparty'),
+    settings: tr('Настройки', 'Settings'),
+  };
+}
 
 type FieldDiff = {
   id?: number;
@@ -72,52 +79,66 @@ function isErrorAction(action: string) {
   return action === 'app.error' || action === 'app.warn' || /\.error$/i.test(action);
 }
 
-function pluralFields(n: number) {
+function pluralFields(tr: TrFn, n: number) {
+  if (n === 1) return tr('поле', 'field');
   const mod10 = n % 10;
   const mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return 'поле';
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return 'поля';
-  return 'полей';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return tr('поля', 'fields');
+  return tr('полей', 'fields');
 }
 
-function humanizeDetail(action: string, detail: string, row: any): string {
+function humanizeDetail(tr: TrFn, action: string, detail: string, row: any): string {
   const d = String(detail || '').trim();
   if (!d) return '—';
-  if (/^(Вошёл|Вышел|Изменён|Изменена|Изменены|Создан|Создана|Удалён|Удалена)\b/i.test(d)) return d;
+  if (/^(\u0412\u043e\u0448\u0451\u043b|\u0412\u044b\u0448\u0435\u043b|\u0418\u0437\u043c\u0435\u043d\u0451\u043d|\u0418\u0437\u043c\u0435\u043d\u0435\u043d\u0430|\u0418\u0437\u043c\u0435\u043d\u0435\u043d\u044b|\u0421\u043e\u0437\u0434\u0430\u043d|\u0421\u043e\u0437\u0434\u0430\u043d\u0430|\u0423\u0434\u0430\u043b\u0451\u043d|\u0423\u0434\u0430\u043b\u0435\u043d\u0430)\b/i.test(d)) return d;
   if (d.includes('→') || d.includes('» → «')) return d;
 
   if (action === 'session.open') {
-    const m = d.match(/^Вход:\s*(.+?)\s*·\s*(.+)$/i);
-    if (m) return `Вошёл ${m[2].trim()} в организацию «${m[1].trim()}»`;
-    if (/^Вход:/i.test(d)) {
-      const rest = d.replace(/^Вход:\s*/i, '').trim();
-      return `Вошёл ${rest}`;
+    const m = d.match(/^\u0412\u0445\u043e\u0434:\s*(.+?)\s*·\s*(.+)$/i);
+    if (m) {
+      const org = m[1].trim();
+      const who = m[2].trim();
+      return tr(`Вошёл ${who} в организацию «${org}»`, `Signed in as ${who} to organization «${org}»`);
+    }
+    if (/^\u0412\u0445\u043e\u0434:/i.test(d)) {
+      const rest = d.replace(/^\u0412\u0445\u043e\u0434:\s*/i, '').trim();
+      return tr(`Вошёл ${rest}`, `Signed in: ${rest}`);
     }
   }
   if (action === 'session.close') {
-    const who = row.user_name || row.user_login || 'пользователь';
-    if (/^Выход/i.test(d)) return `Вышел ${who}`;
+    const who = row.user_name || row.user_login || tr('пользователь', 'user');
+    if (/^\u0412\u044b\u0445\u043e\u0434/i.test(d)) return tr(`Вышел ${who}`, `Signed out: ${who}`);
   }
 
   if (action === 'user.update') {
     if (d.includes('·') && !d.includes('→')) {
       const parts = d.split('·').map((s) => s.trim()).filter(Boolean);
-      return `Пользователь ${parts[0] || '—'}`;
+      const name = parts[0] || '—';
+      return tr(`Пользователь ${name}`, `User ${name}`);
     }
   }
 
   if (action === 'item.update' || action === 'category.update' || action === 'supplier.update'
     || action === 'location.update' || action === 'unit.update' || action === 'purchase.update') {
-    const m = d.match(/^(.+?)\s*·\s*полей:\s*(\d+)\s*$/i);
-    if (m) return `${m[1].trim()} · ${m[2]} ${pluralFields(Number(m[2]) || 0)}`;
-    const bare = d.match(/^полей:\s*(\d+)\s*$/i);
-    if (bare) return `${bare[1]} ${pluralFields(Number(bare[1]) || 0)}`;
+    const m = d.match(/^(.+?)\s*·\s*\u043f\u043e\u043b\u0435\u0439:\s*(\d+)\s*$/i);
+    if (m) {
+      const cnt = Number(m[2]) || 0;
+      const pf = pluralFields(tr, cnt);
+      return tr(`${m[1].trim()} · ${m[2]} ${pf}`, `${m[1].trim()} · ${m[2]} ${pf}`);
+    }
+    const bare = d.match(/^\u043f\u043e\u043b\u0435\u0439:\s*(\d+)\s*$/i);
+    if (bare) {
+      const cnt = Number(bare[1]) || 0;
+      return tr(`${bare[1]} ${pluralFields(tr, cnt)}`, `${bare[1]} ${pluralFields(tr, cnt)}`);
+    }
   }
 
   if (d.includes('→') && d.length > 80) {
     const n = (d.match(/→/g) || []).length;
     const head = d.split(':')[0]?.trim();
-    return n > 1 ? `${head || 'Изменения'} · ${n} ${pluralFields(n)}` : d.slice(0, 72) + '…';
+    const changes = tr('Изменения', 'Changes');
+    const pf = pluralFields(tr, n);
+    return n > 1 ? tr(`${head || changes} · ${n} ${pf}`, `${head || changes} · ${n} ${pf}`) : d.slice(0, 72) + '…';
   }
 
   return d.length > 100 ? `${d.slice(0, 96)}…` : d;
@@ -150,7 +171,7 @@ function pickFieldDiffsForEvent(all: FieldDiff[], eventAt: string | undefined, d
   });
   if (near.length) return near;
 
-  const countMatch = String(detail || '').match(/полей:\s*(\d+)/i);
+  const countMatch = String(detail || '').match(/\u043f\u043e\u043b\u0435\u0439:\s*(\d+)/i);
   const want = countMatch ? Math.max(1, Number(countMatch[1]) || 0) : 0;
   if (want > 0) {
     return [...all]
@@ -170,6 +191,14 @@ function pickFieldDiffsForEvent(all: FieldDiff[], eventAt: string | undefined, d
 }
 
 export default function AuditPage({ refreshToken, onNotice }: Props) {
+  const { tr, locale } = useI18n();
+  const ACTION_LABELS = useMemo(() => buildActionLabels(tr), [tr]);
+  const ENTITY_LABELS = useMemo(() => buildEntityLabels(tr), [tr]);
+  const humanize = useCallback(
+    (action: string, detail: string, row: any) => humanizeDetail(tr, action, detail, row),
+    [tr],
+  );
+  const dateLocale = locale === 'en' ? 'en-US' : 'ru-RU';
   const [tab, setTab] = useState<'actions' | 'fields'>('actions');
   const [rows, setRows] = useState<any[]>([]);
   const [fieldRows, setFieldRows] = useState<any[]>([]);
@@ -195,7 +224,7 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
         setFieldRows([]);
       }
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось загрузить журнал');
+      onNotice(e?.message || tr('Не удалось загрузить журнал', 'Could not load audit log'));
       setRows([]);
       setFieldRows([]);
     }
@@ -220,10 +249,10 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
       if (kindFilter === 'errors' && !isErrorAction(String(row.action || ''))) return false;
       if (kindFilter === 'ops' && isErrorAction(String(row.action || ''))) return false;
       if (!q) return true;
-      const comment = humanizeDetail(String(row.action || ''), String(row.detail || ''), row);
+      const comment = humanize(String(row.action || ''), String(row.detail || ''), row);
       return `${row.action} ${row.user_name || ''} ${row.user_login || ''} ${row.entity || ''} ${row.entity_id || ''} ${row.detail || ''} ${comment}`.toLowerCase().includes(q);
     });
-  }, [rows, search, actionFilter, kindFilter]);
+  }, [rows, search, actionFilter, kindFilter, humanize]);
 
   const visibleFields = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -274,75 +303,74 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
   }
 
   const selectedComment = selected
-    ? humanizeDetail(String(selected.action || ''), String(selected.detail || ''), selected)
+    ? humanize(String(selected.action || ''), String(selected.detail || ''), selected)
     : '';
 
   return (
     <>
       <div className="page-header">
         <div>
-          <div className="section-label">Отладка и контроль</div>
-          <h1>Журнал действий</h1>
+          <div className="section-label">{tr('Отладка и контроль', 'Debug and control')}</div>
+          <h1>{tr('Журнал действий', 'Action log')}</h1>
           <p>
-            Кто и что сделал в программе: вход, правки, удаление контрагентов, выравнивание учёта, ошибки.
-            Фильтр «Ошибки» — только сбои. Клик по строке — подробности и изменение полей.
+            {tr('Кто и что сделал в программе: вход, правки, удаление контрагентов, выравнивание учёта, ошибки. Фильтр «Ошибки» — только сбои. Клик по строке — подробности и изменение полей.', 'Who did what in the app: sign-in, edits, counterparty removal, ledger alignment, errors. Errors filter shows failures only. Click a row for details and field changes.')}
           </p>
           <p className="subtext">
-            Движения остатков смотрите в «Журнале склада». Живой лог и команды — в терминале внизу (help).
+            {tr('Движения остатков смотрите в «Журнале склада». Живой лог и команды — в терминале внизу (help).', 'Stock movements are in the warehouse journal. Live log and commands are in the bottom terminal (help).')}
           </p>
         </div>
         <div className="table-actions">
-          <button type="button" className={`filter-chip ${tab === 'actions' ? 'active' : ''}`} onClick={() => setTab('actions')}>События</button>
-          <button type="button" className={`filter-chip ${tab === 'fields' ? 'active' : ''}`} onClick={() => setTab('fields')}>Поля</button>
-          <button type="button" className="btn btn-secondary" onClick={() => void load()}>Обновить</button>
+          <button type="button" className={`filter-chip ${tab === 'actions' ? 'active' : ''}`} onClick={() => setTab('actions')}>{tr('События', 'Events')}</button>
+          <button type="button" className={`filter-chip ${tab === 'fields' ? 'active' : ''}`} onClick={() => setTab('fields')}>{tr('Поля', 'Fields')}</button>
+          <button type="button" className="btn btn-secondary" onClick={() => void load()}>{tr('Обновить', 'Refresh')}</button>
         </div>
       </div>
 
       {tab === 'actions' && (
         <section className="table-wrap">
           <div className="table-header">
-            <div><h2>События</h2></div>
-            <span className="table-caption">{visible.length} из {rows.length}</span>
+            <div><h2>{tr('События', 'Events')}</h2></div>
+            <span className="table-caption">{visible.length} {tr('из', 'of')} {rows.length}</span>
           </div>
           <div className="analytics-list-tools compact-filters">
-            <input placeholder="Поиск: пользователь, объект, комментарий…" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input placeholder={tr('Поиск: пользователь, объект, комментарий…', 'Search: user, object, comment…')} value={search} onChange={(e) => setSearch(e.target.value)} />
             <select value={actionFilter} onChange={(e) => setActionFilter(e.target.value)}>
-              <option value="all">Все действия</option>
+              <option value="all">{tr('Все действия', 'All actions')}</option>
               {actions.map((action) => (
                 <option key={action} value={action}>{ACTION_LABELS[action] || action}</option>
               ))}
             </select>
             <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value as any)}>
-              <option value="all">Все типы</option>
-              <option value="ops">Операции</option>
-              <option value="errors">Ошибки и предупреждения</option>
+              <option value="all">{tr('Все типы', 'All types')}</option>
+              <option value="ops">{tr('Операции', 'Operations')}</option>
+              <option value="errors">{tr('Ошибки и предупреждения', 'Errors and warnings')}</option>
             </select>
           </div>
           <div className="table-scroll">
             <table className="ledger-table">
               <thead>
                 <tr>
-                  <th>Дата / время</th>
-                  <th>Действие</th>
-                  <th>Профиль</th>
-                  <th>Комментарий</th>
-                  <th>Объект</th>
+                  <th>{tr('Дата / время', 'Date / time')}</th>
+                  <th>{tr('Действие', 'Action')}</th>
+                  <th>{tr('Профиль', 'Profile')}</th>
+                  <th>{tr('Комментарий', 'Comment')}</th>
+                  <th>{tr('Объект', 'Object')}</th>
                 </tr>
               </thead>
               <tbody>
                 {visible.length === 0 && (
                   <tr>
                     <td colSpan={5} style={{ textAlign: 'center', color: 'var(--muted)', padding: 28 }}>
-                      Пока нет записей
+                      {tr('Пока нет записей', 'No entries yet')}
                     </td>
                   </tr>
                 )}
                 {visible.map((row) => {
                   const errorLike = isErrorAction(String(row.action || ''));
                   const title = ACTION_LABELS[row.action] || row.action;
-                  const when = row.created_at ? new Date(row.created_at).toLocaleString('ru-RU') : '—';
-                  const profile = row.user_name || row.user_login || 'Система';
-                  const comment = humanizeDetail(String(row.action || ''), String(row.detail || ''), row);
+                  const when = row.created_at ? new Date(row.created_at).toLocaleString(dateLocale) : '—';
+                  const profile = row.user_name || row.user_login || tr('Система', 'System');
+                  const comment = humanize(String(row.action || ''), String(row.detail || ''), row);
                   const entityLabel = row.entity
                     ? `${ENTITY_LABELS[row.entity] || row.entity}${row.entity_id != null ? ` #${row.entity_id}` : ''}`
                     : '—';
@@ -374,13 +402,13 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
       {tab === 'fields' && (
         <section className="table-wrap">
           <div className="table-header">
-            <div><h2>История полей</h2></div>
-            <span className="table-caption">{visibleFields.length} из {fieldRows.length}</span>
+            <div><h2>{tr('История полей', 'Field history')}</h2></div>
+            <span className="table-caption">{visibleFields.length} {tr('из', 'of')} {fieldRows.length}</span>
           </div>
           <div className="analytics-list-tools compact-filters">
-            <input placeholder="Поиск по полю, значению, объекту…" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input placeholder={tr('Поиск по полю, значению, объекту…', 'Search by field, value, object…')} value={search} onChange={(e) => setSearch(e.target.value)} />
             <select value={entityFilter} onChange={(e) => setEntityFilter(e.target.value)}>
-              <option value="all">Все объекты</option>
+              <option value="all">{tr('Все объекты', 'All objects')}</option>
               {entities.map((entity) => (
                 <option key={entity} value={entity}>{ENTITY_LABELS[entity] || entity}</option>
               ))}
@@ -390,21 +418,21 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
             <table>
               <thead>
                 <tr>
-                  <th>Время</th>
-                  <th>Объект</th>
-                  <th>Поле</th>
-                  <th>Было</th>
-                  <th>Стало</th>
-                  <th>Кто</th>
+                  <th>{tr('Время', 'Time')}</th>
+                  <th>{tr('Объект', 'Object')}</th>
+                  <th>{tr('Поле', 'Field')}</th>
+                  <th>{tr('Было', 'Was')}</th>
+                  <th>{tr('Стало', 'Now')}</th>
+                  <th>{tr('Кто', 'Who')}</th>
                 </tr>
               </thead>
               <tbody>
                 {visibleFields.length === 0 && (
-                  <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)', padding: 28 }}>Пока нет изменений полей — отредактируйте товар или категорию</td></tr>
+                  <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)', padding: 28 }}>{tr('Пока нет изменений полей — отредактируйте товар или категорию', 'No field changes yet — edit an item or category')}</td></tr>
                 )}
                 {visibleFields.map((row) => (
                   <tr key={row.id}>
-                    <td className="mono">{row.created_at ? new Date(row.created_at).toLocaleString('ru-RU') : '—'}</td>
+                    <td className="mono">{row.created_at ? new Date(row.created_at).toLocaleString(dateLocale) : '—'}</td>
                     <td className="strong">{ENTITY_LABELS[row.entity] || row.entity}<div className="subtext mono">#{row.entity_id}</div></td>
                     <td>{row.field_label || row.field}</td>
                     <td className="mono">{row.old_value ?? '—'}</td>
@@ -420,25 +448,25 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
 
       {selected && (
         <FloatingWidget
-          title={ACTION_LABELS[selected.action] || selected.action || 'Событие'}
+          title={ACTION_LABELS[selected.action] || selected.action || tr('Событие', 'Event')}
           open
           onClose={() => { setSelected(null); setFieldDiff([]); }}
           width={640}
           zIndex={1780}
         >
-          <div className="section-label">Карточка события</div>
+          <div className="section-label">{tr('Карточка события', 'Event card')}</div>
           <p className="subtext" style={{ marginTop: 4 }}>
-            {selected.created_at ? new Date(selected.created_at).toLocaleString('ru-RU') : '—'}
+            {selected.created_at ? new Date(selected.created_at).toLocaleString(dateLocale) : '—'}
             {' · '}
-            {selected.user_name || selected.user_login || 'Система'}
+            {selected.user_name || selected.user_login || tr('Система', 'System')}
             {selected.user_login ? ` (${selected.user_login})` : ''}
           </p>
 
           <div className="form-grid" style={{ marginTop: 12 }}>
-            <label className="field-wide">Что произошло
+            <label className="field-wide">{tr('Что произошло', 'What happened')}
               <textarea readOnly rows={4} value={selectedComment} />
             </label>
-            <label>Объект
+            <label>{tr('Объект', 'Object')}
               <input
                 readOnly
                 value={selected.entity
@@ -446,30 +474,30 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
                   : '—'}
               />
             </label>
-            <label>Код действия
+            <label>{tr('Код действия', 'Action code')}
               <input readOnly className="mono" value={selected.action || '—'} />
             </label>
           </div>
 
           <div style={{ marginTop: 16 }}>
-            <div className="section-label">Изменения полей</div>
+            <div className="section-label">{tr('Изменения полей', 'Field changes')}</div>
             {diffLoading ? (
-              <p className="subtext" style={{ marginTop: 8 }}>Загрузка диффа…</p>
+              <p className="subtext" style={{ marginTop: 8 }}>{tr('Загрузка диффа…', 'Loading diff…')}</p>
             ) : fieldDiff.length === 0 ? (
               <p className="subtext" style={{ marginTop: 8 }}>
                 {String(selected.action || '').endsWith('.update')
-                  ? 'Построчный дифф для этой записи не найден (старое событие без истории полей или изменение без смены значений).'
-                  : 'Для этого типа события дифф полей не применяется.'}
+                  ? tr('Построчный дифф для этой записи не найден (старое событие без истории полей или изменение без смены значений).', 'No line-by-line diff for this entry (old event without field history or change with no value delta).')
+                  : tr('Для этого типа события дифф полей не применяется.', 'Field diff does not apply to this event type.')}
               </p>
             ) : (
               <div className="table-scroll" style={{ marginTop: 8, maxHeight: 280 }}>
                 <table>
                   <thead>
                     <tr>
-                      <th>Поле</th>
-                      <th>Было</th>
-                      <th>Стало</th>
-                      {fieldDiff.some((r) => r.user_name) ? <th>Кто</th> : null}
+                      <th>{tr('Поле', 'Field')}</th>
+                      <th>{tr('Было', 'Was')}</th>
+                      <th>{tr('Стало', 'Now')}</th>
+                      {fieldDiff.some((r) => r.user_name) ? <th>{tr('Кто', 'Who')}</th> : null}
                     </tr>
                   </thead>
                   <tbody>

@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n';
 export default function SettingsAutomationSection(props: {
   autoForm: any;
   autoIntervalDraft: any;
@@ -14,14 +15,13 @@ export default function SettingsAutomationSection(props: {
   setAutoIntervalDraft: any;
   setAutoScheduler: any;
 }) {
+  const { tr } = useI18n();
   const { autoForm, autoIntervalDraft, autoLog, autoMeta, autoRules, autoScheduler, emptyAutoForm, loadAutomation, locale, onNotice, onReload, setAutoForm, setAutoIntervalDraft, setAutoScheduler } = props;
   return (
     <section className="card settings-card">
-            <p>{locale === 'ru'
-              ? 'Правила «если → то»: низкий/нулевой остаток, сроки партий, просрочки WO/PO, зависшие резервы, входящий webhook MIAPI. Срабатывают после складских операций, по интервалу планировщика, при входе и по POST /v1/webhooks/incoming. Действие Webhook — исходящий HTTP POST.'
-              : 'If→then rules: low/zero stock, lot expiry, overdue WO/PO, stale reserves, MIAPI inbound webhook. Fired after stock ops, on scheduler, on login, and via POST /v1/webhooks/incoming. Webhook action is outbound HTTP POST.'}</p>
+            <p>{tr('Правила «если → то»: низкий/нулевой остаток, сроки партий, просрочки WO/PO, зависшие резервы, входящий webhook MIAPI. Срабатывают после складских операций, по интервалу планировщика, при входе и по POST /v1/webhooks/incoming. Действие Webhook — исходящий HTTP POST.', 'If→then rules: low/zero stock, lot expiry, overdue WO/PO, stale reserves, MIAPI inbound webhook. Fired after stock ops, on scheduler, on login, and via POST /v1/webhooks/incoming. Webhook action is outbound HTTP POST.')}</p>
             <div className="form-grid" style={{ marginBottom: 16, alignItems: 'end' }}>
-              <label>{locale === 'ru' ? 'Интервал планировщика (мин)' : 'Scheduler interval (min)'}
+              <label>{tr('Интервал планировщика (мин)', 'Scheduler interval (min)')}
                 <input
                   type="number"
                   min={1}
@@ -39,26 +39,22 @@ export default function SettingsAutomationSection(props: {
                       const st = await (window as any).api.setAutomationInterval(autoIntervalDraft);
                       setAutoScheduler(st || {});
                       setAutoIntervalDraft(Number(st?.interval_minutes) || autoIntervalDraft);
-                      onNotice(locale === 'ru'
-                        ? `Планировщик: каждые ${st?.interval_minutes || autoIntervalDraft} мин`
-                        : `Scheduler: every ${st?.interval_minutes || autoIntervalDraft} min`);
+                      onNotice(tr(`Планировщик: каждые ${st?.interval_minutes || autoIntervalDraft} мин`, `Scheduler: every ${st?.interval_minutes || autoIntervalDraft} min`));
                     } catch (e: any) {
                       onNotice(e?.message || 'Ошибка');
                     }
                   }}
                 >
-                  {locale === 'ru' ? 'Сохранить интервал' : 'Save interval'}
+                  {tr('Сохранить интервал', 'Save interval')}
                 </button>
               </div>
               <p className="muted span-2" style={{ margin: 0 }}>
-                {locale === 'ru'
-                  ? `Статус: ${autoScheduler.running ? 'работает' : 'остановлен'} · последний прогон: ${autoScheduler.last_run_at || '—'} · сработало: ${autoScheduler.last_fired ?? '—'}`
-                  : `Status: ${autoScheduler.running ? 'running' : 'stopped'} · last run: ${autoScheduler.last_run_at || '—'} · fired: ${autoScheduler.last_fired ?? '—'}`}
+                {tr(`Статус: ${autoScheduler.running ? 'работает' : 'остановлен'} · последний прогон: ${autoScheduler.last_run_at || '—'} · сработало: ${autoScheduler.last_fired ?? '—'}`, `Status: ${autoScheduler.running ? 'running' : 'stopped'} · last run: ${autoScheduler.last_run_at || '—'} · fired: ${autoScheduler.last_fired ?? '—'}`)}
               </p>
             </div>
             <div className="settings-actions" style={{ marginBottom: 12 }}>
               <button type="button" className="btn btn-secondary" onClick={() => void loadAutomation()}>
-                {locale === 'ru' ? 'Обновить' : 'Refresh'}
+                {tr('Обновить', 'Refresh')}
               </button>
               <button
                 type="button"
@@ -66,9 +62,7 @@ export default function SettingsAutomationSection(props: {
                 onClick={async () => {
                   try {
                     const fired = await (window as any).api.runScheduledAutomations();
-                    onNotice(locale === 'ru'
-                      ? `Проверка выполнена · сработало: ${Array.isArray(fired) ? fired.length : 0}`
-                      : `Check done · fired: ${Array.isArray(fired) ? fired.length : 0}`);
+                    onNotice(tr(`Проверка выполнена · сработало: ${Array.isArray(fired) ? fired.length : 0}`, `Check done · fired: ${Array.isArray(fired) ? fired.length : 0}`));
                     await loadAutomation();
                     onReload();
                   } catch (e: any) {
@@ -76,25 +70,25 @@ export default function SettingsAutomationSection(props: {
                   }
                 }}
               >
-                {locale === 'ru' ? 'Проверить сейчас' : 'Run check now'}
+                {tr('Проверить сейчас', 'Run check now')}
               </button>
             </div>
 
-            <div className="section-label">{locale === 'ru' ? 'Правила' : 'Rules'}</div>
+            <div className="section-label">{tr('Правила', 'Rules')}</div>
             <div className="table-scroll" style={{ marginBottom: 16 }}>
               <table>
                 <thead>
                   <tr>
-                    <th>{locale === 'ru' ? 'Название' : 'Name'}</th>
-                    <th>{locale === 'ru' ? 'Если' : 'If'}</th>
-                    <th>{locale === 'ru' ? 'То' : 'Then'}</th>
-                    <th>{locale === 'ru' ? 'Пауза, мин' : 'Cooldown, m'}</th>
+                    <th>{tr('Название', 'Name')}</th>
+                    <th>{tr('Если', 'If')}</th>
+                    <th>{tr('То', 'Then')}</th>
+                    <th>{tr('Пауза, мин', 'Cooldown, m')}</th>
                     <th></th>
                   </tr>
                 </thead>
                 <tbody>
                   {autoRules.length === 0 ? (
-                    <tr><td colSpan={5} className="muted">{locale === 'ru' ? 'Нет правил' : 'No rules'}</td></tr>
+                    <tr><td colSpan={5} className="muted">{tr('Нет правил', 'No rules')}</td></tr>
                   ) : autoRules.map((rule) => (
                     <tr key={rule.id} className={rule.enabled ? '' : 'is-muted'}>
                       <td>{rule.name}{!rule.enabled ? ' · off' : ''}</td>
@@ -112,12 +106,12 @@ export default function SettingsAutomationSection(props: {
                           message: rule.action?.message || '',
                           webhook_url: rule.action?.url || rule.action?.webhook_url || '',
                           webhook_secret: rule.action?.secret || '',
-                        })}>{locale === 'ru' ? 'Изменить' : 'Edit'}</button>{' '}
+                        })}>{tr('Изменить', 'Edit')}</button>{' '}
                         <button type="button" className="btn btn-secondary" onClick={async () => {
-                          if (!window.confirm(locale === 'ru' ? 'Удалить правило?' : 'Delete rule?')) return;
+                          if (!window.confirm(tr('Удалить правило?', 'Delete rule?'))) return;
                           await (window as any).api.deleteAutomationRule(rule.id);
                           await loadAutomation();
-                        }}>{locale === 'ru' ? 'Удалить' : 'Delete'}</button>
+                        }}>{tr('Удалить', 'Delete')}</button>
                       </td>
                     </tr>
                   ))}
@@ -125,7 +119,7 @@ export default function SettingsAutomationSection(props: {
               </table>
             </div>
 
-            <div className="section-label">{autoForm.id ? (locale === 'ru' ? 'Редактирование' : 'Edit') : (locale === 'ru' ? 'Новое правило' : 'New rule')}</div>
+            <div className="section-label">{autoForm.id ? (tr('Редактирование', 'Edit')) : (tr('Новое правило', 'New rule'))}</div>
             <form
               className="form-grid"
               onSubmit={async (event) => {
@@ -147,16 +141,16 @@ export default function SettingsAutomationSection(props: {
                   });
                   setAutoForm({ ...emptyAutoForm });
                   await loadAutomation();
-                  onNotice(locale === 'ru' ? 'Правило сохранено' : 'Rule saved');
+                  onNotice(tr('Правило сохранено', 'Rule saved'));
                 } catch (e: any) {
                   onNotice(e?.message || 'Ошибка');
                 }
               }}
             >
-              <label className="span-2">{locale === 'ru' ? 'Название' : 'Name'}
+              <label className="span-2">{tr('Название', 'Name')}
                 <input value={autoForm.name} onChange={(e) => setAutoForm({ ...autoForm, name: e.target.value })} required />
               </label>
-              <label>{locale === 'ru' ? 'Если' : 'If'}
+              <label>{tr('Если', 'If')}
                 <select value={autoForm.trigger_type} onChange={(e) => setAutoForm({ ...autoForm, trigger_type: e.target.value })}>
                   {(autoMeta.triggers.length ? autoMeta.triggers : [
                     { id: 'stock_below_min', label: 'Остаток ≤ минимума' },
@@ -168,7 +162,7 @@ export default function SettingsAutomationSection(props: {
                   ]).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
                 </select>
               </label>
-              <label>{locale === 'ru' ? 'То' : 'Then'}
+              <label>{tr('То', 'Then')}
                 <select value={autoForm.action_type} onChange={(e) => setAutoForm({ ...autoForm, action_type: e.target.value })}>
                   {(autoMeta.actions.length ? autoMeta.actions : [
                     { id: 'notify', label: 'Уведомление' },
@@ -178,21 +172,21 @@ export default function SettingsAutomationSection(props: {
                   ]).map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
                 </select>
               </label>
-              <label>{locale === 'ru' ? 'Пауза (мин)' : 'Cooldown (min)'}
+              <label>{tr('Пауза (мин)', 'Cooldown (min)')}
                 <input type="number" min={0} max={1440} value={autoForm.cooldown_minutes}
                   onChange={(e) => setAutoForm({ ...autoForm, cooldown_minutes: Number(e.target.value) || 0 })} />
               </label>
               <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <input type="checkbox" checked={autoForm.enabled} onChange={(e) => setAutoForm({ ...autoForm, enabled: e.target.checked })} />
-                {locale === 'ru' ? 'Включено' : 'Enabled'}
+                {tr('Включено', 'Enabled')}
               </label>
-              <label className="span-2">{locale === 'ru' ? 'Текст уведомления (необязательно)' : 'Message (optional)'}
+              <label className="span-2">{tr('Текст уведомления (необязательно)', 'Message (optional)')}
                 <input value={autoForm.message} onChange={(e) => setAutoForm({ ...autoForm, message: e.target.value })}
-                  placeholder={locale === 'ru' ? 'По умолчанию — автотекст события' : 'Default: event text'} />
+                  placeholder={tr('По умолчанию — автотекст события', 'Default: event text')} />
               </label>
               {autoForm.action_type === 'webhook' ? (
                 <>
-                  <label className="span-2">{locale === 'ru' ? 'URL webhook (http/https)' : 'Webhook URL (http/https)'}
+                  <label className="span-2">{tr('URL webhook (http/https)', 'Webhook URL (http/https)')}
                     <input
                       value={autoForm.webhook_url}
                       onChange={(e) => setAutoForm({ ...autoForm, webhook_url: e.target.value })}
@@ -200,7 +194,7 @@ export default function SettingsAutomationSection(props: {
                       required
                     />
                   </label>
-                  <label className="span-2">{locale === 'ru' ? 'Секрет (заголовок X-Metrika-Secret, необяз.)' : 'Secret (X-Metrika-Secret header, optional)'}
+                  <label className="span-2">{tr('Секрет (заголовок X-Metrika-Secret, необяз.)', 'Secret (X-Metrika-Secret header, optional)')}
                     <input
                       type="password"
                       value={autoForm.webhook_secret}
@@ -213,26 +207,26 @@ export default function SettingsAutomationSection(props: {
               <div className="modal-actions span-2">
                 {autoForm.id ? (
                   <button type="button" className="btn btn-secondary" onClick={() => setAutoForm({ ...emptyAutoForm })}>
-                    {locale === 'ru' ? 'Сброс' : 'Reset'}
+                    {tr('Сброс', 'Reset')}
                   </button>
                 ) : null}
-                <button type="submit" className="btn btn-primary">{locale === 'ru' ? 'Сохранить правило' : 'Save rule'}</button>
+                <button type="submit" className="btn btn-primary">{tr('Сохранить правило', 'Save rule')}</button>
               </div>
             </form>
 
-            <div className="section-label" style={{ marginTop: 20 }}>{locale === 'ru' ? 'Журнал срабатываний' : 'Fire log'}</div>
+            <div className="section-label" style={{ marginTop: 20 }}>{tr('Журнал срабатываний', 'Fire log')}</div>
             <div className="table-scroll">
               <table>
                 <thead>
                   <tr>
-                    <th>{locale === 'ru' ? 'Когда' : 'When'}</th>
-                    <th>{locale === 'ru' ? 'Правило' : 'Rule'}</th>
-                    <th>{locale === 'ru' ? 'Деталь' : 'Detail'}</th>
+                    <th>{tr('Когда', 'When')}</th>
+                    <th>{tr('Правило', 'Rule')}</th>
+                    <th>{tr('Деталь', 'Detail')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {autoLog.length === 0 ? (
-                    <tr><td colSpan={3} className="muted">{locale === 'ru' ? 'Пока пусто' : 'Empty'}</td></tr>
+                    <tr><td colSpan={3} className="muted">{tr('Пока пусто', 'Empty')}</td></tr>
                   ) : autoLog.map((row) => (
                     <tr key={row.id}>
                       <td>{row.created_at}</td>

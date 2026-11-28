@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 
 type Column = { key: string; title: string; align?: string; width?: string; enabled?: boolean };
@@ -26,162 +27,184 @@ type Template = {
 
 type TabId = 'main' | 'columns' | 'signs' | 'look';
 
-const KIND_OPTIONS = [
-  { id: 'stock', label: 'Остатки' },
-  { id: 'transfer', label: 'Перемещение' },
-  { id: 'writeoff', label: 'Списание' },
-  { id: 'surplus', label: 'Излишки' },
-  { id: 'regrade', label: 'Пересортица' },
-  { id: 'disassemble', label: 'Разукомплектация' },
-  { id: 'assemble', label: 'Комплектация' },
-  { id: 'revision', label: 'Ревизия' },
-  { id: 'po', label: 'Закупка' },
-  { id: 'project', label: 'Заказ-наряд' },
-  { id: 'movement', label: 'Движение' },
-];
+type TrFn = (ru: string, en: string) => string;
 
-const STYLE_OPTIONS = [
-  { id: 'gost-act', label: 'ГОСТ акт (М-11 / ТОРГ-15)' },
-  { id: 'gost-waybill', label: 'ГОСТ накладная (М-15 / ТОРГ-12)' },
-  { id: 'gost-inventory', label: 'ГОСТ опись (ИНВ-3)' },
-  { id: 'gost-order', label: 'Заказ / приказ' },
-  { id: 'gost-stock', label: 'Ведомость остатков' },
-  { id: 'simple', label: 'Краткая форма Метрики' },
-];
+function buildKindOptions(tr: TrFn) {
+  return [
+    { id: 'stock', label: tr('Остатки', 'Stock') },
+    { id: 'transfer', label: tr('Перемещение', 'Transfer') },
+    { id: 'writeoff', label: tr('Списание', 'Write-off') },
+    { id: 'surplus', label: tr('Излишки', 'Surplus') },
+    { id: 'regrade', label: tr('Пересортица', 'Regrade') },
+    { id: 'disassemble', label: tr('Разукомплектация', 'Disassembly') },
+    { id: 'assemble', label: tr('Комплектация', 'Assembly') },
+    { id: 'revision', label: tr('Ревизия', 'Stocktake') },
+    { id: 'po', label: tr('Закупка', 'Purchase') },
+    { id: 'project', label: tr('Заказ-наряд', 'Work order') },
+    { id: 'movement', label: tr('Движение', 'Movement') },
+  ];
+}
 
-const GROUP_LABEL: Record<string, string> = {
-  gost: 'ГОСТ / унифицированные РФ',
-  stock: 'Остатки',
-  metrika: 'Формы Метрики',
-  custom: 'Пользовательские',
-};
+function buildStyleOptions(tr: TrFn) {
+  return [
+    { id: 'gost-act', label: tr('ГОСТ акт (М-11 / ТОРГ-15)', 'GOST act (M-11 / TORG-15)') },
+    { id: 'gost-waybill', label: tr('ГОСТ накладная (М-15 / ТОРГ-12)', 'GOST waybill (M-15 / TORG-12)') },
+    { id: 'gost-inventory', label: tr('ГОСТ опись (ИНВ-3)', 'GOST inventory list (INV-3)') },
+    { id: 'gost-order', label: tr('Заказ / приказ', 'Order / directive') },
+    { id: 'gost-stock', label: tr('Ведомость остатков', 'Stock statement') },
+    { id: 'simple', label: tr('Краткая форма Метрики', 'Metrika short form') },
+  ];
+}
 
-const COLUMN_KEYS = [
-  { key: 'name', title: 'Наименование' },
-  { key: 'sku', title: 'Артикул' },
-  { key: 'print_name', title: 'Для печати' },
-  { key: 'barcode', title: 'Штрихкод' },
-  { key: 'category', title: 'Категория' },
-  { key: 'unit', title: 'Ед.' },
-  { key: 'okei', title: 'ОКЕИ' },
-  { key: 'qty', title: 'Количество' },
-  { key: 'on_hand', title: 'Физический остаток' },
-  { key: 'reserved', title: 'Резерв' },
-  { key: 'available', title: 'Доступно' },
-  { key: 'min_stock', title: 'Минимум' },
-  { key: 'price', title: 'Цена' },
-  { key: 'sum', title: 'Сумма' },
-  { key: 'book', title: 'По учёту' },
-  { key: 'fact', title: 'Фактически' },
-  { key: 'diff', title: 'Отклонение' },
-  { key: 'from', title: 'Откуда' },
-  { key: 'to', title: 'Куда' },
-  { key: 'locations', title: 'Размещение' },
-];
+function buildGroupLabel(tr: TrFn): Record<string, string> {
+  return {
+    gost: tr('ГОСТ / унифицированные РФ', 'GOST / Russian unified forms'),
+    stock: tr('Остатки', 'Stock'),
+    metrika: tr('Формы Метрики', 'Metrika forms'),
+    custom: tr('Пользовательские', 'Custom'),
+  };
+}
 
-const COLUMN_PRESETS = [
-  {
-    id: 'brief',
-    label: 'Краткий набор',
-    columns: [
-      { key: 'name', title: 'Наименование', enabled: true },
-      { key: 'sku', title: 'Артикул', enabled: true },
-      { key: 'unit', title: 'Ед.', align: 'center', enabled: true },
-      { key: 'qty', title: 'Кол-во', align: 'right', enabled: true },
-    ],
-  },
-  {
-    id: 'gost',
-    label: 'ГОСТ (имя / арт / ед / ОКЕИ / кол-во)',
-    columns: [
-      { key: 'name', title: 'Наименование', enabled: true },
-      { key: 'sku', title: 'Артикул', enabled: true },
-      { key: 'unit', title: 'Ед.', align: 'center', enabled: true },
-      { key: 'okei', title: 'ОКЕИ', align: 'center', enabled: true },
-      { key: 'qty', title: 'Количество', align: 'right', enabled: true },
-    ],
-  },
-  {
-    id: 'price',
-    label: 'С ценой',
-    columns: [
-      { key: 'name', title: 'Наименование', enabled: true },
-      { key: 'sku', title: 'Артикул', enabled: true },
-      { key: 'unit', title: 'Ед.', align: 'center', enabled: true },
-      { key: 'qty', title: 'Кол-во', align: 'right', enabled: true },
-      { key: 'price', title: 'Цена', align: 'right', enabled: true },
-      { key: 'sum', title: 'Сумма', align: 'right', enabled: true },
-    ],
-  },
-  {
-    id: 'transfer',
-    label: 'Перемещение',
-    columns: [
-      { key: 'name', title: 'Наименование', enabled: true },
-      { key: 'sku', title: 'Артикул', enabled: true },
-      { key: 'unit', title: 'Ед.', align: 'center', enabled: true },
-      { key: 'qty', title: 'Кол-во', align: 'right', enabled: true },
-      { key: 'from', title: 'Откуда', enabled: true },
-      { key: 'to', title: 'Куда', enabled: true },
-    ],
-  },
-  {
-    id: 'inventory',
-    label: 'Инвентаризация',
-    columns: [
-      { key: 'name', title: 'Наименование', enabled: true },
-      { key: 'sku', title: 'Номенклатурный №', enabled: true },
-      { key: 'unit', title: 'Ед.', align: 'center', enabled: true },
-      { key: 'book', title: 'По учёту', align: 'right', enabled: true },
-      { key: 'fact', title: 'Фактически', align: 'right', enabled: true },
-      { key: 'diff', title: 'Отклонение', align: 'right', enabled: true },
-    ],
-  },
-  {
-    id: 'stock',
-    label: 'Остатки полные',
-    columns: [
-      { key: 'sku', title: 'Артикул', enabled: true, width: '18mm' },
-      { key: 'name', title: 'Наименование', enabled: true },
-      { key: 'unit', title: 'Ед.', align: 'center', enabled: true, width: '10mm' },
-      { key: 'okei', title: 'ОКЕИ', align: 'center', enabled: true, width: '12mm' },
-      { key: 'on_hand', title: 'Физич.', align: 'right', enabled: true, width: '14mm' },
-      { key: 'reserved', title: 'Резерв', align: 'right', enabled: true, width: '14mm' },
-      { key: 'available', title: 'Доступно', align: 'right', enabled: true, width: '14mm' },
-      { key: 'locations', title: 'Размещение', enabled: true, width: '36mm' },
-    ],
-  },
-];
+function buildColumnKeys(tr: TrFn) {
+  return [
+    { key: 'name', title: tr('Наименование', 'Name') },
+    { key: 'sku', title: tr('Артикул', 'SKU') },
+    { key: 'print_name', title: tr('Для печати', 'Print name') },
+    { key: 'barcode', title: tr('Штрихкод', 'Barcode') },
+    { key: 'category', title: tr('Категория', 'Category') },
+    { key: 'unit', title: tr('Ед.', 'Unit') },
+    { key: 'okei', title: tr('ОКЕИ', 'OKEI') },
+    { key: 'qty', title: tr('Количество', 'Quantity') },
+    { key: 'on_hand', title: tr('Физический остаток', 'Physical stock') },
+    { key: 'reserved', title: tr('Резерв', 'Reserved') },
+    { key: 'available', title: tr('Доступно', 'Available') },
+    { key: 'min_stock', title: tr('Минимум', 'Minimum') },
+    { key: 'price', title: tr('Цена', 'Price') },
+    { key: 'sum', title: tr('Сумма', 'Amount') },
+    { key: 'book', title: tr('По учёту', 'Book qty') },
+    { key: 'fact', title: tr('Фактически', 'Actual') },
+    { key: 'diff', title: tr('Отклонение', 'Variance') },
+    { key: 'from', title: tr('Откуда', 'From') },
+    { key: 'to', title: tr('Куда', 'To') },
+    { key: 'locations', title: tr('Размещение', 'Locations') },
+  ];
+}
 
-const SIGN_PRESETS = [
-  {
-    id: 'mol',
-    label: 'Отпустил / Получил / МОЛ',
-    signs: [
-      { role: 'Отпустил', hint: 'подпись / ФИО' },
-      { role: 'Получил', hint: 'подпись / ФИО' },
-      { role: 'МОЛ', hint: 'подпись / ФИО' },
-    ],
-  },
-  {
-    id: 'commission',
-    label: 'Комиссия',
-    signs: [
-      { role: 'Председатель комиссии', hint: 'подпись / ФИО' },
-      { role: 'Член комиссии', hint: 'подпись / ФИО' },
-      { role: 'МОЛ / кладовщик', hint: 'подпись / ФИО' },
-    ],
-  },
-  {
-    id: 'brief',
-    label: 'Один ответственный',
-    signs: [{ role: 'Ответственный', hint: 'подпись / ФИО' }],
-  },
-];
+function buildColumnPresets(tr: TrFn) {
+  return [
+    {
+      id: 'brief',
+      label: tr('Краткий набор', 'Brief set'),
+      columns: [
+        { key: 'name', title: tr('Наименование', 'Name'), enabled: true },
+        { key: 'sku', title: tr('Артикул', 'SKU'), enabled: true },
+        { key: 'unit', title: tr('Ед.', 'Unit'), align: 'center', enabled: true },
+        { key: 'qty', title: tr('Кол-во', 'Qty'), align: 'right', enabled: true },
+      ],
+    },
+    {
+      id: 'gost',
+      label: tr('ГОСТ (имя / арт / ед / ОКЕИ / кол-во)', 'GOST (name / SKU / unit / OKEI / qty)'),
+      columns: [
+        { key: 'name', title: tr('Наименование', 'Name'), enabled: true },
+        { key: 'sku', title: tr('Артикул', 'SKU'), enabled: true },
+        { key: 'unit', title: tr('Ед.', 'Unit'), align: 'center', enabled: true },
+        { key: 'okei', title: tr('ОКЕИ', 'OKEI'), align: 'center', enabled: true },
+        { key: 'qty', title: tr('Количество', 'Quantity'), align: 'right', enabled: true },
+      ],
+    },
+    {
+      id: 'price',
+      label: tr('С ценой', 'With price'),
+      columns: [
+        { key: 'name', title: tr('Наименование', 'Name'), enabled: true },
+        { key: 'sku', title: tr('Артикул', 'SKU'), enabled: true },
+        { key: 'unit', title: tr('Ед.', 'Unit'), align: 'center', enabled: true },
+        { key: 'qty', title: tr('Кол-во', 'Qty'), align: 'right', enabled: true },
+        { key: 'price', title: tr('Цена', 'Price'), align: 'right', enabled: true },
+        { key: 'sum', title: tr('Сумма', 'Amount'), align: 'right', enabled: true },
+      ],
+    },
+    {
+      id: 'transfer',
+      label: tr('Перемещение', 'Transfer'),
+      columns: [
+        { key: 'name', title: tr('Наименование', 'Name'), enabled: true },
+        { key: 'sku', title: tr('Артикул', 'SKU'), enabled: true },
+        { key: 'unit', title: tr('Ед.', 'Unit'), align: 'center', enabled: true },
+        { key: 'qty', title: tr('Кол-во', 'Qty'), align: 'right', enabled: true },
+        { key: 'from', title: tr('Откуда', 'From'), enabled: true },
+        { key: 'to', title: tr('Куда', 'To'), enabled: true },
+      ],
+    },
+    {
+      id: 'inventory',
+      label: tr('Инвентаризация', 'Inventory count'),
+      columns: [
+        { key: 'name', title: tr('Наименование', 'Name'), enabled: true },
+        { key: 'sku', title: tr('Номенклатурный №', 'Item number'), enabled: true },
+        { key: 'unit', title: tr('Ед.', 'Unit'), align: 'center', enabled: true },
+        { key: 'book', title: tr('По учёту', 'Book qty'), align: 'right', enabled: true },
+        { key: 'fact', title: tr('Фактически', 'Actual'), align: 'right', enabled: true },
+        { key: 'diff', title: tr('Отклонение', 'Variance'), align: 'right', enabled: true },
+      ],
+    },
+    {
+      id: 'stock',
+      label: tr('Остатки полные', 'Full stock'),
+      columns: [
+        { key: 'sku', title: tr('Артикул', 'SKU'), enabled: true, width: '18mm' },
+        { key: 'name', title: tr('Наименование', 'Name'), enabled: true },
+        { key: 'unit', title: tr('Ед.', 'Unit'), align: 'center', enabled: true, width: '10mm' },
+        { key: 'okei', title: tr('ОКЕИ', 'OKEI'), align: 'center', enabled: true, width: '12mm' },
+        { key: 'on_hand', title: tr('Физич.', 'On hand'), align: 'right', enabled: true, width: '14mm' },
+        { key: 'reserved', title: tr('Резерв', 'Reserved'), align: 'right', enabled: true, width: '14mm' },
+        { key: 'available', title: tr('Доступно', 'Available'), align: 'right', enabled: true, width: '14mm' },
+        { key: 'locations', title: tr('Размещение', 'Locations'), enabled: true, width: '36mm' },
+      ],
+    },
+  ];
+}
+
+function buildSignPresets(tr: TrFn) {
+  const hint = tr('подпись / ФИО', 'signature / name');
+  return [
+    {
+      id: 'mol',
+      label: tr('Отпустил / Получил / МОЛ', 'Issued / Received / custodian'),
+      signs: [
+        { role: tr('Отпустил', 'Issued by'), hint },
+        { role: tr('Получил', 'Received by'), hint },
+        { role: tr('МОЛ', 'Custodian'), hint },
+      ],
+    },
+    {
+      id: 'commission',
+      label: tr('Комиссия', 'Commission'),
+      signs: [
+        { role: tr('Председатель комиссии', 'Commission chair'), hint },
+        { role: tr('Член комиссии', 'Commission member'), hint },
+        { role: tr('МОЛ / кладовщик', 'Custodian / storekeeper'), hint },
+      ],
+    },
+    {
+      id: 'brief',
+      label: tr('Один ответственный', 'Single responsible person'),
+      signs: [{ role: tr('Ответственный', 'Responsible'), hint }],
+    },
+  ];
+}
 
 type Props = { onNotice: (message: string) => void };
 
 export default function PrintFormBuilder({ onNotice }: Props) {
+  const { tr } = useI18n();
+  const KIND_OPTIONS = useMemo(() => buildKindOptions(tr), [tr]);
+  const STYLE_OPTIONS = useMemo(() => buildStyleOptions(tr), [tr]);
+  const GROUP_LABEL = useMemo(() => buildGroupLabel(tr), [tr]);
+  const COLUMN_KEYS = useMemo(() => buildColumnKeys(tr), [tr]);
+  const COLUMN_PRESETS = useMemo(() => buildColumnPresets(tr), [tr]);
+  const SIGN_PRESETS = useMemo(() => buildSignPresets(tr), [tr]);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [selectedId, setSelectedId] = useState('');
   const [draft, setDraft] = useState<Template | null>(null);
@@ -223,7 +246,7 @@ export default function PrintFormBuilder({ onNotice }: Props) {
       map.get(g)!.push(t);
     }
     return order.filter((g) => map.has(g)).map((g) => ({ id: g, label: GROUP_LABEL[g] || g, items: map.get(g)! }));
-  }, [filtered]);
+  }, [filtered, GROUP_LABEL]);
 
   const counts = useMemo(() => {
     const c = { all: templates.length, gost: 0, stock: 0, metrika: 0, custom: 0 };
@@ -248,10 +271,10 @@ export default function PrintFormBuilder({ onNotice }: Props) {
     setBusy(true);
     try {
       const copy = await (window as any).api.clonePrintTemplate(selectedId);
-      onNotice(`Создана копия: ${copy.name}`);
+      onNotice(tr(`Создана копия: ${copy.name}`, `Copy created: ${copy.name}`));
       await reload(copy.id);
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось клонировать');
+      onNotice(e?.message || tr('Не удалось клонировать', 'Could not clone'));
     } finally { setBusy(false); }
   }
 
@@ -259,41 +282,41 @@ export default function PrintFormBuilder({ onNotice }: Props) {
     setBusy(true);
     try {
       const blank = await (window as any).api.createPrintTemplate();
-      onNotice('Создан пустой шаблон');
+      onNotice(tr('Создан пустой шаблон', 'Empty template created'));
       await reload(blank.id);
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось создать');
+      onNotice(e?.message || tr('Не удалось создать', 'Could not create'));
     } finally { setBusy(false); }
   }
 
   async function onSave() {
     if (!draft) return;
     if (draft.isSystem) {
-      onNotice('Системный шаблон только для чтения — сделайте копию');
+      onNotice(tr('Системный шаблон только для чтения — сделайте копию', 'System template is read-only — make a copy'));
       return;
     }
     setBusy(true);
     try {
       const saved = await (window as any).api.savePrintTemplate(draft);
-      onNotice(`Сохранено: ${saved.name}`);
+      onNotice(tr(`Сохранено: ${saved.name}`, `Saved: ${saved.name}`));
       await reload(saved.id);
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось сохранить');
+      onNotice(e?.message || tr('Не удалось сохранить', 'Could not save'));
     } finally { setBusy(false); }
   }
 
   async function onDelete() {
     if (!draft || draft.isSystem) return;
-    if (!window.confirm(`Удалить форму «${draft.name}»?`)) return;
+    if (!window.confirm(tr(`Удалить форму «${draft.name}»?`, `Delete form «${draft.name}»?`))) return;
     setBusy(true);
     try {
       await (window as any).api.deletePrintTemplate(draft.id);
-      onNotice('Шаблон удалён');
+      onNotice(tr('Шаблон удалён', 'Template deleted'));
       setSelectedId('');
       setDraft(null);
       await reload();
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось удалить');
+      onNotice(e?.message || tr('Не удалось удалить', 'Could not delete'));
     } finally { setBusy(false); }
   }
 
@@ -320,7 +343,7 @@ export default function PrintFormBuilder({ onNotice }: Props) {
         ...draft.columns,
         catalog
           ? { key: catalog.key, title: catalog.title, enabled: true }
-          : { key: `col_${draft.columns.length + 1}`, title: 'Новая колонка', enabled: true },
+          : { key: `col_${draft.columns.length + 1}`, title: tr('Новая колонка', 'New column'), enabled: true },
       ],
     });
   }
@@ -346,7 +369,7 @@ export default function PrintFormBuilder({ onNotice }: Props) {
     const preset = COLUMN_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
     setDraft({ ...draft, columns: preset.columns.map((c) => ({ ...c })) });
-    onNotice(`Применён набор колонок: ${preset.label}`);
+    onNotice(tr(`Применён набор колонок: ${preset.label}`, `Column preset applied: ${preset.label}`));
   }
 
   function applySignPreset(presetId: string) {
@@ -354,7 +377,7 @@ export default function PrintFormBuilder({ onNotice }: Props) {
     const preset = SIGN_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
     setDraft({ ...draft, signs: preset.signs.map((s) => ({ ...s })) });
-    onNotice(`Применены подписи: ${preset.label}`);
+    onNotice(tr(`Применены подписи: ${preset.label}`, `Sign preset applied: ${preset.label}`));
   }
 
   function updateSign(index: number, patch: Partial<Sign>) {
@@ -365,7 +388,7 @@ export default function PrintFormBuilder({ onNotice }: Props) {
 
   function addSign() {
     if (!draft || draft.isSystem) return;
-    setDraft({ ...draft, signs: [...draft.signs, { role: 'Подпись', hint: 'подпись / ФИО' }] });
+    setDraft({ ...draft, signs: [...draft.signs, { role: tr('Подпись', 'Signature'), hint: tr('подпись / ФИО', 'signature / name') }] });
   }
 
   function removeSign(index: number) {
@@ -382,40 +405,39 @@ export default function PrintFormBuilder({ onNotice }: Props) {
     <div className="print-builder print-builder-1c">
       <div className="print-builder-cmdbar">
         <div className="print-builder-cmdbar-left">
-          <span className="section-label">Печатные формы</span>
-          <strong>{counts.all} шаблонов</strong>
+          <span className="section-label">{tr('Печатные формы', 'Print forms')}</span>
+          <strong>{counts.all} {tr('шаблонов', 'templates')}</strong>
         </div>
         <div className="print-builder-cmdbar-actions">
-          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void onCreate()}>Создать</button>
-          <button type="button" className="btn btn-secondary" disabled={busy || !selectedId} onClick={() => void onClone()}>Копировать</button>
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void onCreate()}>{tr('Создать', 'Create')}</button>
+          <button type="button" className="btn btn-secondary" disabled={busy || !selectedId} onClick={() => void onClone()}>{tr('Копировать', 'Duplicate')}</button>
           {!readOnly && draft && (
             <>
-              <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void onSave()}>Записать</button>
-              <button type="button" className="btn btn-text" disabled={busy} onClick={() => void onDelete()}>Удалить</button>
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void onSave()}>{tr('Записать', 'Save')}</button>
+              <button type="button" className="btn btn-text" disabled={busy} onClick={() => void onDelete()}>{tr('Удалить', 'Delete')}</button>
             </>
           )}
         </div>
       </div>
       <p className="subtext" style={{ marginTop: 8 }}>
-        Каталог унифицированных форм РФ и форм Метрики. Системные — только чтение; правки через «Копировать» → «Записать».
-        Строка «Итого» и сводка сумм включаются для форм с ценой / количеством.
+        {tr('Каталог унифицированных форм РФ и форм Метрики. Системные — только чтение; правки через «Копировать» → «Записать». Строка «Итого» и сводка сумм включаются для форм с ценой / количеством.', 'Catalog of Russian unified forms and Metrika forms. System templates are read-only; edit via Duplicate → Save. The Total row and amount summary appear on forms with price / quantity.')}
       </p>
       <div className="print-builder-layout">
         <aside className="print-builder-list card">
           <div className="print-builder-list-head">
             <input
               className="search-input"
-              placeholder="Поиск: М-11, ТОРГ, ИНВ, цена…"
+              placeholder={tr('Поиск: М-11, ТОРГ, ИНВ, цена…', 'Search: M-11, TORG, INV, price…')}
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             />
             <div className="print-builder-filters">
               {([
-                ['all', `Все`],
-                ['gost', `ГОСТ`],
-                ['stock', `Остатки`],
-                ['metrika', `Метрика`],
-                ['custom', `Свои`],
+                ['all', tr('Все', 'All')],
+                ['gost', tr('ГОСТ', 'GOST')],
+                ['stock', tr('Остатки', 'Stock')],
+                ['metrika', tr('Метрика', 'Metrika')],
+                ['custom', tr('Свои', 'Custom')],
               ] as const).map(([id, label]) => (
                 <button
                   key={id}
@@ -443,24 +465,24 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                     <span>
                       {t.formCode || t.style}
                       {t.okud ? ` · ${t.okud}` : ''}
-                      {t.showTotals !== false && (t.columns || []).some((c) => c.key === 'sum' || c.key === 'price') ? ' · итоги' : ''}
+                      {t.showTotals !== false && (t.columns || []).some((c) => c.key === 'sum' || c.key === 'price') ? tr(' · итоги', ' · totals') : ''}
                     </span>
                   </button>
                 ))}
               </div>
             ))}
-            {!filtered.length && <div className="print-builder-empty">Ничего не найдено</div>}
+            {!filtered.length && <div className="print-builder-empty">{tr('Ничего не найдено', 'Nothing found')}</div>}
           </div>
         </aside>
 
         <section className="card print-builder-editor">
           {!draft ? (
-            <p className="subtext">Выберите форму слева или нажмите «Создать»</p>
+            <p className="subtext">{tr('Выберите форму слева или нажмите «Создать»', 'Select a form on the left or click Create')}</p>
           ) : (
             <>
               <div className="print-builder-editor-head">
                 <div>
-                  <div className="section-label">{readOnly ? 'Системный · только просмотр' : 'Свой шаблон'}</div>
+                  <div className="section-label">{readOnly ? tr('Системный · только просмотр', 'System · view only') : tr('Свой шаблон', 'Custom template')}</div>
                   <h2 style={{ margin: 0 }}>{draft.name}</h2>
                   {draft.hint && <p className="subtext" style={{ margin: '4px 0 0' }}>{draft.hint}</p>}
                 </div>
@@ -468,8 +490,8 @@ export default function PrintFormBuilder({ onNotice }: Props) {
 
               <div className="print-builder-preview" aria-hidden>
                 <div className="print-builder-preview-head">
-                  <span>{draft.okud ? `ОКУД ${draft.okud}` : 'Без ОКУД'}{draft.formCode ? ` · ${draft.formCode}` : ''}</span>
-                  <span>{draft.paper || 'A4'} {draft.landscape ? 'альбом' : 'портрет'} · {enabledCols} кол.</span>
+                  <span>{draft.okud ? tr(`ОКУД ${draft.okud}`, `OKUD ${draft.okud}`) : tr('Без ОКУД', 'No OKUD')}{draft.formCode ? ` · ${draft.formCode}` : ''}</span>
+                  <span>{draft.paper || 'A4'} {draft.landscape ? tr('альбом', 'landscape') : tr('портрет', 'portrait')} · {enabledCols} {tr('кол.', 'cols')}</span>
                 </div>
                 <div className="print-builder-preview-title">{draft.titleOverride || draft.name}</div>
                 <div className="print-builder-preview-table">
@@ -480,8 +502,8 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                   </div>
                   {totalsOn && previewCols.some((c) => ['qty', 'sum', 'on_hand', 'available'].includes(c.key)) && (
                     <div className="print-builder-preview-total">
-                      <span>Итого</span>
-                      <span className="print-builder-preview-total-hint">суммы по количеству / сумме · сводка под таблицей</span>
+                      <span>{tr('Итого', 'Total')}</span>
+                      <span className="print-builder-preview-total-hint">{tr('суммы по количеству / сумме · сводка под таблицей', 'qty / amount totals · summary below table')}</span>
                     </div>
                   )}
                 </div>
@@ -489,10 +511,10 @@ export default function PrintFormBuilder({ onNotice }: Props) {
 
               <div className="print-builder-tabs">
                 {([
-                  ['main', 'Основные'],
-                  ['columns', 'Колонки'],
-                  ['signs', 'Подписи'],
-                  ['look', 'Оформление'],
+                  ['main', tr('Основные', 'Main')],
+                  ['columns', tr('Колонки', 'Columns')],
+                  ['signs', tr('Подписи', 'Signatures')],
+                  ['look', tr('Оформление', 'Appearance')],
                 ] as const).map(([id, label]) => (
                   <button
                     key={id}
@@ -508,27 +530,26 @@ export default function PrintFormBuilder({ onNotice }: Props) {
               {tab === 'main' && (
                 <>
                   <div className="form-grid print-builder-props" style={{ marginTop: 12 }}>
-                    <label className="field-wide">Название
-                      <input disabled={readOnly} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+                    <label className="field-wide">{tr('Название', 'Name')}<input disabled={readOnly} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
                     </label>
-                    <label className="field-wide">Подсказка
-                      <input disabled={readOnly} value={draft.hint || ''} onChange={(e) => setDraft({ ...draft, hint: e.target.value })} placeholder="Когда использовать эту форму" />
+                    <label className="field-wide">{tr('Подсказка', 'Hint')}
+                      <input disabled={readOnly} value={draft.hint || ''} onChange={(e) => setDraft({ ...draft, hint: e.target.value })} placeholder={tr('Когда использовать эту форму', 'When to use this form')} />
                     </label>
-                    <label>Код формы
-                      <input disabled={readOnly} value={draft.formCode || ''} onChange={(e) => setDraft({ ...draft, formCode: e.target.value })} placeholder="М-11" />
+                    <label>{tr('Код формы', 'Form code')}
+                      <input disabled={readOnly} value={draft.formCode || ''} onChange={(e) => setDraft({ ...draft, formCode: e.target.value })} placeholder="M-11" />
                     </label>
-                    <label>ОКУД
+                    <label>{tr('ОКУД', 'OKUD')}
                       <input disabled={readOnly} value={draft.okud || ''} onChange={(e) => setDraft({ ...draft, okud: e.target.value })} placeholder="0315006" />
                     </label>
-                    <label>Стиль
+                    <label>{tr('Стиль', 'Style')}
                       <select disabled={readOnly} value={draft.style} onChange={(e) => setDraft({ ...draft, style: e.target.value })}>
                         {STYLE_OPTIONS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
                       </select>
                     </label>
-                    <label>Заголовок (если свой)
-                      <input disabled={readOnly} value={draft.titleOverride || ''} onChange={(e) => setDraft({ ...draft, titleOverride: e.target.value })} placeholder="Оставить из документа" />
+                    <label>{tr('Заголовок (если свой)', 'Title (override)')}
+                      <input disabled={readOnly} value={draft.titleOverride || ''} onChange={(e) => setDraft({ ...draft, titleOverride: e.target.value })} placeholder={tr('Оставить из документа', 'Use document title')} />
                     </label>
-                    <label>Бумага
+                    <label>{tr('Бумага', 'Paper')}
                       <select disabled={readOnly} value={draft.paper || 'A4'} onChange={(e) => setDraft({ ...draft, paper: e.target.value as 'A4' | 'A5' })}>
                         <option value="A4">A4</option>
                         <option value="A5">A5</option>
@@ -536,23 +557,23 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                     </label>
                     <label className="settings-check">
                       <input type="checkbox" disabled={readOnly} checked={Boolean(draft.landscape)} onChange={(e) => setDraft({ ...draft, landscape: e.target.checked })} />
-                      Альбомная ориентация
-                    </label>
+                      {tr('Альбомная ориентация', 'Landscape orientation')}
+                                          </label>
                     <label className="settings-check">
                       <input type="checkbox" disabled={readOnly} checked={draft.showOrg !== false} onChange={(e) => setDraft({ ...draft, showOrg: e.target.checked })} />
-                      Блок организации
-                    </label>
+                      {tr('Блок организации', 'Organization block')}
+                                          </label>
                     <label className="settings-check">
                       <input type="checkbox" disabled={readOnly} checked={draft.showRowNumbers !== false} onChange={(e) => setDraft({ ...draft, showRowNumbers: e.target.checked })} />
-                      Нумерация строк
-                    </label>
+                      {tr('Нумерация строк', 'Row numbers')}
+                                          </label>
                     <label className="settings-check">
                       <input type="checkbox" disabled={readOnly} checked={totalsOn} onChange={(e) => setDraft({ ...draft, showTotals: e.target.checked })} />
-                      Итоги внизу таблицы
-                    </label>
+                      {tr('Итоги внизу таблицы', 'Totals below table')}
+                                          </label>
                   </div>
-                  <div className="section-label" style={{ marginTop: 16 }}>Виды документов</div>
-                  <p className="subtext" style={{ marginTop: 0 }}>Пустой список = форма доступна для всех видов.</p>
+                  <div className="section-label" style={{ marginTop: 16 }}>{tr('Виды документов', 'Document kinds')}</div>
+                  <p className="subtext" style={{ marginTop: 0 }}>{tr('Пустой список = форма доступна для всех видов.', 'Empty list = form available for all kinds.')}</p>
                   <div className="settings-check-grid">
                     {KIND_OPTIONS.map((k) => (
                       <label key={k.id} className="settings-check">
@@ -572,7 +593,7 @@ export default function PrintFormBuilder({ onNotice }: Props) {
               {tab === 'columns' && (
                 <>
                   <div className="table-header" style={{ marginTop: 12 }}>
-                    <div className="section-label">Колонки таблицы · {enabledCols} вкл.</div>
+                    <div className="section-label">{tr('Колонки таблицы', 'Table columns')} · {enabledCols} {tr('вкл.', 'on')}</div>
                     <div className="table-actions" style={{ flexWrap: 'wrap' }}>
                       {!readOnly && (
                         <>
@@ -584,7 +605,7 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                             }}
                             style={{ maxWidth: 200 }}
                           >
-                            <option value="">Пресет колонок…</option>
+                            <option value="">{tr('Пресет колонок…', 'Column preset…')}</option>
                             {COLUMN_PRESETS.map((p) => (
                               <option key={p.id} value={p.id}>{p.label}</option>
                             ))}
@@ -597,12 +618,12 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                             }}
                             style={{ maxWidth: 180 }}
                           >
-                            <option value="">+ из каталога…</option>
+                            <option value="">{tr('+ из каталога…', '+ from catalog…')}</option>
                             {COLUMN_KEYS.map((k) => (
                               <option key={k.key} value={k.key}>{k.title} ({k.key})</option>
                             ))}
                           </select>
-                          <button type="button" className="btn btn-text" onClick={() => addColumn()}>+ своя</button>
+                          <button type="button" className="btn btn-text" onClick={() => addColumn()}>{tr('+ своя', '+ custom')}</button>
                         </>
                       )}
                     </div>
@@ -612,10 +633,10 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                       <thead>
                         <tr>
                           <th></th>
-                          <th>Ключ</th>
-                          <th>Заголовок</th>
-                          <th>Ширина</th>
-                          <th>Выравнивание</th>
+                          <th>{tr('Ключ', 'Key')}</th>
+                          <th>{tr('Заголовок', 'Title')}</th>
+                          <th>{tr('Ширина', 'Width')}</th>
+                          <th>{tr('Выравнивание', 'Alignment')}</th>
                           {!readOnly && <th />}
                         </tr>
                       </thead>
@@ -640,7 +661,7 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                                 }}
                                 style={{ width: 120 }}
                               >
-                                <option value="">свой ключ</option>
+                                <option value="">{tr('свой ключ', 'custom key')}</option>
                                 {COLUMN_KEYS.map((k) => (
                                   <option key={k.key} value={k.key}>{k.key}</option>
                                 ))}
@@ -663,16 +684,16 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                             </td>
                             <td>
                               <select disabled={readOnly} value={col.align || 'left'} onChange={(e) => updateColumn(index, { align: e.target.value })}>
-                                <option value="left">влево</option>
-                                <option value="center">центр</option>
-                                <option value="right">вправо</option>
+                                <option value="left">{tr('влево', 'left')}</option>
+                                <option value="center">{tr('центр', 'center')}</option>
+                                <option value="right">{tr('вправо', 'right')}</option>
                               </select>
                             </td>
                             {!readOnly && (
                               <td style={{ whiteSpace: 'nowrap' }}>
-                                <button type="button" className="btn btn-text" onClick={() => moveColumn(index, -1)} title="Выше">↑</button>
-                                <button type="button" className="btn btn-text" onClick={() => moveColumn(index, 1)} title="Ниже">↓</button>
-                                <button type="button" className="btn btn-text" onClick={() => removeColumn(index)} title="Удалить">×</button>
+                                <button type="button" className="btn btn-text" onClick={() => moveColumn(index, -1)} title={tr('Выше', 'Up')}>↑</button>
+                                <button type="button" className="btn btn-text" onClick={() => moveColumn(index, 1)} title={tr('Ниже', 'Down')}>↓</button>
+                                <button type="button" className="btn btn-text" onClick={() => removeColumn(index)} title={tr('Удалить', 'Delete')}>×</button>
                               </td>
                             )}
                           </tr>
@@ -680,14 +701,14 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                       </tbody>
                     </table>
                   </div>
-                  <p className="subtext">Колонки <code>qty</code>, <code>sum</code>, <code>on_hand</code>, <code>available</code> входят в строку «Итого», если включены итоги.</p>
+                  <p className="subtext">{tr('Колонки qty, sum, on_hand, available входят в строку «Итого», если включены итоги.', 'Columns qty, sum, on_hand, available appear in the Total row when totals are enabled.')}</p>
                 </>
               )}
 
               {tab === 'signs' && (
                 <>
                   <div className="table-header" style={{ marginTop: 12 }}>
-                    <div className="section-label">Подписи</div>
+                    <div className="section-label">{tr('Подписи', 'Signatures')}</div>
                     <div className="table-actions">
                       {!readOnly && (
                         <>
@@ -698,12 +719,12 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                               e.target.value = '';
                             }}
                           >
-                            <option value="">Пресет подписей…</option>
+                            <option value="">{tr('Пресет подписей…', 'Sign preset…')}</option>
                             {SIGN_PRESETS.map((p) => (
                               <option key={p.id} value={p.id}>{p.label}</option>
                             ))}
                           </select>
-                          <button type="button" className="btn btn-text" onClick={addSign}>+ подпись</button>
+                          <button type="button" className="btn btn-text" onClick={addSign}>{tr('+ подпись', '+ signature')}</button>
                         </>
                       )}
                     </div>
@@ -711,15 +732,15 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                   <div className="form-grid">
                     {draft.signs.map((sign, index) => (
                       <label key={index} className="print-builder-sign">
-                        Роль
-                        <input disabled={readOnly} value={sign.role} onChange={(e) => updateSign(index, { role: e.target.value })} />
-                        <input disabled={readOnly} value={sign.hint || ''} placeholder="подсказка" onChange={(e) => updateSign(index, { hint: e.target.value })} style={{ marginTop: 6 }} />
+                        {tr('Роль', 'Role')}
+                                                <input disabled={readOnly} value={sign.role} onChange={(e) => updateSign(index, { role: e.target.value })} />
+                        <input disabled={readOnly} value={sign.hint || ''} placeholder={tr('подсказка', 'hint')} onChange={(e) => updateSign(index, { hint: e.target.value })} style={{ marginTop: 6 }} />
                         {!readOnly && (
-                          <button type="button" className="btn btn-text" style={{ marginTop: 4 }} onClick={() => removeSign(index)}>Убрать</button>
+                          <button type="button" className="btn btn-text" style={{ marginTop: 4 }} onClick={() => removeSign(index)}>{tr('Убрать', 'Remove')}</button>
                         )}
                       </label>
                     ))}
-                    {!draft.signs.length && <p className="subtext">Без блока подписей</p>}
+                    {!draft.signs.length && <p className="subtext">{tr('Без блока подписей', 'No signature block')}</p>}
                   </div>
                 </>
               )}
@@ -727,12 +748,12 @@ export default function PrintFormBuilder({ onNotice }: Props) {
               {tab === 'look' && (
                 <>
                   <label className="field-wide" style={{ marginTop: 12, display: 'grid', gap: 6 }}>
-                    Примечание внизу формы
-                    <input disabled={readOnly} value={draft.footerNote || ''} onChange={(e) => setDraft({ ...draft, footerNote: e.target.value })} />
+                    {tr('Примечание внизу формы', 'Footer note')}
+                                        <input disabled={readOnly} value={draft.footerNote || ''} onChange={(e) => setDraft({ ...draft, footerNote: e.target.value })} />
                   </label>
                   <label className="field-wide" style={{ marginTop: 12, display: 'grid', gap: 6 }}>
-                    Доп. CSS
-                    <textarea
+                    {tr('Доп. CSS', 'Extra CSS')}
+                                        <textarea
                       disabled={readOnly}
                       rows={8}
                       value={draft.customCss || ''}
@@ -741,7 +762,7 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                     />
                   </label>
                   <p className="subtext">
-                    Классы: <code>.gost-page</code>, <code>.gost-title</code>, <code>.gost-table</code>, <code>.gost-totals-bar</code>, <code>.gost-signs</code>, <code>.gost-meta</code>.
+                    {tr('Классы:', 'Classes:')} <code>.gost-page</code>, <code>.gost-title</code>, <code>.gost-table</code>, <code>.gost-totals-bar</code>, <code>.gost-signs</code>, <code>.gost-meta</code>.
                   </p>
                 </>
               )}

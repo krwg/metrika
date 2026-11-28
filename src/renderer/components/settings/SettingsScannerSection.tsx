@@ -1,3 +1,4 @@
+import { useI18n } from '../../i18n';
 export default function SettingsScannerSection(props: {
   autoConnect: any;
   baudRate: any;
@@ -24,16 +25,15 @@ export default function SettingsScannerSection(props: {
   setScannerSuffixStrip: any;
   t: any;
 }) {
+  const { tr } = useI18n();
   const { autoConnect, baudRate, locale, onNotice, save, scannerDataBits, scannerDebounceMs, scannerDelimiter, scannerPort, scannerPrefixStrip, scannerProfileId, scannerProfiles, scannerSound, scannerSuffixStrip, setAutoConnect, setBaudRate, setScannerDataBits, setScannerDebounceMs, setScannerDelimiter, setScannerPrefixStrip, setScannerProfileId, setScannerSound, setScannerSuffixStrip, t } = props;
   return (
     <section className="card settings-card">
             <p className="subtext" style={{ marginTop: 0 }}>
-              {locale === 'ru'
-                ? 'COM-профили задают разделитель строки, скорость и антидребезг. Клавиатурный «wedge» в поле ввода не затрагивается — работает как обычный ввод с Enter.'
-                : 'COM profiles set line delimiter, baud and debounce. Keyboard-wedge into an input is unchanged (typed chars + Enter).'}
+              {tr('COM-профили задают разделитель строки, скорость и антидребезг. Клавиатурный «wedge» в поле ввода не затрагивается — работает как обычный ввод с Enter.', 'COM profiles set line delimiter, baud and debounce. Keyboard-wedge into an input is unchanged (typed chars + Enter).')}
             </p>
             <div className="form-grid">
-              <label>{locale === 'ru' ? 'Профиль устройства' : 'Device profile'}
+              <label>{tr('Профиль устройства', 'Device profile')}
                 <select
                   value={scannerProfileId}
                   onChange={(event) => {
@@ -55,9 +55,9 @@ export default function SettingsScannerSection(props: {
                     { id: 'generic-lf', label: 'Generic LF', labelRu: 'Обычный LF' },
                     { id: 'generic-crlf', label: 'Generic CRLF', labelRu: 'Обычный CRLF' },
                   ]).map((p: any) => (
-                    <option key={p.id} value={p.id}>{locale === 'ru' ? (p.labelRu || p.label) : p.label}</option>
+                    <option key={p.id} value={p.id}>{tr(p.labelRu || p.label, p.label)}</option>
                   ))}
-                  <option value="custom">{locale === 'ru' ? 'Свой' : 'Custom'}</option>
+                  <option value="custom">{tr('Свой', 'Custom')}</option>
                 </select>
               </label>
               <label>{t('baudRate')}
@@ -68,20 +68,20 @@ export default function SettingsScannerSection(props: {
                   <option value="115200">115200</option>
                 </select>
               </label>
-              <label>{locale === 'ru' ? 'Разделитель' : 'Delimiter'}
+              <label>{tr('Разделитель', 'Delimiter')}
                 <select value={scannerDelimiter} onChange={(event) => { setScannerDelimiter(event.target.value); setScannerProfileId('custom'); }}>
                   <option value="\\r">CR (\\r)</option>
                   <option value="\\n">LF (\\n)</option>
                   <option value="\\r\\n">CRLF (\\r\\n)</option>
                 </select>
               </label>
-              <label>{locale === 'ru' ? 'Биты данных' : 'Data bits'}
+              <label>{tr('Биты данных', 'Data bits')}
                 <select value={scannerDataBits} onChange={(event) => { setScannerDataBits(event.target.value); setScannerProfileId('custom'); }}>
                   <option value="7">7</option>
                   <option value="8">8</option>
                 </select>
               </label>
-              <label>{locale === 'ru' ? 'Антидребезг, мс' : 'Debounce, ms'}
+              <label>{tr('Антидребезг, мс', 'Debounce, ms')}
                 <input
                   type="number"
                   min={0}
@@ -90,29 +90,27 @@ export default function SettingsScannerSection(props: {
                   onChange={(event) => { setScannerDebounceMs(event.target.value); setScannerProfileId('custom'); }}
                 />
               </label>
-              <label>{locale === 'ru' ? 'Срезать префикс' : 'Strip prefix'}
+              <label>{tr('Срезать префикс', 'Strip prefix')}
                 <input value={scannerPrefixStrip} onChange={(event) => { setScannerPrefixStrip(event.target.value); setScannerProfileId('custom'); }} placeholder="]" />
               </label>
-              <label>{locale === 'ru' ? 'Срезать суффикс' : 'Strip suffix'}
+              <label>{tr('Срезать суффикс', 'Strip suffix')}
                 <input value={scannerSuffixStrip} onChange={(event) => { setScannerSuffixStrip(event.target.value); setScannerProfileId('custom'); }} />
               </label>
-              <label>{locale === 'ru' ? 'Звук подтверждения' : 'Confirmation sound'}
-                <select value={scannerSound} onChange={(event) => { setScannerSound(event.target.value); save('scannerSound', event.target.value, locale === 'ru' ? 'Звук сканера сохранён' : 'Scanner sound saved'); }}>
-                  <option value="on">{locale === 'ru' ? 'Включён' : 'On'}</option>
-                  <option value="off">{locale === 'ru' ? 'Выключен' : 'Off'}</option>
+              <label>{tr('Звук подтверждения', 'Confirmation sound')}
+                <select value={scannerSound} onChange={(event) => { setScannerSound(event.target.value); save('scannerSound', event.target.value, tr('Звук сканера сохранён', 'Scanner sound saved')); }}>
+                  <option value="on">{tr('Включён', 'On')}</option>
+                  <option value="off">{tr('Выключен', 'Off')}</option>
                 </select>
               </label>
-              <label>{locale === 'ru' ? 'Автоподключение к последнему порту' : 'Auto-connect last port'}
-                <select value={autoConnect} onChange={(event) => { setAutoConnect(event.target.value); save('scannerAutoConnect', event.target.value, locale === 'ru' ? 'Автоподключение сохранено' : 'Auto-connect saved'); }}>
-                  <option value="on">{locale === 'ru' ? 'Включено' : 'On'}</option>
-                  <option value="off">{locale === 'ru' ? 'Выключено' : 'Off'}</option>
+              <label>{tr('Автоподключение к последнему порту', 'Auto-connect last port')}
+                <select value={autoConnect} onChange={(event) => { setAutoConnect(event.target.value); save('scannerAutoConnect', event.target.value, tr('Автоподключение сохранено', 'Auto-connect saved')); }}>
+                  <option value="on">{tr('Включено', 'On')}</option>
+                  <option value="off">{tr('Выключено', 'Off')}</option>
                 </select>
               </label>
             </div>
             <p className="subtext">
-              {locale === 'ru'
-                ? 'Повторное подключение при отсутствии устройства: пауза от 2.5 с с удвоением до 30 с (без плотного цикла).'
-                : 'Reconnect backoff on missing device: 2.5s doubling up to 30s (no tight loop).'}
+              {tr('Повторное подключение при отсутствии устройства: пауза от 2.5 с с удвоением до 30 с (без плотного цикла).', 'Reconnect backoff on missing device: 2.5s doubling up to 30s (no tight loop).')}
             </p>
             <button
               className="btn btn-primary"
@@ -143,7 +141,7 @@ export default function SettingsScannerSection(props: {
                     await api.setSetting('scannerPortProfiles', JSON.stringify(map));
                   } catch { /* ignore */ }
                 }
-                onNotice(locale === 'ru' ? 'Профиль сканера сохранён' : 'Scanner profile saved');
+                onNotice(tr('Профиль сканера сохранён', 'Scanner profile saved'));
               }}
             >
               {t('save')}

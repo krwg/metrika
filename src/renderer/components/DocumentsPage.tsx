@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import DateField from './DateField';
 import FloatingWidget from './FloatingWidget';
@@ -27,19 +28,6 @@ type DocRow = {
 
 type PrintFormOption = { id: string; label: string; hint: string; isDefault?: boolean };
 
-const KIND_LABELS: Record<string, string> = {
-  po: 'Заказ поставщику',
-  revision: 'Ревизия',
-  project: 'Заказ-наряд',
-  writeoff: 'Списание',
-  surplus: 'Оприходование излишков',
-  regrade: 'Пересортица',
-  disassemble: 'Разукомплектация',
-  assemble: 'Комплектация',
-  transfer: 'Перемещение',
-  movement: 'Складское движение',
-};
-
 const STOCK_KINDS = new Set(['writeoff', 'surplus', 'regrade', 'disassemble', 'assemble', 'transfer']);
 
 export type DocumentsOpenTarget = 'purchases' | 'inventory' | 'projects' | 'history';
@@ -53,6 +41,23 @@ export default function DocumentsPage({
   onNotice: (message: string) => void;
   onOpenPage: (page: DocumentsOpenTarget, opts?: { focusId?: number | string }) => void;
 }) {
+  const { tr, t, locale } = useI18n();
+  const KIND_LABELS = useMemo(
+    () =>
+      ({
+        po: tr('Заказ поставщику', 'Purchase order'),
+        revision: tr('Ревизия', 'Stocktake'),
+        project: tr('Заказ-наряд', 'Work order'),
+        writeoff: tr('Списание', 'Write-off'),
+        surplus: tr('Оприходование излишков', 'Surplus receipt'),
+        regrade: tr('Пересортица', 'Regrade'),
+        disassemble: tr('Разукомплектация', 'Disassembly'),
+        assemble: tr('Комплектация', 'Assembly'),
+        transfer: tr('Перемещение', 'Transfer'),
+        movement: tr('Складское движение', 'Warehouse movement'),
+      }) as Record<string, string>,
+    [tr],
+  );
   const { symbol } = useCurrency();
   const [rows, setRows] = useState<DocRow[]>([]);
   const [kind, setKind] = useState('all');
@@ -68,7 +73,7 @@ export default function DocumentsPage({
   const [savedViews, setSavedViews] = useState<any[]>([]);
   const [viewName, setViewName] = useState('');
   const [activeViewId, setActiveViewId] = useState<number | null>(null);
-  const [statusLabels, setStatusLabels] = useState({ draft: 'Черновик', posted: 'Проведён', cancelled: 'Отменён' });
+  const [statusLabels, setStatusLabels] = useState({ draft: tr('Черновик', 'Draft'), posted: tr('Проведён', 'Posted'), cancelled: tr('Отменён', 'Cancelled') });
   const [docCustomValues, setDocCustomValues] = useState<Record<string, string>>({});
   const [docCustomBusy, setDocCustomBusy] = useState(false);
 
@@ -77,7 +82,7 @@ export default function DocumentsPage({
       const list = await (window as any).api.listDocuments({ from: from || undefined, to: to || undefined });
       setRows(list || []);
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось загрузить журнал');
+      onNotice(e?.message || tr('Не удалось загрузить журнал', 'Could not загрузить журнал'));
       setRows([]);
     }
   }
@@ -96,9 +101,9 @@ export default function DocumentsPage({
       if (!raw) return;
       const parsed = JSON.parse(raw);
       setStatusLabels({
-        draft: String(parsed.draft || '').trim() || 'Черновик',
-        posted: String(parsed.posted || '').trim() || 'Проведён',
-        cancelled: String(parsed.cancelled || '').trim() || 'Отменён',
+        draft: String(parsed.draft || '').trim() || tr('Черновик', 'Draft'),
+        posted: String(parsed.posted || '').trim() || tr('Проведён', 'Posted'),
+        cancelled: String(parsed.cancelled || '').trim() || tr('Отменён', 'Cancelled'),
       });
     } catch {  }
   }
@@ -116,7 +121,7 @@ export default function DocumentsPage({
       setTo(String(params.to || ''));
       setActiveViewId(Number(row.id) || null);
     } catch {
-      onNotice('Не удалось применить представление');
+      onNotice(tr('Не удалось применить представление', 'Could not применить прunitставление'));
     }
   }
 
@@ -125,7 +130,7 @@ export default function DocumentsPage({
       kind !== 'all' ? KIND_LABELS[kind] || kind : null,
       statusFilter !== 'all' ? statusFilter : null,
       search.trim() || null,
-    ].filter(Boolean).join(' · ') || 'Журнал документов';
+    ].filter(Boolean).join(' · ') || tr('Журнал документов', 'Document journal');
     try {
       await (window as any).api.saveListView({
         name,
@@ -134,9 +139,9 @@ export default function DocumentsPage({
       });
       setViewName('');
       await reloadViews();
-      onNotice(`Представление «${name}» сохранено`);
+      onNotice(tr(`Представление «${name}» сохранено`, `Прunitставление «${name}» сохранено`));
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось сохранить представление');
+      onNotice(e?.message || tr('Не удалось сохранить представление', 'Could not сохранить прunitставление'));
     }
   }
 
@@ -146,7 +151,7 @@ export default function DocumentsPage({
       if (activeViewId === id) setActiveViewId(null);
       await reloadViews();
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось удалить представление');
+      onNotice(e?.message || tr('Не удалось удалить представление', 'Could not удалить прunitставление'));
     }
   }
 
@@ -172,7 +177,7 @@ export default function DocumentsPage({
       setPrintFormId(def);
       setPrintTarget(row);
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось загрузить формы печати');
+      onNotice(e?.message || tr('Не удалось загрузить формы печати', 'Could not загрузить формы печати'));
     } finally {
       setBusy(false);
     }
@@ -192,13 +197,13 @@ export default function DocumentsPage({
           copies: job.copies,
         },
       );
-      if (result?.path) onNotice(`PDF сохранён: ${result.path}`);
-      else if (result === null) onNotice('Печать отменена');
-      else if (result?.destination === 'printer') onNotice(`Отправлено на принтер: ${result.deviceName || ''}`);
-      else onNotice('Документ отправлен на печать');
+      if (result?.path) onNotice(tr(`PDF сохранён: ${result.path}`, `PDF сохранён: ${result.path}`));
+      else if (result === null) onNotice(tr('Печать отменена', 'Print отменена'));
+      else if (result?.destination === 'printer') onNotice(tr(`Отправлено на принтер: ${result.deviceName || ''}`, `Отправлено на принтер: ${result.deviceName || ''}`));
+      else onNotice(tr('Документ отправлен на печать', 'Document отправлен на печать'));
       setPrintTarget(null);
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось напечатать');
+      onNotice(e?.message || tr('Не удалось напечатать', 'Could not напечатать'));
     } finally {
       setBusy(false);
     }
@@ -208,7 +213,7 @@ export default function DocumentsPage({
     if (!STOCK_KINDS.has(row.kind)) return;
     const status = row.doc_status || detail?.status;
     if (status !== 'posted') {
-      onNotice('Отменить можно только проведённый акт');
+      onNotice(tr('Отменить можно только проведённый акт', 'Отменить можно только провunitённый акт'));
       return;
     }
     const postedChildren = (detail && Number(detail.id) === Number(row.document_id || row.id)
@@ -218,29 +223,29 @@ export default function DocumentsPage({
     if (!cascade && postedChildren.length) {
       const list = postedChildren.map((c: any) => c.doc_no).join(', ');
       const ok = window.confirm(
-        `У акта ${row.number} есть проведённые следствия: ${list}.\n\nОтменить следствия и сам акт каскадом?`,
+        tr(`У акта ${row.number} есть проведённые следствия: ${list}.nnОтменить следствия и сам акт каскадом?`, `У акта ${row.number} есть провunitённые слunitствия: ${list}.nnОтменить слunitствия и сам акт каскадом?`),
       );
       if (!ok) return;
       cascade = true;
     } else if (!window.confirm(
       cascade
-        ? `Отменить акт ${row.number} вместе со всеми проведёнными следствиями? Остатки будут сторнированы.`
-        : `Отменить акт ${row.number}? Остатки будут сторнированы.`,
+        ? tr(`Отменить акт ${row.number} вместе со всеми проведёнными следствиями? Остатки будут сторнированы.`, `Отменить акт ${row.number} вместе со всеми провunitёнными слunitствиями? Остатки будут сторнированы.`)
+        : tr(`Отменить акт ${row.number}? Остатки будут сторнированы.`, `Отменить акт ${row.number}? Остатки будут сторнированы.`),
     )) {
       return;
     }
     setBusy(true);
     try {
       const result = await (window as any).api.cancelStockOp(Number(row.document_id || row.id), { cascade });
-      const extra = result?.cascaded?.length ? ` · следствия: ${result.cascaded.join(', ')}` : '';
-      onNotice(`Акт ${result?.doc_no || row.number} отменён (${result?.reversed || 0} движений)${extra}`);
+      const extra = result?.cascaded?.length ? tr(` · следствия: ${result.cascaded.join(', ')}`, ` · слunitствия: ${result.cascaded.join(', ')}`) : '';
+      onNotice(tr(`Акт ${result?.doc_no || row.number} отменён (${result?.reversed || 0} движений)${extra}`, `Акт ${result?.doc_no || row.number} отменён (${result?.reversed || 0} движений)${extra}`));
       setDetail(null);
       await load();
     } catch (e: any) {
-      const msg = e?.message || 'Не удалось отменить акт';
-      if (!cascade && /следстви/i.test(msg)) {
+      const msg = e?.message || tr('Не удалось отменить акт', 'Could not отменить акт');
+      if (!cascade && /\u0441\u043b\u0435\u0434\u0441\u0442\u0432/i.test(msg)) {
         setBusy(false);
-        const ok = window.confirm(`${msg}\n\nОтменить следствия и акт каскадом?`);
+        const ok = window.confirm(tr(`${msg}nnОтменить следствия и акт каскадом?`, `${msg}nnОтменить слunitствия и акт каскадом?`));
         if (ok) {
           await cancelStockAct(row, true);
           return;
@@ -265,7 +270,7 @@ export default function DocumentsPage({
   async function openDetailById(id: number) {
     try {
       const doc = await (window as any).api.getDocument(Number(id));
-      if (!doc) { onNotice('Документ не найден в реестре'); return; }
+      if (!doc) { onNotice(tr('Документ не найден в реестре', 'Document не найден в реестре')); return; }
       let allowed_transitions: any[] = [];
       try {
         const allowed = await (window as any).api.workflowAllowed?.(Number(id));
@@ -274,7 +279,7 @@ export default function DocumentsPage({
       setDetail({ ...doc, allowed_transitions });
       setDocCustomValues(customValuesFromFields(doc.custom_values || []));
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось открыть документ');
+      onNotice(e?.message || tr('Не удалось открыть документ', 'Could not открыть документ'));
     }
   }
 
@@ -284,9 +289,9 @@ export default function DocumentsPage({
     try {
       const result = await (window as any).api.saveDocumentCustomValues?.(detail.id, docCustomValues);
       setDetail((prev: any) => (prev ? { ...prev, custom_values: result?.values || prev.custom_values } : prev));
-      onNotice('Доп. реквизиты документа сохранены');
+      onNotice(tr('Доп. реквизиты документа сохранены', 'Доп. реквизиты документа сохранены'));
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось сохранить реквизиты');
+      onNotice(e?.message || tr('Не удалось сохранить реквизиты', 'Could not сохранить реквизиты'));
     } finally {
       setDocCustomBusy(false);
     }
@@ -306,11 +311,11 @@ export default function DocumentsPage({
     try {
       const created = await (window as any).api.addDocumentAttachment(detail.id);
       if (created?.length) {
-        onNotice(`Добавлено вложений: ${created.length}`);
+        onNotice(tr(`Добавлено вложений: ${created.length}`, `Добавлено вложений: ${created.length}`));
         await refreshDetailAttachments();
       }
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось добавить вложение');
+      onNotice(e?.message || tr('Не удалось добавить вложение', 'Could not добавить вложение'));
     } finally {
       setBusy(false);
     }
@@ -320,28 +325,28 @@ export default function DocumentsPage({
     try {
       await (window as any).api.openDocumentAttachment(id);
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось открыть файл');
+      onNotice(e?.message || tr('Не удалось открыть файл', 'Could not открыть файл'));
     }
   }
 
   async function saveAttachmentAs(id: number) {
     try {
       const result = await (window as any).api.saveDocumentAttachmentAs(id);
-      if (result?.path) onNotice(`Сохранено: ${result.path}`);
+      if (result?.path) onNotice(tr(`Сохранено: ${result.path}`, `Fromохранено: ${result.path}`));
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось сохранить файл');
+      onNotice(e?.message || tr('Не удалось сохранить файл', 'Could not сохранить файл'));
     }
   }
 
   async function removeAttachment(id: number, name: string) {
-    if (!window.confirm(`Удалить вложение «${name}»?`)) return;
+    if (!window.confirm(tr(`Удалить вложение «${name}»?`, `Delete вложение «${name}»?`))) return;
     setBusy(true);
     try {
       await (window as any).api.deleteDocumentAttachment(id);
-      onNotice('Вложение удалено');
+      onNotice(tr('Вложение удалено', 'Вложение удалено'));
       await refreshDetailAttachments();
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось удалить вложение');
+      onNotice(e?.message || tr('Не удалось удалить вложение', 'Could not удалить вложение'));
     } finally {
       setBusy(false);
     }
@@ -349,14 +354,14 @@ export default function DocumentsPage({
 
   function formatBytes(n: number) {
     const size = Number(n) || 0;
-    if (size < 1024) return `${size} Б`;
-    if (size < 1024 * 1024) return `${Math.round(size / 1024)} КБ`;
-    return `${(size / (1024 * 1024)).toFixed(1)} МБ`;
+    if (size < 1024) return tr(`${size} Б`, `${size} Б`);
+    if (size < 1024 * 1024) return tr(`${Math.round(size / 1024)} КБ`, `${Math.round(size / 1024)} КБ`);
+    return tr(`${(size / (1024 * 1024)).toFixed(1)} МБ`, `${(size / (1024 * 1024)).toFixed(1)} МБ`);
   }
 
   async function openDetail(row: DocRow) {
     if (!row.document_id) {
-      onNotice('Карточка реестра недоступна — документ ещё не зарегистрирован. Откройте раздел.');
+      onNotice(tr('Карточка реестра недоступна — документ ещё не зарегистрирован. Откройте раздел.', 'Card реестра нunitqtyупна — документ ещё не зарегистрирован. Откройте section.'));
       return;
     }
     await openDetailById(Number(row.document_id));
@@ -368,72 +373,72 @@ export default function DocumentsPage({
     <>
       <div className="page-header">
         <div>
-          <div className="section-label">Документооборот</div>
-          <h1>Журнал документов</h1>
+          <div className="section-label">{tr('Документооборот', 'Document flow')}</div>
+          <h1>{tr('Журнал документов', 'Document journal')}</h1>
           <p>
-            <strong>Карточка</strong> — реестр (строки, вложения, цепочки). <strong>Раздел</strong> — операционный экран (закупки, склад, проекты).
-            Печать — с выбором формы и принтера / PDF.
-          </p>
+            <strong>{tr('Карточка', 'Card')}</strong> — реестр (строки, вложения, цепочки). <strong>{tr('Раздел', 'Section')}</strong> — операционный экран (закупки, склад, проекты).
+            {tr('Печать — с выбором формы и принтера / PDF.', 'Print — с выбором формы и принтера / PDF.')}
+                      </p>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={() => void load()} disabled={busy}>Обновить</button>
+        <button type="button" className="btn btn-secondary" onClick={() => void load()} disabled={busy}>{tr('Обновить', 'Refresh')}</button>
       </div>
 
       <div className="dashboard-grid" style={{ marginBottom: 16 }}>
         <div className="stat-card">
-          <div className="stat-label">Всего в журнале</div>
+          <div className="stat-label">{tr('Всего в журнале', 'Allго в журнале')}</div>
           <div className="stat-value">{visible.length}</div>
-          <div className="stat-hint">из {rows.length} за период</div>
+          <div className="stat-hint">{tr('из', 'of')} {rows.length} {tr('за период', 'in period')}</div>
         </div>
         <div className="stat-card">
-          <div className="stat-label">Закупки</div>
+          <div className="stat-label">{tr('Закупки', 'Purchasing')}</div>
           <div className="stat-value">{rows.filter((r) => r.kind === 'po').length}</div>
         </div>
         <div className="stat-card">
-          <div className="stat-label">Ревизии</div>
+          <div className="stat-label">{tr('Ревизии', 'Ревизии')}</div>
           <div className="stat-value">{rows.filter((r) => r.kind === 'revision').length}</div>
         </div>
         <div className="stat-card">
-          <div className="stat-label">Складские акты</div>
+          <div className="stat-label">{tr('Складские акты', 'Fromкладские акты')}</div>
           <div className="stat-value">{stockCount}</div>
         </div>
       </div>
 
       <section className="table-wrap">
         <div className="table-header">
-          <div><h2>Документы организации</h2></div>
+          <div><h2>{tr('Документы организации', 'Documentы организации')}</h2></div>
           <span className="table-caption">{visible.length}</span>
         </div>
         <div className="analytics-list-tools compact-filters">
-          <input placeholder="Номер, контрагент, основание…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input placeholder={tr('Номер, контрагент, основание…', 'Номер, контрагент, основание…')} value={search} onChange={(e) => setSearch(e.target.value)} />
           <select value={kind} onChange={(e) => setKind(e.target.value)}>
-            <option value="all">Все виды</option>
+            <option value="all">{tr('Все виды', 'All виды')}</option>
             {Object.entries(KIND_LABELS).map(([value, label]) => (
               <option key={value} value={value}>{label}</option>
             ))}
           </select>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Статус реестра">
-            <option value="all">Все статусы реестра</option>
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label={tr('Статус реестра', 'Status реестра')}>
+            <option value="all">{tr('Все статусы реестра', 'All statuses реестра')}</option>
             <option value="draft">{statusLabels.draft}</option>
             <option value="posted">{statusLabels.posted}</option>
             <option value="cancelled">{statusLabels.cancelled}</option>
           </select>
-          <DateField label="С" value={from} onChange={setFrom} />
-          <DateField label="По" value={to} onChange={setTo} />
+          <DateField label={tr('С', 'From')} value={from} onChange={setFrom} />
+          <DateField label={tr('По', 'To')} value={to} onChange={setTo} />
           <input
-            placeholder="Название представления…"
+            placeholder={tr('Название представления…', 'Name прunitставления…')}
             value={viewName}
             onChange={(e) => setViewName(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') void saveCurrentView(); }}
             style={{ minWidth: 160 }}
           />
-          <button type="button" className="btn btn-secondary" onClick={() => void saveCurrentView()}>Сохранить вид</button>
+          <button type="button" className="btn btn-secondary" onClick={() => void saveCurrentView()}>{tr('Сохранить вид', 'Save вид')}</button>
         </div>
         {savedViews.length > 0 && (
           <div className="filter-row" style={{ marginTop: 8, flexWrap: 'wrap' }}>
             {savedViews.map((row) => (
               <span key={row.id} className={`filter-chip ${activeViewId === row.id ? 'active' : ''}`} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
                 <button type="button" className="btn btn-text" style={{ padding: 0 }} onClick={() => applyView(row)}>{row.name}</button>
-                <button type="button" className="btn btn-text" style={{ padding: 0 }} title="Удалить" onClick={() => void removeView(row.id)}>×</button>
+                <button type="button" className="btn btn-text" style={{ padding: 0 }} title={tr('Удалить', 'Delete')} onClick={() => void removeView(row.id)}>×</button>
               </span>
             ))}
           </div>
@@ -442,20 +447,20 @@ export default function DocumentsPage({
           <table>
             <thead>
               <tr>
-                <th>Дата</th>
-                <th>Вид</th>
-                <th>Номер</th>
-                <th>Основание</th>
-                <th>Статус</th>
-                <th>Контрагент / адрес</th>
-                <th>Строк</th>
-                <th>Сумма</th>
+                <th>{tr('Дата', 'Дата')}</th>
+                <th>{tr('Вид', 'Kind')}</th>
+                <th>{tr('Номер', 'Номер')}</th>
+                <th>{tr('Основание', 'Basis')}</th>
+                <th>{tr('Статус', 'Status')}</th>
+                <th>{tr('Контрагент / адрес', 'Counterparty / адрес')}</th>
+                <th>{tr('Строк', 'Fromтрок')}</th>
+                <th>{tr('Сумма', 'Fromумма')}</th>
                 <th></th>
               </tr>
             </thead>
             <tbody>
               {visible.length === 0 && (
-                <tr><td colSpan={9} style={{ textAlign: 'center', color: 'var(--muted)', padding: 28 }}>Документов за период нет</td></tr>
+                <tr><td colSpan={9} style={{ textAlign: 'center', color: 'var(--muted)', padding: 28 }}>{tr('Документов за период нет', 'Documentов за период нет')}</td></tr>
               )}
               {visible.map((row) => (
                 <tr key={`${row.kind}-${row.id}`}>
@@ -467,7 +472,7 @@ export default function DocumentsPage({
                       <button
                         type="button"
                         className="btn btn-text mono"
-                        title="Открыть основание"
+                        title={tr('Открыть основание', 'Open основание')}
                         onClick={() => void openDetailById(Number(row.parent_id))}
                       >
                         {row.parent_number}
@@ -483,24 +488,24 @@ export default function DocumentsPage({
                       type="button"
                       className="btn btn-text"
                       disabled={!row.document_id}
-                      title={row.document_id ? 'Карточка в реестре документов' : 'Нет записи в реестре — откройте раздел'}
+                      title={row.document_id ? tr('Карточка в реестре документов', 'Card в реестре документов') : tr('Нет записи в реестре — откройте раздел', 'Нет записи в реестре — откройте section')}
                       onClick={() => void openDetail(row)}
                     >
-                      Карточка
-                    </button>
+                      {tr('Карточка', 'Card')}
+                                          </button>
                     <button
                       type="button"
                       className="btn btn-text"
-                      title="Операционный раздел"
+                      title={tr('Операционный раздел', 'Операционный section')}
                       onClick={() => openRelated(row)}
                     >
-                      Раздел
-                    </button>
-                    <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void openPrintPicker(row)}>Печать</button>
+                      {tr('Раздел', 'Section')}
+                                          </button>
+                    <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void openPrintPicker(row)}>{tr('Печать', 'Print')}</button>
                     {STOCK_KINDS.has(row.kind) && row.doc_status === 'posted' && (
                       <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void cancelStockAct(row)}>
-                        Отменить
-                      </button>
+                        {tr('Отменить', 'Отменить')}
+                                              </button>
                     )}
                   </td>
                 </tr>
@@ -512,7 +517,7 @@ export default function DocumentsPage({
 
       {detail && (
         <FloatingWidget
-          title={`${detail.doc_no || 'Документ'}`}
+          title={tr(`${detail.doc_no || 'Документ'}`, `${detail.doc_no || 'Документ'}`)}
           open
           onClose={() => setDetail(null)}
           width={720}
@@ -520,9 +525,9 @@ export default function DocumentsPage({
         >
           <div className="section-label">{KIND_LABELS[detail.doc_type] || detail.doc_type}</div>
           <p className="subtext" style={{ marginTop: 4 }}>
-            Статус: <strong>{detail.status_display?.label || detail.status}</strong>
+            {tr('Статус:', 'Status:')} <strong>{detail.status_display?.label || detail.status}</strong>
             {detail.status_display?.is_workflow ? (
-              <span className="subtext"> · реестр: {detail.status}</span>
+              <span className="subtext"> · {tr('реестр:', 'registry:')} {detail.status}</span>
             ) : null}
             {detail.party ? ` · ${detail.party}` : ''}
             {detail.author ? ` · ${detail.author}` : ''}
@@ -549,7 +554,7 @@ export default function DocumentsPage({
                     const allowed = await (window as any).api.workflowAllowed?.(detail.id);
                     setDetail((prev: any) => (prev ? { ...prev, allowed_transitions: allowed?.transitions || [] } : prev));
                   } catch (err: any) {
-                    onNotice(err?.message || 'Переход недоступен');
+                    onNotice(err?.message || tr('Переход недоступен', 'Переход нunitqtyупен'));
                   } finally {
                     setBusy(false);
                   }
@@ -559,12 +564,12 @@ export default function DocumentsPage({
               </button>
             ))}
             {!detail.allowed_transitions?.length && (
-              <span className="muted" style={{ fontSize: 12 }}>Нет доступных переходов</span>
+              <span className="muted" style={{ fontSize: 12 }}>{tr('Нет доступных переходов', 'Нет дqtyупных переходов')}</span>
             )}
           </div>
           {detail.parent_doc_no && (
             <p className="subtext">
-              Основание:{' '}
+              {tr('Основание:', 'Basis:')}{' '}
               {detail.parent_id ? (
                 <button type="button" className="btn btn-text mono" onClick={() => void openDetailById(Number(detail.parent_id))}>
                   {detail.parent_doc_no}
@@ -585,14 +590,14 @@ export default function DocumentsPage({
             />
             <div style={{ marginTop: 8 }}>
               <button type="button" className="btn btn-secondary" disabled={docCustomBusy} onClick={() => void saveDocCustomFields()}>
-                Сохранить реквизиты
-              </button>
+                {tr('Сохранить реквизиты', 'Save реквизиты')}
+                              </button>
             </div>
           </div>
 
           {(detail.children || []).length > 0 && (
             <div style={{ marginBottom: 12 }}>
-              <div className="section-label">Следствия</div>
+              <div className="section-label">{tr('Следствия', 'Fromлunitствия')}</div>
               <ul className="doc-chain-list">
                 {detail.children.map((child: any) => (
                   <li key={child.id}>
@@ -620,8 +625,8 @@ export default function DocumentsPage({
                           document_id: child.id,
                         })}
                       >
-                        Отменить
-                      </button>
+                        {tr('Отменить', 'Отменить')}
+                                              </button>
                     )}
                   </li>
                 ))}
@@ -631,13 +636,13 @@ export default function DocumentsPage({
 
           <div style={{ marginBottom: 14 }}>
             <div className="table-header" style={{ marginBottom: 8 }}>
-              <div className="section-label" style={{ margin: 0 }}>Вложения</div>
+              <div className="section-label" style={{ margin: 0 }}>{tr('Вложения', 'Вложения')}</div>
               <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void addAttachments()}>
-                Добавить файл
-              </button>
+                {tr('Добавить файл', 'Add file')}
+                              </button>
             </div>
             {(detail.attachments || []).length === 0 ? (
-              <p className="subtext" style={{ margin: 0 }}>Файлов пока нет. Можно прикрепить PDF, скан или таблицу (до 25 МБ).</p>
+              <p className="subtext" style={{ margin: 0 }}>{tr('Файлов пока нет. Можно прикрепить PDF, скан или таблицу (до 25 МБ).', 'Файлов пока нет. Можно прикрепить PDF, скан или таблицу (до 25 МБ).')}</p>
             ) : (
               <ul className="doc-chain-list">
                 {(detail.attachments || []).map((file: any) => (
@@ -650,11 +655,11 @@ export default function DocumentsPage({
                       {file.uploaded_by ? ` · ${file.uploaded_by}` : ''}
                     </span>
                     <button type="button" className="btn btn-text" disabled={busy} onClick={() => void saveAttachmentAs(file.id)}>
-                      Сохранить как…
-                    </button>
+                      {tr('Сохранить как…', 'Save as…')}
+                                          </button>
                     <button type="button" className="btn btn-text" disabled={busy} onClick={() => void removeAttachment(file.id, file.file_name)}>
-                      Удалить
-                    </button>
+                      {tr('Удалить', 'Delete')}
+                                          </button>
                   </li>
                 ))}
               </ul>
@@ -665,15 +670,15 @@ export default function DocumentsPage({
             <table>
               <thead>
                 <tr>
-                  <th>Товар</th>
-                  <th>Роль</th>
-                  <th>Кол-во</th>
-                  <th>Пара</th>
+                  <th>{tr('Товар', 'Item')}</th>
+                  <th>{tr('Роль', 'Role')}</th>
+                  <th>{tr('Кол-во', 'Кол-во')}</th>
+                  <th>{tr('Пара', 'Пара')}</th>
                 </tr>
               </thead>
               <tbody>
                 {(detail.lines || []).length === 0 && (
-                  <tr><td colSpan={4} style={{ textAlign: 'center', color: 'var(--muted)' }}>Строк нет</td></tr>
+                  <tr><td colSpan={4} style={{ textAlign: 'center', color: 'var(--muted)' }}>{tr('Строк нет', 'Fromтрок нет')}</td></tr>
                 )}
                 {(detail.lines || []).map((line: any) => (
                   <tr key={line.id || `${line.item_id}-${line.line_role}`}>
@@ -710,8 +715,8 @@ export default function DocumentsPage({
                 ref_id: detail.ref_id,
               })}
             >
-              Печать PDF
-            </button>
+              {tr('Печать PDF', 'Print PDF')}
+                          </button>
             {STOCK_KINDS.has(detail.doc_type) && detail.status === 'posted' && (
               <button
                 type="button"
@@ -732,8 +737,8 @@ export default function DocumentsPage({
                   document_id: detail.id,
                 })}
               >
-                Отменить проведение
-              </button>
+                {tr('Отменить проведение', 'Unpost')}
+                              </button>
             )}
             {(detail.doc_type === 'po' || detail.doc_type === 'project' || detail.doc_type === 'revision') && (
               <button
@@ -754,10 +759,10 @@ export default function DocumentsPage({
                   document_id: detail.id,
                 })}
               >
-                Открыть раздел
-              </button>
+                {tr('Открыть раздел', 'Open section')}
+                              </button>
             )}
-            <button type="button" className="btn btn-text" onClick={() => setDetail(null)}>Закрыть</button>
+            <button type="button" className="btn btn-text" onClick={() => setDetail(null)}>{tr('Закрыть', 'Close')}</button>
           </div>
         </FloatingWidget>
       )}
@@ -765,7 +770,7 @@ export default function DocumentsPage({
       {printTarget && (
         <PrintJobDialog
           open
-          title={`Печать · ${printTarget.number}`}
+          title={tr(`Печать · ${printTarget.number}`, `Print · ${printTarget.number}`)}
           forms={printForms.map((f) => ({ id: f.id, label: f.label, hint: f.hint, isDefault: f.isDefault }))}
           defaultFormId={printFormId}
           busy={busy}

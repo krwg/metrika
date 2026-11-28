@@ -6,7 +6,7 @@ import {
   roleLabelRu,
   type KbRole,
 } from '../knowledgeBase';
-import { getProcedure, type ProcedureHit } from '../procedureCatalog';
+import { getProcedure, procedureDisplayName, type ProcedureHit } from '../procedureCatalog';
 import OnboardingChecklist from './OnboardingChecklist';
 
 type Props = {
@@ -19,7 +19,7 @@ type Props = {
 };
 
 export default function InfoPage({ session, compact = false, onRunProcedure, onClose, onOpenPage, refreshToken = 0 }: Props) {
-  const { locale, t } = useI18n();
+  const { locale, t, tr } = useI18n();
   const role = normalizeKbRole(session?.user?.role) as KbRole;
   const [query, setQuery] = useState('');
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -61,12 +61,13 @@ export default function InfoPage({ session, compact = false, onRunProcedure, onC
       {!compact && (
         <div className="page-header">
           <div>
-            <div className="section-label">{locale === 'en' ? 'Knowledge base' : 'База знаний'}</div>
+            <div className="section-label">{tr('База знаний', 'Knowledge base')}</div>
             <h1>{t('info')}</h1>
             <p>
-              {locale === 'en'
-                ? `Short index · full article per topic · role: ${roleName}`
-                : `Краткое оглавление · подробная статья по каждому пункту · роль: ${roleName}`}
+              {tr(
+                `Краткое оглавление · подробная статья по каждому пункту · роль: ${roleName}`,
+                `Short index · full article per topic · role: ${roleName}`,
+              )}
             </p>
           </div>
         </div>
@@ -74,7 +75,7 @@ export default function InfoPage({ session, compact = false, onRunProcedure, onC
 
       {compact && (
         <p className="subtext" style={{ margin: '0 0 12px' }}>
-          {locale === 'en' ? `Role: ${roleName}` : `Роль: ${roleName}`}
+          {tr(`Роль: ${roleName}`, `Role: ${roleName}`)}
         </p>
       )}
 
@@ -91,14 +92,14 @@ export default function InfoPage({ session, compact = false, onRunProcedure, onC
           className="kb-search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={locale === 'en' ? 'Search…' : 'Поиск по тезисам и тексту…'}
-          aria-label={locale === 'en' ? 'Search' : 'Поиск'}
+          placeholder={tr('Поиск по тезисам и тексту…', 'Search topics and text…')}
+          aria-label={t('search')}
         />
-        <span className="table-caption">{articles.length} {locale === 'en' ? 'articles' : 'статей'}</span>
+        <span className="table-caption">{articles.length} {tr('статей', 'articles')}</span>
       </div>
 
       <div className="guide-layout kb-layout kb-layout-split">
-        <nav className="guide-nav kb-nav" aria-label={locale === 'en' ? 'Contents' : 'Оглавление'}>
+        <nav className="guide-nav kb-nav" aria-label={tr('Оглавление', 'Contents')}>
           {articles.map((article) => (
             <button
               key={article.id}
@@ -111,14 +112,14 @@ export default function InfoPage({ session, compact = false, onRunProcedure, onC
           ))}
           {articles.length === 0 && (
             <span className="subtext" style={{ padding: '8px 12px' }}>
-              {locale === 'en' ? 'Nothing found' : 'Ничего не найдено'}
+              {tr('Ничего не найдено', 'Nothing found')}
             </span>
           )}
         </nav>
 
         <div className="kb-article-pane">
           {!current ? (
-            <p className="subtext">{locale === 'en' ? 'Select a topic' : 'Выберите пункт слева'}</p>
+            <p className="subtext">{tr('Выберите пункт слева', 'Select a topic on the left')}</p>
           ) : (
             <article className="kb-article-full">
               <div className="section-label">{current.thesis}</div>
@@ -128,7 +129,7 @@ export default function InfoPage({ session, compact = false, onRunProcedure, onC
               ))}
               {current.steps && current.steps.length > 0 && (
                 <>
-                  <h3>{locale === 'en' ? 'Steps' : 'Порядок действий'}</h3>
+                  <h3>{tr('Порядок действий', 'Steps')}</h3>
                   <ol className="kb-steps">
                     {current.steps.map((step) => <li key={step}>{step}</li>)}
                   </ol>
@@ -136,18 +137,18 @@ export default function InfoPage({ session, compact = false, onRunProcedure, onC
               )}
               {current.tip && (
                 <div className="kb-callout tip">
-                  <strong>{locale === 'en' ? 'Tip' : 'Подсказка'}.</strong> {current.tip}
+                  <strong>{tr('Подсказка', 'Tip')}.</strong> {current.tip}
                 </div>
               )}
               {current.warn && (
                 <div className="kb-callout warn">
-                  <strong>{locale === 'en' ? 'Important' : 'Важно'}.</strong> {current.warn}
+                  <strong>{tr('Важно', 'Important')}.</strong> {current.warn}
                 </div>
               )}
               {launchProc && onRunProcedure && (
                 <div className="kb-article-actions">
                   <button type="button" className="btn btn-primary" onClick={runFromArticle}>
-                    {locale === 'en' ? `Run: ${launchProc.name}` : `Запустить: ${launchProc.name}`}
+                    {tr(`Запустить: ${launchProc.name}`, `Run: ${launchProc.nameEn}`)}
                   </button>
                 </div>
               )}

@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n';
 import { useEffect, useState } from 'react';
 
 type Issue = {
@@ -93,6 +94,7 @@ function ensureDriftIssue(data: { total: number; issues: Issue[]; health?: Healt
 }
 
 export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNotice }: Props) {
+  const { tr, t, locale } = useI18n();
   const [report, setReport] = useState<{ total: number; issues: Issue[]; health?: Health } | null>(null);
   const [expanded, setExpanded] = useState<string | null>('ledger_drift');
   const [loading, setLoading] = useState(false);
@@ -126,7 +128,7 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
         setExpanded(FACTOR_TO_ISSUE[data.health!.factors[0].key] || data.health!.factors[0].key);
       }
     } catch (err: any) {
-      onNotice?.(err?.message || 'Не удалось загрузить отчёт');
+      onNotice?.(err?.message || tr('Не удалось загрузить отчёт', 'Could not загрузить отчёт'));
     } finally {
       setLoading(false);
     }
@@ -151,15 +153,15 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
   }) {
     const one = row?.item_id != null;
     const where = one
-      ? `\n\nТовар: ${row?.name || '—'}\nЯчейка: ${row?.location_name || '—'}`
+      ? tr(`nnТовар: ${row?.name || '—'}nЯчейка: ${row?.location_name || '—'}`, `nnItem: ${row?.name || '—'}nBin: ${row?.location_name || '—'}`)
       : '';
     if (!window.confirm(
       (one
-        ? 'Подтянуть учёт к тому, что реально лежит в этой ячейке?'
-        : 'Подтянуть учёт ко всем проблемным ячейкам?')
+        ? tr('Подтянуть учёт к тому, что реально лежит в этой ячейке?', 'Toдтянуть учёт к тому, что реально лежит в этой ячейке?')
+        : tr('Подтянуть учёт ко всем проблемным ячейкам?', 'Toдтянуть учёт ко всем проблемным ячейкам?'))
       + where
-      + '\n\nКоличество на полке не изменится.\n'
-      + 'В историю движений запишется служебная корректировка — оценка качества станет выше.',
+      + tr('nnКоличество на полке не изменится.n', 'nnКоличество на полке не изменится.n')
+      + tr('В историю движений запишется служебная корректировка — оценка качества станет выше.', 'В историю движений запишется служебная корректировка — оценка качества станет выше.'),
     )) return;
     const key = one ? `heal-${row!.item_id}-${row!.location_id}-${row!.lot_id ?? 0}` : 'heal-drift';
     setBusyKey(key);
@@ -174,21 +176,21 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
       if (result?.ok || left === 0) {
         onNotice?.(
           fixed === 1
-            ? 'Готово: учёт совпал с полкой по 1 ячейке. Оценка должна стать 100.'
-            : `Готово: учёт совпал с полкой по ${fixed} ячейкам. Оценка должна стать 100.`,
+            ? tr('Готово: учёт совпал с полкой по 1 ячейке. Оценка должна стать 100.', 'Готово: учёт совпал с полкой по 1 ячейке. Valuation должна стать 100.')
+            : tr(`Готово: учёт совпал с полкой по ${fixed} ячейкам. Оценка должна стать 100.`, `Готово: учёт совпал с полкой по ${fixed} ячейкам. Valuation должна стать 100.`),
         );
       } else if (fixed > 0) {
         onNotice?.(
-          `Исправили ${fixed} ячеек, но ещё осталось расхождений: ${left}. `
-          + 'Нажмите «Обновить отчёт» и снова «Выровнять».',
+          tr(`Исправили ${fixed} ячеек, но ещё осталось расхождений: ${left}. `, `Исправили ${fixed} bins, но ещё qtyалось расхождений: ${left}. `)
+          + tr('Нажмите «Обновить отчёт» и снова «Выровнять».', 'Нажмите «Refresh отчёт» и снова «Reconcile».'),
         );
       } else {
-        onNotice?.('Нечего выравнивать — расхождений уже нет. Обновите отчёт.');
+        onNotice?.(tr('Нечего выравнивать — расхождений уже нет. Обновите отчёт.', 'Нечего выравнивать — расхождений уже нет. Обновите отчёт.'));
       }
       onChanged();
       await load();
     } catch (e: any) {
-      onNotice?.(e?.message || 'Не удалось выровнять учёт. Если ошибка повторяется — откройте терминал (внизу) и вкладку «Ошибки».');
+      onNotice?.(e?.message || tr('Не удалось выровнять учёт. Если ошибка повторяется — откройте терминал (внизу) и вкладку «Ошибки».', 'Could not выровнять учёт. Если ошибка повторяется — откройте терминал (внизу) и вкладку «Errors».'));
     } finally {
       setBusyKey('');
     }
@@ -196,11 +198,11 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
 
   async function rebuildFromLedger() {
     if (!window.confirm(
-      'Перезаписать остатки на полках по журналу движений?\n\n'
-      + 'Внимание: цифры в ячейках станут такими, как в истории приходов и расходов.\n'
-      + 'Если в журнале ошибка (например, «минус»), полка по этой ячейке не обновится.\n\n'
-      + 'Обычно нужнее кнопка «Выровнять» — она не трогает полку.\n'
-      + 'Перед этим лучше сделать резервную копию в Настройках.',
+      tr('Перезаписать остатки на полках по журналу движений?nn', 'Перезаписать qtyатки на полках по журналу движений?nn')
+      + tr('Внимание: цифры в ячейках станут такими, как в истории приходов и расходов.n', 'Внимание: цифры в ячейках станут такими, как в истории приходов и расходов.n')
+      + tr('Если в журнале ошибка (например, «минус»), полка по этой ячейке не обновится.nn', 'Если в журнале ошибка (например, «минус»), полка по этой ячейке не обновится.nn')
+      + tr('Обычно нужнее кнопка «Выровнять» — она не трогает полку.n', 'Обычно нужнее кнопка «Reconcile» — она не трогает полку.n')
+      + tr('Перед этим лучше сделать резервную копию в Настройках.', 'Перunit этим лучше сделать резервную копию в Настройках.'),
     )) return;
     setBusyKey('rebuild-ledger');
     try {
@@ -210,23 +212,23 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
       const cells = Number(result?.rewritten ?? 0);
       if (after === 0) {
         onNotice?.(
-          `Остатки обновлены по журналу (${cells} ячеек). Расхождений больше нет.`,
+          tr(`Остатки обновлены по журналу (${cells} ячеек). Расхождений больше нет.`, `Остатки обновлены по журналу (${cells} bins). Расхождений больше нет.`),
         );
       } else if (after >= before && before > 0) {
         onNotice?.(
-          `Обновили ${cells} ячеек, но расхождения остались (${after}). `
-          + 'Журнал, скорее всего, с ошибкой — нажмите «Выровнять» (полка не изменится).',
+          tr(`Обновили ${cells} ячеек, но расхождения остались (${after}). `, `Обновили ${cells} bins, но расхождения qtyались (${after}). `)
+          + tr('Журнал, скорее всего, с ошибкой — нажмите «Выровнять» (полка не изменится).', 'Журнал, скорее всего, с ошибкой — нажмите «Reconcile» (полка не изменится).'),
         );
       } else {
         onNotice?.(
-          `Обновили ${cells} ячеек. Было расхождений: ${before}, осталось: ${after}. `
-          + (after > 0 ? 'Дожмите кнопкой «Выровнять».' : ''),
+          tr(`Обновили ${cells} ячеек. Было расхождений: ${before}, осталось: ${after}. `, `Обновили ${cells} bins. Было расхождений: ${before}, qtyалось: ${after}. `)
+          + (after > 0 ? tr('Дожмите кнопкой «Выровнять».', 'Дожмите кнопкой «Reconcile».') : ''),
         );
       }
       onChanged();
       await load();
     } catch (e: any) {
-      onNotice?.(e?.message || 'Не удалось пересчитать остатки');
+      onNotice?.(e?.message || tr('Не удалось пересчитать остатки', 'Could not пересчитать qtyатки'));
     } finally {
       setBusyKey('');
     }
@@ -243,18 +245,18 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
         category: item.category || '',
       });
       const full = await (window as any).api.getItemById(item.id);
-      if (!full) throw new Error('Товар не найден');
+      if (!full) throw new Error(tr('Товар не найден', 'Item не найден'));
       await (window as any).api.updateItem(item.id, {
         ...full,
         barcode: full.barcode || '',
         barcodes: full.barcodes || [],
         sku: result.sku,
       });
-      onNotice?.(`Назначен артикул ${result.sku}`);
+      onNotice?.(tr(`Назначен артикул ${result.sku}`, `Назначен артикул ${result.sku}`));
       onChanged();
       await load();
     } catch (error: any) {
-      onNotice?.(error?.message || 'Не удалось назначить SKU');
+      onNotice?.(error?.message || tr('Не удалось назначить SKU', 'Could not назначить SKU'));
     } finally {
       setBusyKey('');
     }
@@ -265,32 +267,32 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
     setBusyKey(key);
     try {
       const units = await (window as any).api.getUnits();
-      const piece = (units || []).find((unit: any) => unit.symbol === 'шт.');
-      if (!piece) throw new Error('Базовая единица «шт.» не найдена');
+      const piece = (units || []).find((unit: any) => unit.symbol === tr('шт.', 'шт.'));
+      if (!piece) throw new Error(tr('Базовая единица «шт.» не найдена', 'Базовая unitиница «шт.» не найдена'));
       const full = await (window as any).api.getItemById(item.id);
-      if (!full) throw new Error('Товар не найден');
+      if (!full) throw new Error(tr('Товар не найден', 'Item не найден'));
       await (window as any).api.updateItem(item.id, {
         ...full,
         barcode: full.barcode || '',
         barcodes: full.barcodes || [],
         unit_id: piece.id,
       });
-      onNotice?.(`Назначена единица «шт.»`);
+      onNotice?.(tr(`Назначена единица «шт.»`, `Назначена unitиница «шт.»`));
       onChanged();
       await load();
     } catch (error: any) {
-      onNotice?.(error?.message || 'Не удалось назначить единицу');
+      onNotice?.(error?.message || tr('Не удалось назначить единицу', 'Could not назначить unitиницу'));
     } finally {
       setBusyKey('');
     }
   }
 
   if (loading && !report) {
-    return <div className="empty" style={{ padding: 60 }}><p>Анализ базы данных…</p></div>;
+    return <div className="empty" style={{ padding: 60 }}><p>{tr('Анализ базы данных…', 'Анализ базы данных…')}</p></div>;
   }
 
   if (!report) {
-    return <div className="empty" style={{ padding: 60 }}><p>Отчёт недоступен</p></div>;
+    return <div className="empty" style={{ padding: 60 }}><p>{tr('Отчёт недоступен', 'Отчёт нunitqtyупен')}</p></div>;
   }
 
   const factors = report.health?.factors || [];
@@ -304,12 +306,12 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
     <div className="quality-page">
       <div className="page-header">
         <div>
-          <div className="section-label">Здоровье данных</div>
-          <h1>Центр качества базы</h1>
-          <p>Проверка, всё ли сходится на складе. Нажмите штраф — увидите проблемные места и кнопку, как исправить.</p>
+          <div className="section-label">{tr('Здоровье данных', 'Здоровье данных')}</div>
+          <h1>{tr('Центр качества базы', 'Центр качества базы')}</h1>
+          <p>{tr('Проверка, всё ли сходится на складе. Нажмите штраф — увидите проблемные места и кнопку, как исправить.', 'Проверка, всё ли сходится на складе. Нажмите штраф — увидите проблемные места и кнопку, как исправить.')}</p>
         </div>
         <button className="btn btn-secondary" onClick={() => void load()} disabled={loading}>
-          {loading ? 'Обновление…' : 'Обновить отчёт'}
+          {loading ? tr('Обновление…', 'Обновление…') : tr('Обновить отчёт', 'Refresh отчёт')}
         </button>
       </div>
 
@@ -319,37 +321,37 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
           <div className="stat-value">{report.health?.score ?? '—'}</div>
           <div className="stat-hint">
             класс {report.health?.grade || '—'}
-            {(report.health?.grade === 'A' && ' · отлично')
-              || (report.health?.grade === 'B' && ' · нормально')
-              || (report.health?.grade === 'C' && ' · нужно внимание')
+            {(report.health?.grade === 'A' && tr(' · отлично', ' · отлично'))
+              || (report.health?.grade === 'B' && tr(' · нормально', ' · нормально'))
+              || (report.health?.grade === 'C' && tr(' · нужно внимание', ' · нужно внимание'))
               || ''}
           </div>
         </div>
         <div className={`stat-card ${report.total > 0 ? 'warning' : ''}`}>
-          <div className="stat-label">Проблемных строк</div>
+          <div className="stat-label">{tr('Проблемных строк', 'Проблемных строк')}</div>
           <div className="stat-value">{report.total}</div>
           <div className="stat-hint">{report.issues.length} групп</div>
         </div>
         <div className="stat-card">
-          <div className="stat-label">Зависшие резервы</div>
+          <div className="stat-label">{tr('Зависшие резервы', 'Зависшие резервы')}</div>
           <div className="stat-value">{report.health?.hung_reserves?.length ?? 0}</div>
           <div className="stat-hint">&gt; {report.health?.reserve_stale_days ?? 7} дн.</div>
         </div>
         <div className="stat-card">
-          <div className="stat-label">Просрочки</div>
+          <div className="stat-label">{tr('Просрочки', 'Просрочки')}</div>
           <div className="stat-value">
             {(report.health?.overdue_projects?.length || 0) + (report.health?.overdue_pos?.length || 0)}
           </div>
-          <div className="stat-hint">заказы и поставки</div>
+          <div className="stat-hint">{tr('заказы и поставки', 'заказы и пqtyавки')}</div>
         </div>
       </div>
 
       {factors.length > 0 && (
         <section className="card" style={{ padding: 16, marginBottom: 16 }}>
-          <div className="section-label">Что снижает оценку</div>
+          <div className="section-label">{tr('Что снижает оценку', 'Что снижает оценку')}</div>
           <p className="subtext" style={{ marginTop: 6 }}>
-            Оценка начинается со 100. Каждый риск снимает баллы. Нажмите строку — откроется список и что делать.
-          </p>
+            {tr('Оценка начинается со 100. Каждый риск снимает баллы. Нажмите строку — откроется список и что делать.', 'Valuation начинается со 100. Каждый риск снимает баллы. Нажмите строку — откроется список и что делать.')}
+                      </p>
           <div style={{ display: 'grid', gap: 10, marginTop: 12 }}>
             {factors.map((f) => {
               const code = FACTOR_TO_ISSUE[f.key] || f.key;
@@ -382,19 +384,19 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'baseline' }}>
                       <strong>{f.label}</strong>
-                      <span className="mono">−{f.penalty} · {f.count} {f.count === 1 ? 'позиция' : 'позиций'} · {active ? 'свернуть' : 'открыть'}</span>
+                      <span className="mono">−{f.penalty} · {f.count} {f.count === 1 ? tr('позиция', 'позиция') : tr('позиций', 'позиций')} · {active ? tr('свернуть', 'свернуть') : tr('открыть', 'открыть')}</span>
                     </div>
                     <div className="subtext" style={{ marginTop: 4 }}>
-                      {f.key === 'drift' && 'На полке одно количество, в истории движений — другое. Откройте и нажмите «Выровнять».'}
-                      {f.key === 'negative' && 'Остаток в ячейке меньше нуля.'}
-                      {f.key === 'over_reserved' && 'Резерв больше доступного остатка.'}
-                      {f.key === 'hung_reserves' && 'Резерв без движения дольше порога.'}
-                      {f.key === 'overdue_projects' && 'Заказ-наряд просрочен по сроку.'}
-                      {f.key === 'overdue_po' && 'Поставка не закрыта после ожидаемой даты.'}
-                      {f.key === 'expired_lots' && 'Срок партии истёк.'}
-                      {f.key === 'expiring_lots' && 'Срок партии скоро истекает.'}
-                      {f.key === 'integrity' && 'SQLite integrity check не прошёл.'}
-                      {f.key === 'fk' && 'Битые внешние ключи в базе.'}
+                      {f.key === 'drift' && tr('На полке одно количество, в истории движений — другое. Откройте и нажмите «Выровнять».', 'На полке одно количество, в истории движений — другое. Откройте и нажмите «Reconcile».')}
+                      {f.key === 'negative' && tr('Остаток в ячейке меньше нуля.', 'Остаток в ячейке меньше нуля.')}
+                      {f.key === 'over_reserved' && tr('Резерв больше доступного остатка.', 'Резерв больше дqtyупного qtyатка.')}
+                      {f.key === 'hung_reserves' && tr('Резерв без движения дольше порога.', 'Резерв без движения дольше порога.')}
+                      {f.key === 'overdue_projects' && tr('Заказ-наряд просрочен по сроку.', 'Work order просрочен по сроку.')}
+                      {f.key === 'overdue_po' && tr('Поставка не закрыта после ожидаемой даты.', 'Пqtyавка не закрыта после ожидаемой даты.')}
+                      {f.key === 'expired_lots' && tr('Срок партии истёк.', 'Fromрок партии истёк.')}
+                      {f.key === 'expiring_lots' && tr('Срок партии скоро истекает.', 'Fromрок партии скоро истекает.')}
+                      {f.key === 'integrity' && tr('SQLite integrity check не прошёл.', 'SQLite integrity check не прошёл.')}
+                      {f.key === 'fk' && tr('Битые внешние ключи в базе.', 'Битые внешние ключи в базе.')}
                     </div>
                   </button>
 
@@ -402,23 +404,23 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
                     <div id="quality-issue-ledger_drift" style={{ borderTop: '1px solid var(--border)', background: 'var(--surface)' }}>
                       <div style={{ padding: '14px 16px', display: 'grid', gap: 8, lineHeight: 1.5 }}>
                         <div>
-                          <strong>В чём дело:</strong> программа сравнивает «сколько лежит в ячейке» и «сколько должно быть по истории приходов и расходов».
-                          {driftIssue ? ` Сейчас не совпадает в ${driftIssue.count} местах.` : ''}
+                          <strong>{tr('В чём дело:', 'В чём дело:')}</strong> программа сравнивает «сколько лежит в ячейке» и «сколько должно быть по истории приходов и расходов».
+                          {driftIssue ? tr(` Сейчас не совпадает в ${driftIssue.count} местах.`, ` Fromейчас не совпадает в ${driftIssue.count} местах.`) : ''}
                         </div>
                         <div>
-                          <strong>Что нажать:</strong> «Выровнять» — оставить как на полке и поправить историю учёта.
-                          Количество товара физически не меняется.
-                        </div>
+                          <strong>{tr('Что нажать:', 'Что нажать:')}</strong> «Выровнять» — оставить как на полке и поправить историю учёта.
+                          {tr('Количество товара физически не меняется.', 'Количество товара физически не меняется.')}
+                                                  </div>
                         <div className="subtext">
-                          «Пересчитать с полки по истории» — наоборот, подставит в ячейки цифры из журнала. Нужно редко; если после него расхождения остались — снова жмите «Выровнять».
-                        </div>
+                          {tr('«Пересчитать с полки по истории» — наоборот, подставит в ячейки цифры из журнала. Нужно редко; если после него расхождения остались — снова жмите «Выровнять».', '«Пересчитать с полки по истории» — наоборот, подставит в ячейки цифры из журнала. Нужно рunitко; если после него расхождения qtyались — снова жмите «Reconcile».')}
+                                                  </div>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
                           <button type="button" className="btn btn-primary" disabled={busyKey === 'heal-drift'} onClick={() => void healDrift()}>
                             Выровнять всё ({driftIssue?.count || f.count})
                           </button>
                           <button type="button" className="btn btn-secondary" disabled={busyKey === 'rebuild-ledger'} onClick={() => void rebuildFromLedger()}>
-                            Пересчитать полку по истории
-                          </button>
+                            {tr('Пересчитать полку по истории', 'Пересчитать полку по истории')}
+                                                      </button>
                         </div>
                       </div>
                       {(driftIssue?.items || []).length > 0 ? (
@@ -426,14 +428,14 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
                           <table>
                             <thead>
                               <tr>
-                                <th>Товар</th>
-                                <th>Ячейка</th>
-                                <th>Партия</th>
-                                <th>На полке</th>
-                                <th>По истории</th>
-                                <th>Разница</th>
-                                <th>Пояснение</th>
-                                <th style={{ width: 200 }}>Действие</th>
+                                <th>{tr('Товар', 'Item')}</th>
+                                <th>{tr('Ячейка', 'Bin')}</th>
+                                <th>{tr('Партия', 'Партия')}</th>
+                                <th>{tr('На полке', 'На полке')}</th>
+                                <th>{tr('По истории', 'To истории')}</th>
+                                <th>{tr('Разница', 'Разница')}</th>
+                                <th>{tr('Пояснение', 'Toяснение')}</th>
+                                <th style={{ width: 200 }}>{tr('Действие', 'Действие')}</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -442,10 +444,10 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
                                 const led = Number(item.ledger_qty ?? 0);
                                 const delta = Number(item.delta ?? led - inv);
                                 const tip = led < 0 && inv === 0
-                                  ? 'На полке пусто, а в учёте «минус» — обычно старая ошибка. Безопасно выровнять.'
+                                  ? tr('На полке пусто, а в учёте «минус» — обычно старая ошибка. Безопасно выровнять.', 'На полке empty, а в учёте «минус» — обычно старая ошибка. Безопасно выровнять.')
                                   : led > inv
-                                    ? 'По истории товара больше, чем в ячейке.'
-                                    : 'В ячейке больше, чем по истории движений.';
+                                    ? tr('По истории товара больше, чем в ячейке.', 'To истории товара больше, чем в ячейке.')
+                                    : tr('В ячейке больше, чем по истории движений.', 'В ячейке больше, чем по истории движений.');
                                 const rowKey = `heal-${item.item_id}-${item.location_id}-${item.lot_id ?? 0}`;
                                 return (
                                   <tr key={idx}>
@@ -475,15 +477,15 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
                                             location_name: item.location_name,
                                           })}
                                         >
-                                          Выровнять
-                                        </button>
+                                          {tr('Выровнять', 'Reconcile')}
+                                                                                  </button>
                                         <button
                                           type="button"
                                           className="btn btn-secondary"
                                           onClick={() => onOpenItem({ id: item.item_id || item.id, barcode: item.barcode })}
                                         >
-                                          Товар
-                                        </button>
+                                          {tr('Товар', 'Item')}
+                                                                                  </button>
                                       </div>
                                     </td>
                                   </tr>
@@ -494,8 +496,8 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
                         </div>
                       ) : (
                         <p className="subtext" style={{ padding: '0 16px 14px' }}>
-                          Список ячеек не загрузился. Нажмите «Обновить отчёт» или «Выровнять всё».
-                        </p>
+                          {tr('Список ячеек не загрузился. Нажмите «Обновить отчёт» или «Выровнять всё».', 'Fromписок bins не загрузился. Нажмите «Refresh отчёт» или «Reconcile всё».')}
+                                                  </p>
                       )}
                     </div>
                   )}
@@ -507,10 +509,10 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
                         <table>
                           <thead>
                             <tr>
-                              <th>Объект</th>
-                              <th>Детали</th>
-                              <th>Дополнительно</th>
-                              <th style={{ width: 160 }}>Действие</th>
+                              <th>{tr('Объект', 'Объект')}</th>
+                              <th>{tr('Детали', 'Детали')}</th>
+                              <th>{tr('Дополнительно', 'Дополнительно')}</th>
+                              <th style={{ width: 160 }}>{tr('Действие', 'Действие')}</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -521,7 +523,7 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
                                 <td className="mono subtext">{item.order_no || item.lot_no || '—'}</td>
                                 <td>
                                   {(item.id || item.item_id) ? (
-                                    <button className="btn btn-secondary" onClick={() => onOpenItem({ id: item.id || item.item_id })}>Открыть</button>
+                                    <button className="btn btn-secondary" onClick={() => onOpenItem({ id: item.id || item.item_id })}>{tr('Открыть', 'Open')}</button>
                                   ) : <span className="subtext">—</span>}
                                 </td>
                               </tr>
@@ -534,8 +536,8 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
 
                   {active && f.key !== 'drift' && !issue && (
                     <p className="subtext" style={{ padding: '12px 16px', margin: 0, borderTop: '1px solid var(--border)' }}>
-                      Детальный список для этого штрафа пока недоступен. Обновите отчёт.
-                    </p>
+                      {tr('Детальный список для этого штрафа пока недоступен. Обновите отчёт.', 'Детальный список для этого штрафа пока нunitqtyупен. Обновите отчёт.')}
+                                          </p>
                   )}
                 </div>
               );
@@ -576,7 +578,7 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
               {issue.hint ? <div className="subtext" style={{ marginTop: 6 }}>{issue.hint}</div> : null}
             </button>
             <button type="button" className="btn btn-text" onClick={() => setExpanded(expanded === issue.code ? null : issue.code)}>
-              {expanded === issue.code ? 'Свернуть' : 'Открыть'}
+              {expanded === issue.code ? tr('Свернуть', 'Fromвернуть') : tr('Открыть', 'Open')}
             </button>
           </div>
           {expanded === issue.code && (
@@ -584,10 +586,10 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
               <table>
                 <thead>
                   <tr>
-                    <th>Объект</th>
-                    <th>Детали</th>
-                    <th>Дополнительно</th>
-                    <th style={{ width: 220 }}>Действие</th>
+                    <th>{tr('Объект', 'Объект')}</th>
+                    <th>{tr('Детали', 'Детали')}</th>
+                    <th>{tr('Дополнительно', 'Дополнительно')}</th>
+                    <th style={{ width: 220 }}>{tr('Действие', 'Действие')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -602,19 +604,19 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
                             <button
                               className="btn btn-primary"
                               onClick={async () => {
-                                if (!window.confirm(`Объединить «${item.a.name}» в «${item.b.name}»?`)) return;
+                                if (!window.confirm(tr(`Объединить «${item.a.name}» в «${item.b.name}»?`, `Merge «${item.a.name}» в «${item.b.name}»?`))) return;
                                 try {
                                   await (window as any).api.mergeCategories(item.a.id, item.b.id);
-                                  onNotice?.('Категории объединены');
+                                  onNotice?.(tr('Категории объединены', 'Категории объunitинены'));
                                   onChanged();
                                   await load();
                                 } catch (e: any) {
-                                  onNotice?.(e?.message || 'Ошибка');
+                                  onNotice?.(e?.message || tr('Ошибка', 'Error'));
                                 }
                               }}
                             >
-                              Объединить
-                            </button>
+                              {tr('Объединить', 'Merge')}
+                                                          </button>
                           </td>
                         </>
                       ) : issue.code === 'dup_sku' || issue.code === 'dup_barcode' ? (
@@ -637,23 +639,23 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
                           <td className="mono subtext">{item.order_no || item.barcode || '—'}</td>
                           <td>
                             {item.id || item.item_id ? (
-                              <button className="btn btn-secondary" onClick={() => onOpenItem({ id: item.id || item.item_id })}>Открыть</button>
-                            ) : <span className="subtext">См. раздел</span>}
+                              <button className="btn btn-secondary" onClick={() => onOpenItem({ id: item.id || item.item_id })}>{tr('Открыть', 'Open')}</button>
+                            ) : <span className="subtext">{tr('См. раздел', 'Fromм. section')}</span>}
                           </td>
                         </>
                       ) : (
                         <>
-                          <td><div className="strong">{item.name || `Товар #${item.id}`}</div></td>
+                          <td><div className="strong">{item.name || tr(`Товар #${item.id}`, `Item #${item.id}`)}</div></td>
                           <td className="mono">{item.barcode || item.detail || '—'}</td>
                           <td className="mono subtext">#{item.id}</td>
                           <td>
                             <div className="row-actions">
-                              <button className="btn btn-secondary" onClick={() => onOpenItem({ id: item.id, barcode: item.barcode })}>Открыть</button>
+                              <button className="btn btn-secondary" onClick={() => onOpenItem({ id: item.id, barcode: item.barcode })}>{tr('Открыть', 'Open')}</button>
                               {issue.code === 'no_sku' && (
                                 <button className="btn btn-primary" disabled={busyKey === `sku-${item.id}`} onClick={() => void generateSkuFor(item)}>SKU</button>
                               )}
                               {issue.code === 'no_unit' && (
-                                <button className="btn btn-primary" disabled={busyKey === `unit-${item.id}`} onClick={() => void assignDefaultUnit(item)}>шт.</button>
+                                <button className="btn btn-primary" disabled={busyKey === `unit-${item.id}`} onClick={() => void assignDefaultUnit(item)}>{tr('шт.', 'шт.')}</button>
                               )}
                             </div>
                           </td>
@@ -670,7 +672,7 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
 
       {!hasIssues && (
         <section className="card" style={{ padding: 32 }}>
-          <h2 style={{ margin: 0 }}>Расхождений нет</h2>
+          <h2 style={{ margin: 0 }}>{tr('Расхождений нет', 'Расхождений нет')}</h2>
           <p className="subtext" style={{ marginTop: 8 }}>
             Остатки совпадают с журналом, критичных проблем каталога нет. Score {report.health?.score ?? 100}.
           </p>
