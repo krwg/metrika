@@ -364,15 +364,20 @@ if (typeof rust.reserveProject === 'function' && typeof rust.consumeProject === 
 
 let ledgerHeal = false;
 if (typeof rust.computeLedgerBalances === 'function' && typeof rust.healLedgerDriftToInventory === 'function') {
-  rust.setStockAtLocation(dbPath, 1, 1, 9, 1);
+  rust.setStockAtLocation(dbPath, 2, 2, 99, 0);
   const drifts = rust.listInventoryLedgerDrift(dbPath, 100);
-  assert(drifts.some((d) => Number(d.item_id) === 1 && Number(d.delta) !== 0), `drift ${JSON.stringify(drifts)}`);
-  const healed = rust.healLedgerDriftToInventory(dbPath, 1, 1, 1);
-  assert(healed.adjusted >= 1, `heal ${JSON.stringify(healed)}`);
+  assert(drifts.some((d) => Number(d.item_id) === 2 && Number(d.location_id) === 2), `drift ${JSON.stringify(drifts)}`);
+  const healedOne = rust.healLedgerDriftToInventory(dbPath, 2, 2, 0);
+  assert(healedOne.adjusted >= 1, `heal one ${JSON.stringify(healedOne)}`);
+  const healedAll = rust.healLedgerDriftToInventory(dbPath, null, null, null);
+  assert(Number(healedAll.after_drift) === 0, `heal all ${JSON.stringify(healedAll)}`);
+  rust.setStockAtLocation(dbPath, 2, 2, 1, 0);
   const rebuilt = rust.rebuildInventoryFromLedger(dbPath);
-  assert(rebuilt.ok || rebuilt.after_drift === 0, `rebuild ${JSON.stringify(rebuilt)}`);
+  assert(rebuilt.ok && Number(rebuilt.after_drift) === 0, `rebuild ${JSON.stringify(rebuilt)}`);
   const month = rust.monthMovementTotals(dbPath);
   assert(month && Number.isFinite(Number(month.month_received)), `month ${JSON.stringify(month)}`);
+  const balances = rust.computeLedgerBalances(dbPath);
+  assert(Array.isArray(balances) && balances.length >= 1, `balances ${JSON.stringify(balances)}`);
   ledgerHeal = true;
 }
 
