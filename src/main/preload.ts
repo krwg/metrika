@@ -193,6 +193,7 @@ contextBridge.exposeInMainWorld('api', {
 
   getSetting: (key: string, fallback?: string) => ipcRenderer.invoke('settings:get', key, fallback),
   setSetting: (key: string, value: string) => ipcRenderer.invoke('settings:set', key, value),
+  getCoreStatus: () => ipcRenderer.invoke('core:status'),
   getUpdateStatus: () => ipcRenderer.invoke('update:status'),
   checkForUpdates: () => ipcRenderer.invoke('update:check'),
   downloadUpdate: () => ipcRenderer.invoke('update:download'),

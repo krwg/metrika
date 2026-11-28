@@ -23,7 +23,7 @@ Done on `main` (see closed issues):
 
 Still open (priority order):
 
-- Deepen Rust core — epic #45 (owned DB, stocktake/docs, flip default)
+- Deepen Rust core — epic #45 (owned DB, stocktake/docs); default engine flipped to Rust (#51)
 - Optional: analytics phase / further renderer thinning
 
 ## Later (on demand)
