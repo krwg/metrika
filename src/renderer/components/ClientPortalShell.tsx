@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../i18n';
 import {
   clearRemoteConfig,
   hasRemoteConfig,
@@ -14,6 +15,7 @@ type ClientTab = 'home' | 'messages' | 'orders' | 'shipments' | 'documents' | 'p
 
 
 export default function ClientPortalShell() {
+  const { tr, t } = useI18n();
   const [session, setSession] = useState<any>(null);
   const [ctx, setCtx] = useState<any>(null);
   const [theme, setTheme] = useState('1c-light');
@@ -31,9 +33,9 @@ export default function ClientPortalShell() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    document.title = 'Metrika Home [0.5] — Клиент';
+    document.title = tr('Metrika Home [0.5] — Клиент', 'Metrika Home [0.5] — Client');
     (window as any).api.setTitleBarTheme?.(theme).catch(() => {});
-  }, [theme]);
+  }, [theme, tr]);
 
   useEffect(() => {
     const offTheme = (window as any).api.onSettingsChanged?.((payload: { key: string; value: string }) => {
@@ -99,7 +101,7 @@ export default function ClientPortalShell() {
         if (portal?.has_portal) {
           setThreads(await remoteApi.threads());
         }
-        setNotice('Подключено по RemoteHttp');
+        setNotice(tr('Подключено по RemoteHttp', 'Connected via RemoteHttp'));
         return;
       }
       const s = await (window as any).api.getAuthSession?.();
@@ -113,7 +115,7 @@ export default function ClientPortalShell() {
         setThreads(list || []);
       }
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось открыть портал');
+      setNotice(e?.message || tr('Не удалось открыть портал', 'Could not open portal'));
     }
   }
 
@@ -127,7 +129,7 @@ export default function ClientPortalShell() {
       setThread(t);
       setTab('messages');
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось открыть диалог');
+      setNotice(e?.message || tr('Не удалось открыть диалог', 'Could not open thread'));
     }
   }
 
@@ -148,10 +150,10 @@ export default function ClientPortalShell() {
       setBody('');
       setThread(t);
       await refreshLists();
-      setNotice('Обращение отправлено');
+      setNotice(tr('Обращение отправлено', 'Case submitted'));
       setTab('messages');
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось создать диалог');
+      setNotice(e?.message || tr('Не удалось создать диалог', 'Could not create thread'));
     } finally {
       setBusy(false);
       setSendingId(null);
@@ -171,7 +173,7 @@ export default function ClientPortalShell() {
       setBody('');
       await refreshLists();
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось отправить');
+      setNotice(e?.message || tr('Не удалось отправить', 'Could not send'));
     } finally {
       setBusy(false);
       setSendingId(null);
@@ -191,10 +193,10 @@ export default function ClientPortalShell() {
       setCtx(portal);
       setSession(null);
       setThreads(portal?.has_portal ? await remoteApi.threads() : []);
-      setNotice('Подключено по RemoteHttp');
+      setNotice(tr('Подключено по RemoteHttp', 'Connected via RemoteHttp'));
       setTab('messages');
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось подключиться');
+      setNotice(e?.message || tr('Не удалось подключиться', 'Could not connect'));
     } finally {
       setBusy(false);
     }
@@ -207,11 +209,11 @@ export default function ClientPortalShell() {
     setCtx(null);
     setThreads([]);
     setThread(null);
-    setNotice('Удалённый канал отключён');
+    setNotice(tr('Удалённый канал отключён', 'Remote channel disconnected'));
     void boot();
   }
 
-  const orgName = ctx?.organization?.name || session?.organization?.name || 'Организация';
+  const orgName = ctx?.organization?.name || session?.organization?.name || tr('Организация', 'Organization');
   const userName = ctx?.user?.name || '—';
   const cpName = ctx?.counterparty?.name || '—';
   const transportNote = ctx?.transport?.note;
@@ -220,16 +222,15 @@ export default function ClientPortalShell() {
     return (
       <div className="app-shell configurator-app">
         <div className="title-bar">
-          <div className="title-bar-brand">Metrika Home [0.5] — Клиент</div>
+          <div className="title-bar-brand">{tr('Metrika Home [0.5] — Клиент', 'Metrika Home [0.5] — Client')}</div>
         </div>
         <main className="main configurator-main" style={{ padding: 24, maxWidth: 560 }}>
-          <h1>Нет локального доступа</h1>
+          <h1>{tr('Нет локального доступа', 'No local access')}</h1>
           <p>
-            Учётная запись не привязана к контрагенту, либо вы подключаетесь с другого устройства.
-            Укажите URL HTTP-моста организации и portal-токен, выданный в CRM.
+            {tr('Учётная запись не привязана к контрагенту, либо вы подключаетесь с другого устройства. Укажите URL HTTP-моста организации и portal-токен, выданный в CRM.', 'Account is not linked to a counterparty, or you are on another device. Enter the organization HTTP bridge URL and portal token issued in CRM.')}
           </p>
           <label className="field">
-            <span>URL сервера</span>
+            <span>{tr('URL сервера', 'Server URL')}</span>
             <input
               value={remoteForm.url}
               onChange={(e) => setRemoteForm((f) => ({ ...f, url: e.target.value }))}
@@ -237,7 +238,7 @@ export default function ClientPortalShell() {
             />
           </label>
           <label className="field">
-            <span>Токен портала</span>
+            <span>{tr('Токен портала', 'Portal token')}</span>
             <input
               value={remoteForm.token}
               onChange={(e) => setRemoteForm((f) => ({ ...f, token: e.target.value }))}
@@ -247,10 +248,10 @@ export default function ClientPortalShell() {
           </label>
           <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
             <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void connectRemote()}>
-              Подключить RemoteHttp
+              {tr('Подключить RemoteHttp', 'Connect RemoteHttp')}
             </button>
             <button type="button" className="btn btn-secondary" onClick={() => void (window as any).api.focusMainWindow?.()}>
-              Основное окно
+              {tr('Основное окно', 'Main window')}
             </button>
           </div>
           {notice && <p className="muted" style={{ marginTop: 12 }}>{notice}</p>}
@@ -262,19 +263,19 @@ export default function ClientPortalShell() {
   return (
     <div className="app-shell configurator-app crm-app client-portal-app">
       <div className="title-bar">
-        <div className="title-bar-brand">Metrika Home [0.5] — Клиент</div>
+        <div className="title-bar-brand">{tr('Metrika Home [0.5] — Клиент', 'Metrika Home [0.5] — Client')}</div>
         <div className="title-bar-drag" />
         <div className="title-bar-session">{userName} · {cpName} · {orgName}</div>
       </div>
       <div className="configurator-toolbar">
         {(
           [
-            ['home', 'Главная'],
-            ['messages', 'Сообщения'],
-            ['orders', 'Заказы'],
-            ['shipments', 'Доставки'],
-            ['documents', 'Документы'],
-            ['profile', 'Профиль'],
+            ['home', tr('Главная', 'Home')],
+            ['messages', tr('Сообщения', 'Messages')],
+            ['orders', tr('Заказы', 'Orders')],
+            ['shipments', tr('Доставки', 'Shipments')],
+            ['documents', tr('Документы', 'Documents')],
+            ['profile', tr('Профиль', 'Profile')],
           ] as [ClientTab, string][]
         ).map(([id, label]) => (
           <button
@@ -287,7 +288,7 @@ export default function ClientPortalShell() {
           </button>
         ))}
         <span style={{ flex: 1 }} />
-        <button type="button" className="btn btn-secondary" onClick={() => void boot()}>Обновить</button>
+        <button type="button" className="btn btn-secondary" onClick={() => void boot()}>{tr('Обновить', 'Refresh')}</button>
       </div>
       {notice && (
         <div className="notice-bar" role="status" onClick={() => setNotice('')}>{notice}</div>
@@ -300,14 +301,14 @@ export default function ClientPortalShell() {
           <div>
             <div className="page-header" style={{ marginBottom: 12 }}>
               <div>
-                <div className="section-label">Метрика:Клиент</div>
+                <div className="section-label">{tr('Метрика:Клиент', 'Metrika:Client')}</div>
                 <h1>{cpName}</h1>
-                <p>Актуальные обращения и связанные с вами объекты организации.</p>
+                <p>{tr('Актуальные обращения и связанные с вами объекты организации.', 'Current cases and organization objects linked to you.')}</p>
               </div>
             </div>
             <div className="crm-desk-grid">
               <section className="crm-desk-panel">
-                <header><strong>Обращения</strong><span className="table-caption">{threads.length}</span></header>
+                <header><strong>{tr('Обращения', 'Cases')}</strong><span className="table-caption">{threads.length}</span></header>
                 <div className="crm-list">
                   {threads.slice(0, 10).map((t) => (
                     <button key={t.id} type="button" className="crm-list-item" onClick={() => void openThread(t.id)}>
@@ -316,23 +317,23 @@ export default function ClientPortalShell() {
                       {t.last_body && <span className="crm-preview">{t.last_body}</span>}
                     </button>
                   ))}
-                  {threads.length === 0 && <div className="muted" style={{ padding: 12 }}>Пока нет обращений</div>}
+                  {threads.length === 0 && <div className="muted" style={{ padding: 12 }}>{tr('Пока нет обращений', 'No cases yet')}</div>}
                 </div>
               </section>
               <section className="crm-desk-panel">
-                <header><strong>Заказы / поставки</strong></header>
+                <header><strong>{tr('Заказы / поставки', 'Orders / shipments')}</strong></header>
                 <ul className="crm-mini-list" style={{ padding: 12 }}>
                   {(ctx?.sales || []).slice(0, 5).map((s: any) => (
-                    <li key={`s-${s.id}`}>Продажа {s.order_no || s.id} · {s.status}</li>
+                    <li key={`s-${s.id}`}>{tr('Продажа', 'Sale')} {s.order_no || s.id} · {s.status}</li>
                   ))}
                   {(ctx?.purchase_orders || []).slice(0, 5).map((p: any) => (
-                    <li key={`p-${p.id}`}>Закупка {p.order_no || p.id} · {p.status}</li>
+                    <li key={`p-${p.id}`}>{tr('Закупка', 'Purchase')} {p.order_no || p.id} · {p.status}</li>
                   ))}
                   {(ctx?.shipments || []).slice(0, 5).map((s: any) => (
-                    <li key={`sh-${s.id}`}>Поставка {s.order_no || s.id} · {s.status}</li>
+                    <li key={`sh-${s.id}`}>{tr('Поставка', 'Shipment')} {s.order_no || s.id} · {s.status}</li>
                   ))}
                   {!ctx?.sales?.length && !ctx?.purchase_orders?.length && !ctx?.shipments?.length && (
-                    <li className="muted">Нет связанных документов</li>
+                    <li className="muted">{tr('Нет связанных документов', 'No linked documents')}</li>
                   )}
                 </ul>
               </section>
@@ -345,12 +346,12 @@ export default function ClientPortalShell() {
             <aside className="crm-list-pane">
               <div className="crm-chat-new">
                 <input
-                  placeholder="Тема обращения"
+                  placeholder={tr('Тема обращения', 'Case subject')}
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
                 />
                 <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void startThread()}>
-                  Новое обращение
+                  {tr('Новое обращение', 'New case')}
                 </button>
               </div>
               <div className="crm-list">
@@ -366,12 +367,12 @@ export default function ClientPortalShell() {
                     {t.last_body && <span className="crm-preview">{t.last_body}</span>}
                   </button>
                 ))}
-                {threads.length === 0 && <div className="muted" style={{ padding: 12 }}>Пока нет диалогов</div>}
+                {threads.length === 0 && <div className="muted" style={{ padding: 12 }}>{tr('Пока нет диалогов', 'No threads yet')}</div>}
               </div>
             </aside>
             <section className="crm-chat-pane">
               {!thread ? (
-                <div className="muted" style={{ padding: 24 }}>Выберите диалог или создайте обращение</div>
+                <div className="muted" style={{ padding: 24 }}>{tr('Выберите диалог или создайте обращение', 'Select a thread or create a case')}</div>
               ) : (
                 <>
                   <header className="crm-chat-head">
@@ -410,7 +411,7 @@ export default function ClientPortalShell() {
                     rows={3}
                     value={body}
                     onChange={(e) => setBody(e.target.value)}
-                    placeholder="Ваше сообщение…"
+                    placeholder={tr('Ваше сообщение…', 'Your message…')}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                         e.preventDefault();
@@ -420,7 +421,7 @@ export default function ClientPortalShell() {
                   />
                   <div className="crm-compose-actions">
                     <button type="button" className="btn btn-primary" disabled={busy || !body.trim()} onClick={() => void send()}>
-                      Отправить
+                      {tr('Отправить', 'Send')}
                     </button>
                     <button
                       type="button"
@@ -432,13 +433,13 @@ export default function ClientPortalShell() {
                           const t = await (window as any).api.addCrmAttachment?.(thread.id, { asClient: true });
                           if (t) setThread(t);
                         } catch (e: any) {
-                          setNotice(e?.message || 'Не удалось прикрепить');
+                          setNotice(e?.message || tr('Не удалось прикрепить', 'Could not attach'));
                         } finally {
                           setBusy(false);
                         }
                       })()}
                     >
-                      Вложение
+                      {tr('Вложение', 'Attachment')}
                     </button>
                   </div>
                 </div>
@@ -452,24 +453,24 @@ export default function ClientPortalShell() {
           <div>
             <div className="page-header" style={{ marginBottom: 12 }}>
               <div>
-                <div className="section-label">Заказы</div>
-                <h1>Доступные вам заказы</h1>
-                <p>Только объекты, связанные с вашим контрагентом в ERP.</p>
+                <div className="section-label">{tr('Заказы', 'Orders')}</div>
+                <h1>{tr('Доступные вам заказы', 'Orders available to you')}</h1>
+                <p>{tr('Только объекты, связанные с вашим контрагентом в ERP.', 'Only objects linked to your counterparty in ERP.')}</p>
               </div>
             </div>
             <table className="data-table">
               <thead>
-                <tr><th>Тип</th><th>Номер</th><th>Статус</th><th>Дата</th></tr>
+                <tr><th>{tr('Тип', 'Type')}</th><th>{tr('Номер', 'Number')}</th><th>{tr('Статус', 'Status')}</th><th>{tr('Дата', 'Date')}</th></tr>
               </thead>
               <tbody>
                 {(ctx?.sales || []).map((s: any) => (
-                  <tr key={`sale-${s.id}`}><td>Продажа</td><td>{s.order_no || s.id}</td><td>{s.status}</td><td>{s.updated_at || s.expected_at || '—'}</td></tr>
+                  <tr key={`sale-${s.id}`}><td>{tr('Продажа', 'Sale')}</td><td>{s.order_no || s.id}</td><td>{s.status}</td><td>{s.updated_at || s.expected_at || '—'}</td></tr>
                 ))}
                 {(ctx?.purchase_orders || []).map((p: any) => (
-                  <tr key={`po-${p.id}`}><td>Закупка</td><td>{p.order_no || p.id}</td><td>{p.status}</td><td>{p.ordered_at || p.expected_at || '—'}</td></tr>
+                  <tr key={`po-${p.id}`}><td>{tr('Закупка', 'Purchase')}</td><td>{p.order_no || p.id}</td><td>{p.status}</td><td>{p.ordered_at || p.expected_at || '—'}</td></tr>
                 ))}
                 {!ctx?.sales?.length && !ctx?.purchase_orders?.length && (
-                  <tr><td colSpan={4} className="muted">Нет доступных заказов</td></tr>
+                  <tr><td colSpan={4} className="muted">{tr('Нет доступных заказов', 'No orders available')}</td></tr>
                 )}
               </tbody>
             </table>
@@ -480,13 +481,13 @@ export default function ClientPortalShell() {
           <div>
             <div className="page-header" style={{ marginBottom: 12 }}>
               <div>
-                <div className="section-label">Доставки</div>
-                <h1>Статусы поставок</h1>
+                <div className="section-label">{tr('Доставки', 'Shipments')}</div>
+                <h1>{tr('Статусы поставок', 'Shipment statuses')}</h1>
               </div>
             </div>
             <table className="data-table">
               <thead>
-                <tr><th>Заказ</th><th>Статус</th><th>Трек</th><th>Ожидается</th><th>Примечание</th></tr>
+                <tr><th>{tr('Заказ', 'Order')}</th><th>{tr('Статус', 'Status')}</th><th>{tr('Трек', 'Track')}</th><th>{tr('Ожидается', 'Expected')}</th><th>{tr('Примечание', 'Note')}</th></tr>
               </thead>
               <tbody>
                 {(ctx?.shipments || []).map((s: any) => (
@@ -499,7 +500,7 @@ export default function ClientPortalShell() {
                   </tr>
                 ))}
                 {!ctx?.shipments?.length && (
-                  <tr><td colSpan={5} className="muted">Нет доставок</td></tr>
+                  <tr><td colSpan={5} className="muted">{tr('Нет доставок', 'No deliveries')}</td></tr>
                 )}
               </tbody>
             </table>
@@ -510,21 +511,21 @@ export default function ClientPortalShell() {
           <div>
             <div className="page-header" style={{ marginBottom: 12 }}>
               <div>
-                <div className="section-label">Документы</div>
-                <h1>Договоры и связанные документы</h1>
-                <p>Внутренний контур организации. Внешний оператор ЭДО не подключён.</p>
+                <div className="section-label">{tr('Документы', 'Documents')}</div>
+                <h1>{tr('Договоры и связанные документы', 'Contracts and related documents')}</h1>
+                <p>{tr('Внутренний контур организации. Внешний оператор ЭДО не подключён.', 'Internal organization scope. External EDI operator is not connected.')}</p>
               </div>
             </div>
             <table className="data-table">
               <thead>
-                <tr><th>Номер</th><th>Название</th><th>Статус</th></tr>
+                <tr><th>{tr('Номер', 'Number')}</th><th>{tr('Название', 'Title')}</th><th>{tr('Статус', 'Status')}</th></tr>
               </thead>
               <tbody>
                 {(ctx?.contracts || []).map((c: any) => (
                   <tr key={c.id}><td>{c.number}</td><td>{c.title || '—'}</td><td>{c.status}</td></tr>
                 ))}
                 {!ctx?.contracts?.length && (
-                  <tr><td colSpan={3} className="muted">Нет доступных документов</td></tr>
+                  <tr><td colSpan={3} className="muted">{tr('Нет доступных документов', 'No documents available')}</td></tr>
                 )}
               </tbody>
             </table>
@@ -535,35 +536,35 @@ export default function ClientPortalShell() {
           <div>
             <div className="page-header" style={{ marginBottom: 12 }}>
               <div>
-                <div className="section-label">Профиль</div>
+                <div className="section-label">{tr('Профиль', 'Profile')}</div>
                 <h1>{cpName}</h1>
               </div>
             </div>
             <div className="crm-card-grid" style={{ maxWidth: 640 }}>
               <div>
-                <div className="section-label">Контакты</div>
+                <div className="section-label">{tr('Контакты', 'Contacts')}</div>
                 <p>{ctx?.counterparty?.contact_person || '—'}</p>
                 <p>{ctx?.counterparty?.phone || '—'}</p>
                 <p>{ctx?.counterparty?.email || '—'}</p>
                 <p>{ctx?.counterparty?.address || '—'}</p>
               </div>
               <div>
-                <div className="section-label">Учётная запись</div>
+                <div className="section-label">{tr('Учётная запись', 'Account')}</div>
                 <p>{userName}</p>
                 <p>{ctx?.user?.login || session?.user?.login || (remoteMode ? 'portal-token' : '—')}</p>
-                <p>Организация: {orgName}</p>
+                <p>{tr('Организация:', 'Organization:')} {orgName}</p>
                 <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
-                  Транспорт: {remoteMode ? 'remote_http' : (ctx?.transport?.kind || 'local_sqlite')}
-                  {remoteMode ? ` · ${loadRemoteConfig().url}` : (ctx?.transport?.remote_ready ? '' : ' · удалённый канал не настроен')}
+                  {tr('Транспорт:', 'Transport:')} {remoteMode ? 'remote_http' : (ctx?.transport?.kind || 'local_sqlite')}
+                  {remoteMode ? ` · ${loadRemoteConfig().url}` : (ctx?.transport?.remote_ready ? '' : tr(' · удалённый канал не настроен', ' · remote channel not configured'))}
                 </p>
               </div>
               <div style={{ gridColumn: '1 / -1' }}>
                 <div className="section-label">RemoteHttp</div>
                 <p className="muted" style={{ fontSize: 13, marginBottom: 8 }}>
-                  Подключение к HTTP-мосту организации без доступа к SQLite. Токен выдаётся в CRM → Remote.
+                  {tr('Подключение к HTTP-мосту организации без доступа к SQLite. Токен выдаётся в CRM → Remote.', 'Connect to the organization HTTP bridge without SQLite access. Token is issued in CRM → Remote.')}
                 </p>
                 <label className="field">
-                  <span>URL сервера</span>
+                  <span>{tr('URL сервера', 'Server URL')}</span>
                   <input
                     value={remoteForm.url}
                     onChange={(e) => setRemoteForm((f) => ({ ...f, url: e.target.value }))}
@@ -571,7 +572,7 @@ export default function ClientPortalShell() {
                   />
                 </label>
                 <label className="field">
-                  <span>Токен портала</span>
+                  <span>{tr('Токен портала', 'Portal token')}</span>
                   <input
                     value={remoteForm.token}
                     onChange={(e) => setRemoteForm((f) => ({ ...f, token: e.target.value }))}
@@ -581,11 +582,11 @@ export default function ClientPortalShell() {
                 </label>
                 <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
                   <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void connectRemote()}>
-                    {remoteMode ? 'Переподключить' : 'Подключить'}
+                    {remoteMode ? tr('Переподключить', 'Reconnect') : tr('Подключить', 'Connect')}
                   </button>
                   {remoteMode && (
                     <button type="button" className="btn btn-secondary" onClick={disconnectRemote}>
-                      Отключить remote
+                      {tr('Отключить remote', 'Disconnect remote')}
                     </button>
                   )}
                 </div>

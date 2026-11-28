@@ -16,10 +16,27 @@ export const ITEM_TYPE_RU: Record<string, string> = {
   kit: 'Комплект',
 };
 
+export const ITEM_TYPE_EN: Record<string, string> = {
+  product: 'Product',
+  service: 'Service',
+  pack: 'Pack',
+  set: 'Set',
+  kit: 'Kit',
+};
+
+export function itemTypeLabel(type: string | null | undefined, locale: 'ru' | 'en' = 'en') {
+  const key = String(type || 'product');
+  const map = locale === 'ru' ? ITEM_TYPE_RU : ITEM_TYPE_EN;
+  return map[key] || key;
+}
+
 export function isBomType(t: string) {
   return ['pack', 'set', 'kit'].includes(String(t || ''));
 }
 
-export function bomSectionTitle(t: string) {
+export function bomSectionTitle(t: string, locale: 'ru' | 'en' = 'en') {
+  if (locale === 'en') {
+    return t === 'pack' ? 'Pack contents' : t === 'set' ? 'Set contents' : 'Kit contents';
+  }
   return t === 'pack' ? 'Состав упаковки' : t === 'set' ? 'Состав набора' : 'Состав комплекта';
 }

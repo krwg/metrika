@@ -41,10 +41,10 @@ function defaultsForRole(role: string) {
   return { ...DEFAULT_USER };
 }
 
-function roleLabel(role: string, locale: string) {
-  if (role === 'admin') return locale === 'ru' ? 'Админ' : 'Admin';
-  if (role === 'operator') return locale === 'ru' ? 'Оператор' : 'Operator';
-  return locale === 'ru' ? 'Пользователь' : 'User';
+function roleLabel(role: string, tr: (ru: string, en: string) => string) {
+  if (role === 'admin') return tr('Админ', 'Admin');
+  if (role === 'operator') return tr('Оператор', 'Operator');
+  return tr('Пользователь', 'User');
 }
 
 const emptyOrg = {
@@ -53,7 +53,7 @@ const emptyOrg = {
 };
 
 export default function OrganizationsPage({ refreshToken, onNotice, onChanged }: Props) {
-  const { locale, t } = useI18n();
+  const { locale, t, tr } = useI18n();
   const [org, setOrg] = useState<any>(null);
   const [users, setUsers] = useState<any[]>([]);
   const [session, setSession] = useState<any>(null);
@@ -116,7 +116,7 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
     if (!org?.id) return;
     try {
       await (window as any).api.updateOrganization(org.id, orgForm);
-      onNotice(locale === 'ru' ? 'Реквизиты сохранены' : 'Organization saved');
+      onNotice(tr('Реквизиты сохранены', 'Organization saved'));
       onChanged();
       await load();
     } catch (error: any) {
@@ -142,11 +142,11 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
         role: 'operator',
         password: '',
       });
-      onNotice(locale === 'ru' ? 'Пользователь создан' : 'User created');
+      onNotice(tr('Пользователь создан', 'User created'));
       onChanged();
       await load();
     } catch (error: any) {
-      onNotice(error?.message || (locale === 'ru' ? 'Не удалось создать пользователя' : 'Could not create user'));
+      onNotice(error?.message || (tr('Не удалось создать пользователя', 'Could not create user')));
     }
   }
 
@@ -154,7 +154,7 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
     if (!window.confirm(`Удалить пользователя «${user.display_name}» (${user.login})?`)) return;
     try {
       await (window as any).api.deleteUser(user.id);
-      onNotice(locale === 'ru' ? 'Пользователь удалён' : 'User deleted');
+      onNotice(tr('Пользователь удалён', 'User deleted'));
       onChanged();
       await load();
     } catch (error: any) {
@@ -164,13 +164,13 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
 
   async function switchUser(userId: number) {
     try {
-      const pwd = window.prompt(locale === 'ru' ? 'Пароль (если задан):' : 'Password (if set):') || '';
+      const pwd = window.prompt(tr('Пароль (если задан):', 'Password (if set):')) || '';
       await (window as any).api.openSession(org.id, userId, pwd);
-      onNotice(locale === 'ru' ? 'Активный пользователь изменён' : 'Active user changed');
+      onNotice(tr('Активный пользователь изменён', 'Active user changed'));
       onChanged();
       await load();
     } catch (error: any) {
-      onNotice(error?.message || (locale === 'ru' ? 'Не удалось переключить пользователя' : 'Could not switch user'));
+      onNotice(error?.message || (tr('Не удалось переключить пользователя', 'Could not switch user')));
     }
   }
 
@@ -219,26 +219,24 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
       };
       if (editGroup.id) {
         await (window as any).api.updateUserGroup(editGroup.id, payload);
-        onNotice(locale === 'ru' ? 'Группа сохранена' : 'Group saved');
+        onNotice(tr('Группа сохранена', 'Group saved'));
       } else {
         await (window as any).api.createUserGroup(payload);
-        onNotice(locale === 'ru' ? 'Группа создана' : 'Group created');
+        onNotice(tr('Группа создана', 'Group created'));
       }
       setEditGroup(null);
       onChanged();
       await load();
     } catch (error: any) {
-      onNotice(error?.message || (locale === 'ru' ? 'Не удалось сохранить группу' : 'Could not save group'));
+      onNotice(error?.message || (tr('Не удалось сохранить группу', 'Could not save group')));
     }
   }
 
   async function removeGroup(group: any) {
-    if (!window.confirm(locale === 'ru'
-      ? `Удалить группу «${group.name}»? Участники останутся, но потеряют права группы.`
-      : `Delete group «${group.name}»?`)) return;
+    if (!window.confirm(tr(`Удалить группу «${group.name}»? Участники останутся, но потеряют права группы.`, `Delete group «${group.name}»?`))) return;
     try {
       await (window as any).api.deleteUserGroup(group.id);
-      onNotice(locale === 'ru' ? 'Группа удалена' : 'Group deleted');
+      onNotice(tr('Группа удалена', 'Group deleted'));
       onChanged();
       await load();
     } catch (error: any) {
@@ -263,17 +261,17 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
       if (userPassword !== '') payload.password = userPassword;
       await (window as any).api.updateUser(editUser.id, payload);
       setEditUser(null);
-      onNotice(locale === 'ru' ? 'Пользователь сохранён' : 'User saved');
+      onNotice(tr('Пользователь сохранён', 'User saved'));
       onChanged();
       await load();
     } catch (error: any) {
-      onNotice(error?.message || (locale === 'ru' ? 'Не удалось сохранить' : 'Save failed'));
+      onNotice(error?.message || (tr('Не удалось сохранить', 'Save failed')));
     }
   }
 
   const sessionLabel = useMemo(() => {
     if (!session?.user) return '—';
-    return `${session.user.display_name} (${roleLabel(session.user.role, locale)})`;
+    return `${session.user.display_name} (${roleLabel(session.user.role, tr)})`;
   }, [session, locale]);
 
   return (
@@ -281,10 +279,8 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
       <div className="page-header">
         <div>
           <div className="section-label">{t('organizations')}</div>
-          <h1>{locale === 'ru' ? 'Организация' : 'Organization'}</h1>
-          <p>{locale === 'ru'
-            ? 'Реквизиты текущей организации, пользователи и права. Оператор видит только рабочее место сканера. Смена базы: Файл → Сменить организацию.'
-            : 'Current organization details, users and permissions.'}</p>
+          <h1>{tr('Организация', 'Organization')}</h1>
+          <p>{tr('Реквизиты текущей организации, пользователи и права. Оператор видит только рабочее место сканера. Смена базы: Файл → Сменить организацию.', 'Current organization details, users and permissions.')}</p>
         </div>
         <div className="order-actions">
           <span className="table-caption">{sessionLabel}</span>
@@ -294,40 +290,40 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
             onClick={async () => {
               try {
                 const result = await (window as any).api.printDocument('org-card', String(org?.id || '0'));
-                if (result?.path) onNotice(locale === 'ru' ? `Карточка сохранена: ${result.path}` : `Saved: ${result.path}`);
+                if (result?.path) onNotice(tr(`Карточка сохранена: ${result.path}`, `Saved: ${result.path}`));
               } catch (error: any) {
-                onNotice(error?.message || (locale === 'ru' ? 'Не удалось напечатать' : 'Print failed'));
+                onNotice(error?.message || (tr('Не удалось напечатать', 'Print failed')));
               }
             }}
           >
-            {locale === 'ru' ? 'Печать карточки' : 'Print card'}
+            {tr('Печать карточки', 'Print card')}
           </button>
         </div>
       </div>
 
       <div className="org-layout">
         <section className="card">
-          <div className="section-label">{locale === 'ru' ? 'Реквизиты' : 'Details'}</div>
+          <div className="section-label">{tr('Реквизиты', 'Details')}</div>
           <div className="form-grid">
-            <label>{locale === 'ru' ? 'Название' : 'Name'}
+            <label>{tr('Название', 'Name')}
               <input value={orgForm.name} onChange={(e) => setOrgForm({ ...orgForm, name: e.target.value })} disabled={!canOrgEdit} />
             </label>
-            <label>{locale === 'ru' ? 'Код' : 'Code'}
+            <label>{tr('Код', 'Code')}
               <input value={orgForm.code} onChange={(e) => setOrgForm({ ...orgForm, code: e.target.value })} disabled={!canOrgEdit} />
             </label>
-            <label className="field-wide">{locale === 'ru' ? 'Юридическое название' : 'Legal name'}
+            <label className="field-wide">{tr('Юридическое название', 'Legal name')}
               <input value={orgForm.legal_name} onChange={(e) => setOrgForm({ ...orgForm, legal_name: e.target.value })} disabled={!canOrgEdit} />
             </label>
-            <label className="field-wide">{locale === 'ru' ? 'Фактический адрес' : 'Address'}
+            <label className="field-wide">{tr('Фактический адрес', 'Address')}
               <input value={orgForm.address} onChange={(e) => setOrgForm({ ...orgForm, address: e.target.value })} disabled={!canOrgEdit} />
             </label>
-            <label className="field-wide">{locale === 'ru' ? 'Юридический адрес' : 'Legal address'}
+            <label className="field-wide">{tr('Юридический адрес', 'Legal address')}
               <input value={orgForm.legal_address} onChange={(e) => setOrgForm({ ...orgForm, legal_address: e.target.value })} disabled={!canOrgEdit} />
             </label>
             <label>Email
               <input value={orgForm.email} onChange={(e) => setOrgForm({ ...orgForm, email: e.target.value })} disabled={!canOrgEdit} />
             </label>
-            <label>{locale === 'ru' ? 'Телефон' : 'Phone'}
+            <label>{tr('Телефон', 'Phone')}
               <input value={orgForm.phone} onChange={(e) => setOrgForm({ ...orgForm, phone: e.target.value })} disabled={!canOrgEdit} />
             </label>
             <label>ИНН
@@ -336,67 +332,67 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
             <label>КПП
               <input value={orgForm.kpp} onChange={(e) => setOrgForm({ ...orgForm, kpp: e.target.value })} disabled={!canOrgEdit} />
             </label>
-            <label className="field-wide">{locale === 'ru' ? 'Банковские реквизиты' : 'Bank details'}
+            <label className="field-wide">{tr('Банковские реквизиты', 'Bank details')}
               <textarea value={orgForm.bank_details} onChange={(e) => setOrgForm({ ...orgForm, bank_details: e.target.value })} disabled={!canOrgEdit} />
             </label>
-            <label className="field-wide">{locale === 'ru' ? 'Заметка' : 'Note'}
+            <label className="field-wide">{tr('Заметка', 'Note')}
               <textarea value={orgForm.note} onChange={(e) => setOrgForm({ ...orgForm, note: e.target.value })} disabled={!canOrgEdit} />
             </label>
           </div>
           <button className="btn btn-primary" type="button" style={{ marginTop: 14 }} onClick={saveOrg} disabled={!canOrgEdit}>
-            {locale === 'ru' ? 'Сохранить организацию' : 'Save organization'}
+            {tr('Сохранить организацию', 'Save organization')}
           </button>
         </section>
 
         <section className="card">
-          <div className="section-label">{locale === 'ru' ? 'Пользователи' : 'Users'}</div>
+          <div className="section-label">{tr('Пользователи', 'Users')}</div>
           <div className="form-grid">
-            <label>{locale === 'ru' ? 'Логин' : 'Login'}
+            <label>{tr('Логин', 'Login')}
               <input value={userForm.login} onChange={(e) => setUserForm({ ...userForm, login: e.target.value })} disabled={!canManage} />
             </label>
-            <label>{locale === 'ru' ? 'Имя (приветствие)' : 'Greeting name'}
+            <label>{tr('Имя (приветствие)', 'Greeting name')}
               <input
                 value={userForm.display_name}
                 onChange={(e) => setUserForm({ ...userForm, display_name: e.target.value })}
                 disabled={!canManage}
-                placeholder={locale === 'ru' ? 'Тимур' : 'Name'}
+                placeholder={tr('Тимур', 'Name')}
               />
             </label>
-            <label>{locale === 'ru' ? 'Фамилия' : 'Last name'}
+            <label>{tr('Фамилия', 'Last name')}
               <input value={userForm.last_name} onChange={(e) => setUserForm({ ...userForm, last_name: e.target.value })} disabled={!canManage} />
             </label>
-            <label>{locale === 'ru' ? 'Имя (ФИО)' : 'First name'}
+            <label>{tr('Имя (ФИО)', 'First name')}
               <input value={userForm.first_name} onChange={(e) => setUserForm({ ...userForm, first_name: e.target.value })} disabled={!canManage} />
             </label>
-            <label>{locale === 'ru' ? 'Отчество' : 'Middle name'}
+            <label>{tr('Отчество', 'Middle name')}
               <input value={userForm.middle_name} onChange={(e) => setUserForm({ ...userForm, middle_name: e.target.value })} disabled={!canManage} />
             </label>
-            <label>{locale === 'ru' ? 'Роль' : 'Role'}
+            <label>{tr('Роль', 'Role')}
               <select value={userForm.role} onChange={(e) => setUserForm({ ...userForm, role: e.target.value })} disabled={!canManage}>
-                <option value="admin">{locale === 'ru' ? 'Админ' : 'Admin'}</option>
-                <option value="user">{locale === 'ru' ? 'Пользователь' : 'User'}</option>
-                <option value="operator">{locale === 'ru' ? 'Оператор (кладовщик)' : 'Operator'}</option>
+                <option value="admin">{tr('Админ', 'Admin')}</option>
+                <option value="user">{tr('Пользователь', 'User')}</option>
+                <option value="operator">{tr('Оператор (кладовщик)', 'Operator')}</option>
               </select>
             </label>
-            <label>{locale === 'ru' ? 'Пароль' : 'Password'}
+            <label>{tr('Пароль', 'Password')}
               <input type="password" value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} disabled={!canManage} />
             </label>
           </div>
           <button className="btn btn-primary" type="button" style={{ marginTop: 12 }} onClick={createUser} disabled={!canManage}>
-            {locale === 'ru' ? 'Добавить пользователя' : 'Add user'}
+            {tr('Добавить пользователя', 'Add user')}
           </button>
 
           <div className="table-scroll" style={{ marginTop: 16 }}>
             <table>
               <thead>
                 <tr>
-                  <th>{locale === 'ru' ? 'Логин' : 'Login'}</th>
-                  <th>{locale === 'ru' ? 'Имя' : 'Name'}</th>
-                  <th>{locale === 'ru' ? 'ФИО' : 'Full name'}</th>
-                  <th>{locale === 'ru' ? 'Роль' : 'Role'}</th>
-                  <th>{locale === 'ru' ? 'Группы' : 'Groups'}</th>
-                  <th>{locale === 'ru' ? 'Пароль' : 'Password'}</th>
-                  <th>{locale === 'ru' ? 'ЭП' : 'E-sign'}</th>
+                  <th>{tr('Логин', 'Login')}</th>
+                  <th>{tr('Имя', 'Name')}</th>
+                  <th>{tr('ФИО', 'Full name')}</th>
+                  <th>{tr('Роль', 'Role')}</th>
+                  <th>{tr('Группы', 'Groups')}</th>
+                  <th>{tr('Пароль', 'Password')}</th>
+                  <th>{tr('ЭП', 'E-sign')}</th>
                   <th></th>
                 </tr>
               </thead>
@@ -411,14 +407,14 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
                     <td className="mono">{user.login}</td>
                     <td>{user.display_name}</td>
                     <td>{fio || '—'}</td>
-                    <td>{roleLabel(user.role, locale)}{!user.is_active ? <div className="subtext">заблокирован</div> : null}</td>
+                    <td>{roleLabel(user.role, tr)}{!user.is_active ? <div className="subtext">{tr('заблокирован', 'blocked')}</div> : null}</td>
                     <td>{groupLabel}</td>
                     <td>{user.has_password ? '●' : '—'}</td>
                     <td title={user.esign_cert || ''}>{user.has_esign ? '●' : '—'}</td>
                     <td className="row-actions">
-                      <button type="button" className="btn btn-text" onClick={() => switchUser(user.id)}>{locale === 'ru' ? 'Войти' : 'Switch'}</button>
-                      {canManage && <button type="button" className="btn btn-text" onClick={() => openEdit(user)}>{locale === 'ru' ? 'Изменить' : 'Edit'}</button>}
-                      {canManage && <button type="button" className="btn btn-danger" onClick={() => removeUser(user)}>{locale === 'ru' ? 'Удалить' : 'Delete'}</button>}
+                      <button type="button" className="btn btn-text" onClick={() => switchUser(user.id)}>{tr('Войти', 'Switch')}</button>
+                      {canManage && <button type="button" className="btn btn-text" onClick={() => openEdit(user)}>{tr('Изменить', 'Edit')}</button>}
+                      {canManage && <button type="button" className="btn btn-danger" onClick={() => removeUser(user)}>{tr('Удалить', 'Delete')}</button>}
                     </td>
                   </tr>
                   );
@@ -429,11 +425,9 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
         </section>
 
         <section className="card">
-          <div className="section-label">{locale === 'ru' ? 'Группы пользователей' : 'User groups'}</div>
+          <div className="section-label">{tr('Группы пользователей', 'User groups')}</div>
           <p className="subtext" style={{ marginTop: 4, marginBottom: 12 }}>
-            {locale === 'ru'
-              ? 'Права группы добавляются к личным (логика «или»). Удобно для смен: «Закупки», «Кладовщики».'
-              : 'Group permissions are OR-merged with personal grants.'}
+            {tr('Права группы добавляются к личным (логика «или»). Удобно для смен: «Закупки», «Кладовщики».', 'Group permissions are OR-merged with personal grants.')}
           </p>
           <button
             type="button"
@@ -441,15 +435,15 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
             disabled={!canManage}
             onClick={() => openGroup()}
           >
-            {locale === 'ru' ? 'Создать группу' : 'Create group'}
+            {tr('Создать группу', 'Create group')}
           </button>
           <div className="table-scroll" style={{ marginTop: 16 }}>
             <table>
               <thead>
                 <tr>
-                  <th>{locale === 'ru' ? 'Название' : 'Name'}</th>
-                  <th>{locale === 'ru' ? 'Участников' : 'Members'}</th>
-                  <th>{locale === 'ru' ? 'Описание' : 'Description'}</th>
+                  <th>{tr('Название', 'Name')}</th>
+                  <th>{tr('Участников', 'Members')}</th>
+                  <th>{tr('Описание', 'Description')}</th>
                   <th></th>
                 </tr>
               </thead>
@@ -457,7 +451,7 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
                 {groups.length === 0 && (
                   <tr>
                     <td colSpan={4} style={{ textAlign: 'center', color: 'var(--muted)', padding: 20 }}>
-                      {locale === 'ru' ? 'Групп пока нет' : 'No groups yet'}
+                      {tr('Групп пока нет', 'No groups yet')}
                     </td>
                   </tr>
                 )}
@@ -469,12 +463,12 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
                     <td className="row-actions">
                       {canManage && (
                         <button type="button" className="btn btn-text" onClick={() => openGroup(group)}>
-                          {locale === 'ru' ? 'Изменить' : 'Edit'}
+                          {tr('Изменить', 'Edit')}
                         </button>
                       )}
                       {canManage && (
                         <button type="button" className="btn btn-danger" onClick={() => void removeGroup(group)}>
-                          {locale === 'ru' ? 'Удалить' : 'Delete'}
+                          {tr('Удалить', 'Delete')}
                         </button>
                       )}
                     </td>
@@ -487,32 +481,32 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
       </div>
 
       {editUser && (
-        <FloatingWidget title={`${locale === 'ru' ? 'Пользователь' : 'User'}: ${editUser.login}`} open onClose={() => setEditUser(null)} width={640} zIndex={1740}>
+        <FloatingWidget title={`${tr('Пользователь', 'User')}: ${editUser.login}`} open onClose={() => setEditUser(null)} width={640} zIndex={1740}>
             <div className="form-grid">
-              <label>{locale === 'ru' ? 'Имя (приветствие)' : 'Greeting name'}
+              <label>{tr('Имя (приветствие)', 'Greeting name')}
                 <input value={editUser.display_name || ''} onChange={(e) => setEditUser({ ...editUser, display_name: e.target.value })} />
               </label>
-              <label>{locale === 'ru' ? 'Фамилия' : 'Last name'}
+              <label>{tr('Фамилия', 'Last name')}
                 <input value={editUser.last_name || ''} onChange={(e) => setEditUser({ ...editUser, last_name: e.target.value })} />
               </label>
-              <label>{locale === 'ru' ? 'Имя (ФИО)' : 'First name'}
+              <label>{tr('Имя (ФИО)', 'First name')}
                 <input value={editUser.first_name || ''} onChange={(e) => setEditUser({ ...editUser, first_name: e.target.value })} />
               </label>
-              <label>{locale === 'ru' ? 'Отчество' : 'Middle name'}
+              <label>{tr('Отчество', 'Middle name')}
                 <input value={editUser.middle_name || ''} onChange={(e) => setEditUser({ ...editUser, middle_name: e.target.value })} />
               </label>
-              <label>{locale === 'ru' ? 'Роль' : 'Role'}
+              <label>{tr('Роль', 'Role')}
                 <select value={editUser.role} onChange={(e) => {
                   const role = e.target.value;
                   setEditUser({ ...editUser, role });
                   setPerms(defaultsForRole(role));
                 }}>
-                  <option value="admin">{locale === 'ru' ? 'Админ' : 'Admin'}</option>
-                  <option value="user">{locale === 'ru' ? 'Пользователь' : 'User'}</option>
-                  <option value="operator">{locale === 'ru' ? 'Оператор (кладовщик)' : 'Operator'}</option>
+                  <option value="admin">{tr('Админ', 'Admin')}</option>
+                  <option value="user">{tr('Пользователь', 'User')}</option>
+                  <option value="operator">{tr('Оператор (кладовщик)', 'Operator')}</option>
                 </select>
               </label>
-              <label className="field-wide">{locale === 'ru' ? 'Новый пароль (пусто — не менять)' : 'New password'}
+              <label className="field-wide">{tr('Новый пароль (пусто — не менять)', 'New password')}
                 <input type="password" value={userPassword} onChange={(e) => setUserPassword(e.target.value)} placeholder="••••" />
               </label>
               <label className="field-wide settings-check">
@@ -521,7 +515,7 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
                   checked={editUser.is_active !== 0 && editUser.is_active !== false}
                   onChange={(e) => setEditUser({ ...editUser, is_active: e.target.checked ? 1 : 0 })}
                 />
-                {locale === 'ru' ? 'Пользователь активен (снятие — блокировка входа)' : 'User is active'}
+                {tr('Пользователь активен (снятие — блокировка входа)', 'User is active')}
               </label>
             </div>
             <div className="settings-check-grid" style={{ marginTop: 14 }}>
@@ -539,7 +533,7 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
             </div>
             {editUser.role !== 'admin' && groups.length > 0 && (
               <div style={{ marginTop: 16 }}>
-                <div className="section-label">{locale === 'ru' ? 'Группы' : 'Groups'}</div>
+                <div className="section-label">{tr('Группы', 'Groups')}</div>
                 <div className="settings-check-grid" style={{ marginTop: 8 }}>
                   {groups.map((group) => {
                     const id = Number(group.id);
@@ -564,15 +558,13 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
             )}
             {editUser.role !== 'admin' && (
               <div style={{ marginTop: 16 }}>
-                <div className="section-label">{locale === 'ru' ? 'Склады / адреса (пусто = все)' : 'Warehouses (empty = all)'}</div>
+                <div className="section-label">{tr('Склады / адреса (пусто = все)', 'Warehouses (empty = all)')}</div>
                 <p className="subtext" style={{ marginTop: 4 }}>
-                  {locale === 'ru'
-                    ? 'Ограничение: операции только в выбранных узлах и их ячейках-потомках.'
-                    : 'Scope: operations only inside selected nodes and their child cells.'}
+                  {tr('Ограничение: операции только в выбранных узлах и их ячейках-потомках.', 'Scope: operations only inside selected nodes and their child cells.')}
                 </p>
                 <div className="settings-check-grid" style={{ marginTop: 8 }}>
                   {warehouses.length === 0 && (
-                    <span className="subtext">{locale === 'ru' ? 'Список адресов пуст или недоступен' : 'No locations'}</span>
+                    <span className="subtext">{tr('Список адресов пуст или недоступен', 'No locations')}</span>
                   )}
                   {warehouses.map((loc) => {
                     const id = Number(loc.id);
@@ -599,10 +591,10 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
             <div className="modal-actions">
               <button type="button" className="btn btn-secondary" onClick={() => { setUserPassword(''); void (async () => {
                 await (window as any).api.updateUser(editUser.id, { ...editUser, permissions: editUser.role === 'admin' ? DEFAULT_ADMIN : perms, password: '', group_ids: userGroupIds });
-                onNotice(locale === 'ru' ? 'Пароль сброшен' : 'Password cleared');
+                onNotice(tr('Пароль сброшен', 'Password cleared'));
                 setEditUser(null);
                 await load();
-              })(); }}>{locale === 'ru' ? 'Сбросить пароль' : 'Clear password'}</button>
+              })(); }}>{tr('Сбросить пароль', 'Clear password')}</button>
               <button type="button" className="btn btn-secondary" onClick={() => setEditUser(null)}>{t('cancel')}</button>
               <button type="button" className="btn btn-primary" onClick={saveUser}>{t('save')}</button>
             </div>
@@ -612,28 +604,26 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
       {editGroup && (
         <FloatingWidget
           title={editGroup.id
-            ? `${locale === 'ru' ? 'Группа' : 'Group'}: ${editGroup.name || groupForm.name}`
-            : (locale === 'ru' ? 'Новая группа' : 'New group')}
+            ? `${tr('Группа', 'Group')}: ${editGroup.name || groupForm.name}`
+            : (tr('Новая группа', 'New group'))}
           open
           onClose={() => setEditGroup(null)}
           width={640}
           zIndex={1750}
         >
           <div className="form-grid">
-            <label className="field-wide">{locale === 'ru' ? 'Название' : 'Name'}
+            <label className="field-wide">{tr('Название', 'Name')}
               <input value={groupForm.name} onChange={(e) => setGroupForm({ ...groupForm, name: e.target.value })} />
             </label>
-            <label className="field-wide">{locale === 'ru' ? 'Описание' : 'Description'}
+            <label className="field-wide">{tr('Описание', 'Description')}
               <textarea value={groupForm.description} onChange={(e) => setGroupForm({ ...groupForm, description: e.target.value })} rows={2} />
             </label>
           </div>
           <div className="section-label" style={{ marginTop: 14 }}>
-            {locale === 'ru' ? 'Дополнительные права группы' : 'Group permission grants'}
+            {tr('Дополнительные права группы', 'Group permission grants')}
           </div>
           <p className="subtext" style={{ marginTop: 4 }}>
-            {locale === 'ru'
-              ? 'Отмеченные права добавляются участникам поверх личных.'
-              : 'Checked permissions are granted to members on top of personal ACL.'}
+            {tr('Отмеченные права добавляются участникам поверх личных.', 'Checked permissions are granted to members on top of personal ACL.')}
           </p>
           <div className="settings-check-grid" style={{ marginTop: 8 }}>
             {PERM_LABELS_RU.map((entry) => (

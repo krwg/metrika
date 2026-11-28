@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import FloatingWidget from './FloatingWidget';
+import { useI18n } from '../i18n';
 
 type Category = {
   id: number;
@@ -57,6 +58,11 @@ export default function CategoryPicker({
   label = 'Категория',
   valueMode = 'name',
 }: Props) {
+  const { tr } = useI18n();
+  const defaultEmptyLabel = tr('Без категории', 'No category');
+  const defaultLabel = tr('Категория', 'Category');
+  const resolvedEmptyLabel = emptyLabel === 'Без категории' ? defaultEmptyLabel : emptyLabel;
+  const resolvedLabel = label === 'Категория' ? defaultLabel : label;
   const [categories, setCategories] = useState<Category[]>([]);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -77,7 +83,7 @@ export default function CategoryPicker({
     return categories.find((c) => c.name === value) || null;
   }, [value, valueMode, categories, byId]);
 
-  const selectedPath = selectedCat ? pathOf(selectedCat, byId) : emptyLabel;
+  const selectedPath = selectedCat ? pathOf(selectedCat, byId) : resolvedEmptyLabel;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -97,8 +103,8 @@ export default function CategoryPicker({
   }, [browseId, tree]);
 
   const browseTitle = browseId == null
-    ? 'Корень'
-    : (byId.get(browseId) ? pathOf(byId.get(browseId)!, byId) : 'Папка');
+    ? tr('Корень', 'Root')
+    : (byId.get(browseId) ? pathOf(byId.get(browseId)!, byId) : tr('Папка', 'Folder'));
 
   function toggleExpand(id: number) {
     setExpanded((current) => ({ ...current, [id]: !current[id] }));
@@ -120,7 +126,7 @@ export default function CategoryPicker({
       <div key={cat.id} className="cat-picker-node">
         <div className="cat-picker-row" style={{ paddingLeft: 6 + depth * 12 }}>
           {children.length > 0 ? (
-            <button type="button" className="cat-picker-fold" onClick={() => toggleExpand(cat.id)} aria-label="Развернуть">
+            <button type="button" className="cat-picker-fold" onClick={() => toggleExpand(cat.id)} aria-label={tr('Развернуть', 'Expand')}>
               {isOpen ? '▾' : '▸'}
             </button>
           ) : (
@@ -137,7 +143,7 @@ export default function CategoryPicker({
             {cat.sku_prefix && <span className="cat-picker-prefix">{cat.sku_prefix}</span>}
           </button>
           {children.length > 0 && (
-            <button type="button" className="cat-picker-browse" title="Открыть папку" onClick={() => setBrowseId(cat.id)}>→</button>
+            <button type="button" className="cat-picker-browse" title={tr('Открыть папку', 'Open folder')} onClick={() => setBrowseId(cat.id)}>→</button>
           )}
         </div>
         {isOpen && children.map((child) => renderNode(child, depth + 1))}
@@ -150,7 +156,7 @@ export default function CategoryPicker({
 
   return (
     <div className="cat-picker" ref={triggerRef}>
-      <span className="cat-picker-label">{label}</span>
+      <span className="cat-picker-label">{resolvedLabel}</span>
       <button
         type="button"
         className="cat-picker-trigger"
@@ -165,7 +171,7 @@ export default function CategoryPicker({
       </button>
 
       <FloatingWidget
-        title="Выбор категории"
+        title={tr('Выбор категории', 'Select category')}
         open={open}
         onClose={() => setOpen(false)}
         width={640}
@@ -178,21 +184,21 @@ export default function CategoryPicker({
             className="cat-picker-search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Поиск по пути или префиксу…"
+            placeholder={tr('Поиск по пути или префиксу…', 'Search path or prefix…')}
             autoFocus
           />
           {allowEmpty && (
             <button type="button" className={`cat-picker-item flat cat-picker-empty-opt ${!value ? 'selected' : ''}`} onClick={() => pick(null)}>
-              {emptyLabel}
+              {resolvedEmptyLabel}
             </button>
           )}
           <div className={`cat-picker-body ${filtered ? 'is-search' : ''}`}>
             <div className="cat-picker-col">
-              <div className="cat-picker-col-head">{filtered ? 'Результаты' : 'Дерево'}</div>
+              <div className="cat-picker-col-head">{filtered ? tr('Результаты', 'Results') : tr('Дерево', 'Tree')}</div>
               <div className="cat-picker-tree">
                 {filtered ? (
                   filtered.length === 0 ? (
-                    <div className="cat-picker-empty">Ничего не найдено</div>
+                    <div className="cat-picker-empty">{tr('Ничего не найдено', 'Nothing found')}</div>
                   ) : filtered.map((cat) => {
                     const selected = valueMode === 'id' ? String(cat.id) === value : value === cat.name;
                     return (
@@ -208,7 +214,7 @@ export default function CategoryPicker({
                     );
                   })
                 ) : roots.length === 0 ? (
-                  <div className="cat-picker-empty">Категорий пока нет</div>
+                  <div className="cat-picker-empty">{tr('Категорий пока нет', 'No categories yet')}</div>
                 ) : (
                   roots.map((root) => renderNode(root, 0))
                 )}
@@ -227,18 +233,18 @@ export default function CategoryPicker({
                       setBrowseId(parentKey(parent?.parent_id));
                     }}
                   >
-                    ← Назад
+                    {tr('← Назад', '← Back')}
                   </button>
                   <strong title={browseTitle}>{browseTitle}</strong>
                 </div>
                 <div className="cat-picker-folder-list">
                   {browseId != null && byId.get(browseId) && (
                     <button type="button" className="cat-picker-folder-card select-here" onClick={() => pick(byId.get(browseId)!)}>
-                      Выбрать эту папку
+                      {tr('Выбрать эту папку', 'Select this folder')}
                     </button>
                   )}
                   {browseChildren.length === 0 ? (
-                    <div className="cat-picker-empty">Пустая папка</div>
+                    <div className="cat-picker-empty">{tr('Пустая папка', 'Empty folder')}</div>
                   ) : browseChildren.map((cat) => {
                     const kids = tree.get(cat.id) || [];
                     return (

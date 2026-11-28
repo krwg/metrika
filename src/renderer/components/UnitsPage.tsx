@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import FloatingWidget from './FloatingWidget';
+import { useI18n } from '../i18n';
 
 type UnitForm = {
   name: string;
@@ -11,6 +12,7 @@ type UnitForm = {
 };
 
 export default function UnitsPage({ refreshToken, onChanged }: { refreshToken: number; onChanged: () => void }) {
+  const { tr, t } = useI18n();
   const [units, setUnits] = useState<any[]>([]);
   const [editing, setEditing] = useState<any | null>(null);
   const [form, setForm] = useState<UnitForm>({
@@ -51,13 +53,13 @@ export default function UnitsPage({ refreshToken, onChanged }: { refreshToken: n
       setEditing(null);
       await load();
       onChanged();
-    } catch (saveError: any) { setError(saveError?.message || 'Не удалось сохранить единицу'); }
+    } catch (saveError: any) { setError(saveError?.message || tr('Не удалось сохранить единицу', 'Could not save unit')); }
   }
 
   async function remove(unit: any) {
-    if (!window.confirm(`Удалить единицу «${unit.name} (${unit.symbol})»?`)) return;
+    if (!window.confirm(tr(`Удалить единицу «${unit.name} (${unit.symbol})»?`, `Delete unit «${unit.name} (${unit.symbol})»?`))) return;
     try { await (window as any).api.deleteUnit(unit.id); await load(); onChanged(); }
-    catch (removeError: any) { setError(removeError?.message || 'Не удалось удалить единицу'); }
+    catch (removeError: any) { setError(removeError?.message || tr('Не удалось удалить единицу', 'Could not delete unit')); }
   }
 
   const visibleUnits = units.filter((unit) =>
@@ -71,25 +73,25 @@ export default function UnitsPage({ refreshToken, onChanged }: { refreshToken: n
   return <>
     <div className="page-header">
       <div>
-        <div className="section-label">Справочники</div>
-        <h1>Единицы измерения</h1>
-        <p>Полное наименование, краткое обозначение, код ОКЕИ, точность и признак базовой единицы.</p>
+        <div className="section-label">{tr('Справочники', 'Reference data')}</div>
+        <h1>{t('units')}</h1>
+        <p>{tr('Полное наименование, краткое обозначение, код ОКЕИ, точность и признак базовой единицы.', 'Full name, short symbol, UNECE code, precision and base-unit flag.')}</p>
       </div>
-      <button className="btn btn-primary" onClick={() => open()}>Новая единица</button>
+      <button className="btn btn-primary" onClick={() => open()}>{tr('Новая единица', 'New unit')}</button>
     </div>
 
     {error && <div className="form-error page-error">{error}</div>}
 
     <section className="table-wrap unit-manager">
       <div className="table-header">
-        <div><h2>Единицы каталога</h2></div>
-        <span className="table-caption">{visibleUnits.length} из {units.length}</span>
+        <div><h2>{tr('Единицы каталога', 'Catalog units')}</h2></div>
+        <span className="table-caption">{visibleUnits.length} {tr('из', 'of')} {units.length}</span>
       </div>
 
       <div style={{ padding: '12px 20px 0' }}>
         <input
-          aria-label="Поиск единиц"
-          placeholder="Найти по названию, обозначению, коду ОКЕИ или описанию"
+          aria-label={tr('Поиск единиц', 'Search units')}
+          placeholder={tr('Найти по названию, обозначению, коду ОКЕИ или описанию', 'Search by name, symbol, UNECE code or description')}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           style={{ maxWidth: 420 }}
@@ -101,14 +103,14 @@ export default function UnitsPage({ refreshToken, onChanged }: { refreshToken: n
           <table>
             <thead>
               <tr>
-                <th style={{ width: 72 }}>Код</th>
-                <th style={{ width: 80 }}>Символ</th>
-                <th>Название</th>
-                <th>Описание</th>
-                <th style={{ width: 90 }}>Точность</th>
-                <th style={{ width: 80 }}>Базовая</th>
-                <th style={{ width: 100 }}>Товаров</th>
-                <th style={{ width: 180 }}>Действия</th>
+                <th style={{ width: 72 }}>{tr('Код', 'Code')}</th>
+                <th style={{ width: 80 }}>{tr('Символ', 'Symbol')}</th>
+                <th>{tr('Название', 'Name')}</th>
+                <th>{tr('Описание', 'Description')}</th>
+                <th style={{ width: 90 }}>{tr('Точность', 'Precision')}</th>
+                <th style={{ width: 80 }}>{tr('Базовая', 'Base')}</th>
+                <th style={{ width: 100 }}>{tr('Товаров', 'Items')}</th>
+                <th style={{ width: 180 }}>{tr('Действия', 'Actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -119,7 +121,7 @@ export default function UnitsPage({ refreshToken, onChanged }: { refreshToken: n
                   <td className="strong">{unit.name}</td>
                   <td>{unit.description || '—'}</td>
                   <td className="mono">{Number(unit.decimal_places || 0)}</td>
-                  <td>{Number(unit.is_base) ? 'да' : '—'}</td>
+                  <td>{Number(unit.is_base) ? tr('да', 'yes') : '—'}</td>
                   <td>
                     <span className={`qty-badge ${Number(unit.item_count) === 0 ? 'low' : 'ok'}`}>
                       {unit.item_count}
@@ -127,14 +129,14 @@ export default function UnitsPage({ refreshToken, onChanged }: { refreshToken: n
                   </td>
                   <td>
                     <div className="row-actions">
-                      <button className="btn btn-text" onClick={() => open(unit)}>Изменить</button>
+                      <button className="btn btn-text" onClick={() => open(unit)}>{tr('Изменить', 'Edit')}</button>
                       <button
                         className="btn btn-danger"
                         onClick={() => remove(unit)}
                         disabled={Boolean(Number(unit.is_base)) || unit.symbol === 'шт.' || Number(unit.item_count) > 0}
-                        title={Number(unit.is_base) || unit.symbol === 'шт.' ? 'Базовая единица' : `Используется в ${unit.item_count} товарах`}
+                        title={Number(unit.is_base) || unit.symbol === 'шт.' ? tr('Базовая единица', 'Base unit') : tr(`Используется в ${unit.item_count} товарах`, `Used in ${unit.item_count} items`)}
                       >
-                        Удалить
+                        {t('delete')}
                       </button>
                     </div>
                   </td>
@@ -145,15 +147,15 @@ export default function UnitsPage({ refreshToken, onChanged }: { refreshToken: n
         </div>
       ) : (
         <div className="empty">
-          <h3>Единиц пока нет</h3>
-          <p>Добавьте единицы измерения для каталога.</p>
+          <h3>{tr('Единиц пока нет', 'No units yet')}</h3>
+          <p>{tr('Добавьте единицы измерения для каталога.', 'Add units of measure for the catalog.')}</p>
         </div>
       )}
     </section>
 
     {editing && (
       <FloatingWidget
-        title={editing.id ? 'Изменить единицу' : 'Новая единица'}
+        title={editing.id ? tr('Изменить единицу', 'Edit unit') : tr('Новая единица', 'New unit')}
         open
         onClose={() => setEditing(null)}
         width={520}
@@ -161,33 +163,33 @@ export default function UnitsPage({ refreshToken, onChanged }: { refreshToken: n
       >
         <form className="unit-modal" onSubmit={save}>
           <p className="subtext" style={{ marginTop: 0 }}>
-            Код ОКЕИ используется в печатных формах. Базовая единица — одна на организацию (обычно «шт.»).
+            {tr('Код ОКЕИ используется в печатных формах. Базовая единица — одна на организацию (обычно «шт.»).', 'UNECE code is used on print forms. One base unit per organization (usually pcs).')}
           </p>
           <div className="form-grid">
-            <label>Название
-              <input autoFocus value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Например, Штука" />
+            <label>{tr('Название', 'Name')}
+              <input autoFocus value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder={tr('Например, Штука', 'e.g. Piece')} />
             </label>
-            <label>Краткое обозначение
-              <input value={form.symbol} onChange={(event) => setForm({ ...form, symbol: event.target.value })} placeholder="Например, шт." />
+            <label>{tr('Краткое обозначение', 'Short symbol')}
+              <input value={form.symbol} onChange={(event) => setForm({ ...form, symbol: event.target.value })} placeholder={tr('Например, шт.', 'e.g. pcs')} />
             </label>
-            <label>Код ОКЕИ
+            <label>{tr('Код ОКЕИ', 'UNECE code')}
               <input value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value })} placeholder="796" />
             </label>
-            <label>Знаков после запятой
+            <label>{tr('Знаков после запятой', 'Decimal places')}
               <input type="number" min="0" max="6" value={form.decimal_places} onChange={(event) => setForm({ ...form, decimal_places: Number(event.target.value) || 0 })} />
             </label>
-            <label className="field-wide">Описание
-              <textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Когда применять эту единицу" />
+            <label className="field-wide">{tr('Описание', 'Description')}
+              <textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder={tr('Когда применять эту единицу', 'When to use this unit')} />
             </label>
             <label className="field-wide" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <input type="checkbox" checked={form.is_base} onChange={(e) => setForm({ ...form, is_base: e.target.checked })} />
-              Базовая единица учёта
+              {tr('Базовая единица учёта', 'Base unit of measure')}
             </label>
           </div>
           {error && <div className="form-error">{error}</div>}
           <div className="modal-actions">
-            <button type="button" className="btn btn-text" onClick={() => setEditing(null)}>Отмена</button>
-            <button className="btn btn-primary">Сохранить</button>
+            <button type="button" className="btn btn-text" onClick={() => setEditing(null)}>{t('cancel')}</button>
+            <button className="btn btn-primary">{t('save')}</button>
           </div>
         </form>
       </FloatingWidget>

@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import FloatingWidget from './FloatingWidget';
 import LocationPicker from './LocationPicker';
+import { useI18n } from '../i18n';
 
 type Kind = 'writeoff' | 'surplus' | 'regrade' | 'disassemble' | 'assemble' | 'transfer';
 
@@ -16,15 +17,6 @@ type Line = {
   serials?: string;
   serial_options?: Array<{ id: number; serial_no: string }>;
   lot_options?: Array<{ id: number; lot_no: string; on_hand: number; expiry_date?: string | null }>;
-};
-
-const KIND_META: Record<Kind, { label: string; hint: string }> = {
-  writeoff: { label: 'Списание', hint: 'Снять товар с остатка с указанием причины' },
-  surplus: { label: 'Оприходование излишков', hint: 'Добавить найденный излишек на ячейку' },
-  regrade: { label: 'Пересортица', hint: 'Один товар → другой в той же ячейке' },
-  disassemble: { label: 'Разукомплектация', hint: 'Списать комплект и оприходовать компоненты' },
-  assemble: { label: 'Комплектация', hint: 'Списать компоненты и оприходовать комплект' },
-  transfer: { label: 'Перемещение', hint: 'Многострочная накладная между ячейками (TR)' },
 };
 
 type Props = {
@@ -49,6 +41,15 @@ export default function StockOpsPanel({
   compact = false,
   accented = false,
 }: Props) {
+  const { tr, t } = useI18n();
+  const KIND_META = useMemo((): Record<Kind, { label: string; hint: string }> => ({
+    writeoff: { label: tr('Списание', 'Write-off'), hint: tr('Снять товар с остатка с указанием причины', 'Remove stock with a reason') },
+    surplus: { label: tr('Оприходование излишков', 'Surplus receipt'), hint: tr('Добавить найденный излишек на ячейку', 'Post found surplus to a bin') },
+    regrade: { label: tr('Пересортица', 'Regrade'), hint: tr('Один товар → другой в той же ячейке', 'One item → another in the same bin') },
+    disassemble: { label: tr('Разукомплектация', 'Disassembly'), hint: tr('Списать комплект и оприходовать компоненты', 'Issue kit and receive components') },
+    assemble: { label: tr('Комплектация', 'Assembly'), hint: tr('Списать компоненты и оприходовать комплект', 'Issue components and receive kit') },
+    transfer: { label: tr('Перемещение', 'Transfer'), hint: tr('Многострочная накладная между ячейками (TR)', 'Multi-line move between bins (TR)') },
+  }), [tr]);
   const [open, setOpen] = useState(Boolean(launchKind) || compact);
   const [kind, setKind] = useState<Kind>(launchKind || 'writeoff');
   const [locationId, setLocationId] = useState('');
@@ -214,11 +215,11 @@ export default function StockOpsPanel({
     setBusy(true);
     try {
       if (kind === 'transfer') {
-        if (!locationId || !toLocationId) { setError('Укажите ячейки «откуда» и «куда»'); setBusy(false); return; }
-        if (!lines.length) { setError('Добавьте хотя бы одну строку'); setBusy(false); return; }
+        if (!locationId || !toLocationId) { setError(tr('Укажите ячейки «откуда» и «куда»', 'Specify “from” and “to” bins')); setBusy(false); return; }
+        if (!lines.length) { setError(tr('Добавьте хотя бы одну строку', 'Add at least one line')); setBusy(false); return; }
         for (const row of lines) {
           if (row.track_serials && !String(row.serials || '').trim()) {
-            setError(`Укажите серийные номера для «${row.name}»`);
+            setError(tr(`Укажите серийные номера для «${row.name}»`, `Enter serial numbers for «${row.name}»`));
             setBusy(false);
             return;
           }
@@ -239,7 +240,7 @@ export default function StockOpsPanel({
             };
           }),
         });
-        onNotice(`Перемещение: ${result.doc_no} · ${result.lines} поз. · ${result.quantity} ед.`);
+        onNotice(tr(`Перемещение: ${result.doc_no} · ${result.lines} поз. · ${result.quantity} ед.`, `Transfer: ${result.doc_no} · ${result.lines} lines · ${result.quantity} units`));
         onChanged();
         resetForm();
         setOpen(false);
@@ -247,7 +248,7 @@ export default function StockOpsPanel({
         return;
       }
 
-      if (!locationId) { setError('Выберите ячейку'); setBusy(false); return; }
+      if (!locationId) { setError(tr('Выберите ячейку', 'Select a bin')); setBusy(false); return; }
       const payload: any = {
         kind,
         location_id: Number(locationId),
@@ -257,12 +258,12 @@ export default function StockOpsPanel({
       if (kind === 'writeoff' || kind === 'surplus') {
         for (const row of lines) {
           if (row.track_lots && kind === 'surplus' && !String(row.lot_no || '').trim()) {
-            setError(`Укажите номер партии для «${row.name}»`);
+            setError(tr(`Укажите номер партии для «${row.name}»`, `Enter lot number for «${row.name}»`));
             setBusy(false);
             return;
           }
           if (row.track_serials && !String(row.serials || '').trim()) {
-            setError(`Укажите серийные номера для «${row.name}»`);
+            setError(tr(`Укажите серийные номера для «${row.name}»`, `Enter serial numbers for «${row.name}»`));
             setBusy(false);
             return;
           }
@@ -296,13 +297,13 @@ export default function StockOpsPanel({
         payload.components = components.map((row) => ({ item_id: row.item_id, quantity: row.quantity }));
       }
       const result = await (window as any).api.postStockOp(payload);
-      onNotice(`${KIND_META[kind].label}: ${result.doc_no} · строк ${result.lines}`);
+      onNotice(`${KIND_META[kind].label}: ${result.doc_no} · ${tr(`строк ${result.lines}`, `lines ${result.lines}`)}`);
       onChanged();
       resetForm();
       setOpen(false);
       onClosed?.();
     } catch (e: any) {
-      setError(e?.message || 'Не удалось провести акт');
+      setError(e?.message || tr('Не удалось провести акт', 'Could not post act'));
     } finally {
       setBusy(false);
     }
@@ -316,9 +317,9 @@ export default function StockOpsPanel({
     <>
       {!compact && (
         <section className="card audit-panel">
-          <div className="section-label">Складские акты</div>
-          <h2 style={{ marginTop: 4 }}>Списание · излишки · пересортица · перемещение · комплектация</h2>
-          <p className="subtext">Каждый акт проводится одной транзакцией, пишет ledger и появляется в журнале документов с возможной связью «основание → следствие».</p>
+          <div className="section-label">{tr('Складские акты', 'Warehouse acts')}</div>
+          <h2 style={{ marginTop: 4 }}>{tr('Списание · излишки · пересортица · перемещение · комплектация', 'Write-off · surplus · regrade · transfer · assembly')}</h2>
+          <p className="subtext">{tr('Каждый акт проводится одной транзакцией, пишет ledger и появляется в журнале документов с возможной связью «основание → следствие».', 'Each act posts in one transaction, writes the ledger and appears in the document journal with optional base → result links.')}</p>
           <div className={`work-tiles${accented ? '' : ' is-flat'}`} style={{ marginTop: 14 }}>
             {menuKinds.map((id) => (
               <button
@@ -350,7 +351,7 @@ export default function StockOpsPanel({
           <form onSubmit={submit}>
             <p className="subtext" style={{ marginTop: 0 }}>{KIND_META[kind].hint}</p>
             <div className="form-grid">
-              <label>Вид акта
+              <label>{tr('Вид акта', 'Act type')}
                 <select value={kind} onChange={(e) => { setKind(e.target.value as Kind); resetForm(); }}>
                   {menuKinds.map((id) => (
                     <option key={id} value={id}>{KIND_META[id].label}</option>
@@ -360,33 +361,33 @@ export default function StockOpsPanel({
               {kind === 'transfer' ? (
                 <>
                   <LocationPicker
-                    label="Откуда"
+                    label={tr('Откуда', 'From')}
                     value={locationId}
                     onChange={setLocationId}
-                    emptyLabel="Ячейка-источник"
+                    emptyLabel={tr('Ячейка-источник', 'Source bin')}
                   />
                   <LocationPicker
-                    label="Куда"
+                    label={tr('Куда', 'To')}
                     value={toLocationId}
                     onChange={setToLocationId}
-                    emptyLabel="Ячейка-приёмник"
+                    emptyLabel={tr('Ячейка-приёмник', 'Destination bin')}
                   />
                 </>
               ) : (
                 <LocationPicker
-                  label="Ячейка"
+                  label={tr('Ячейка', 'Bin')}
                   value={locationId}
                   onChange={setLocationId}
-                  emptyLabel="Выберите ячейку"
+                  emptyLabel={tr('Выберите ячейку', 'Select bin')}
                 />
               )}
-              <label className="field-wide">Комментарий
-                <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Причина / основание" />
+              <label className="field-wide">{tr('Комментарий', 'Comment')}
+                <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={tr('Причина / основание', 'Reason / basis')} />
               </label>
               {kind !== 'transfer' && (
-                <label className="field-wide">Документ-основание
+                <label className="field-wide">{tr('Документ-основание', 'Base document')}
                   <select value={parentId} onChange={(e) => setParentId(e.target.value)}>
-                    <option value="">Без основания</option>
+                    <option value="">{tr('Без основания', 'No base document')}</option>
                     {parents.map((doc) => (
                       <option key={doc.id} value={doc.id}>
                         {doc.doc_no} · {doc.doc_type} · {doc.party || doc.note || ''}
@@ -398,7 +399,7 @@ export default function StockOpsPanel({
             </div>
 
             <div className="form-grid" style={{ marginTop: 12 }}>
-              <label className="field-wide">Поиск товара
+              <label className="field-wide">{tr('Поиск товара', 'Item search')}
                 <input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
@@ -409,7 +410,7 @@ export default function StockOpsPanel({
                     else if (kind === 'disassemble' || kind === 'assemble') setPickTarget('component');
                     else setPickTarget('line');
                   }}
-                  placeholder="Название, артикул, штрихкод"
+                  placeholder={tr('Название, артикул, штрихкод', 'Name, SKU, barcode')}
                 />
               </label>
             </div>
@@ -419,8 +420,8 @@ export default function StockOpsPanel({
                   <button key={item.id} type="button" className="workspace-menu-item" onClick={() => void pickItem(item)}>
                     <strong>{item.name}</strong>
                     <span>
-                      {item.sku || '—'} · доступно {item.available ?? item.total_qty ?? 0}
-                      {Number(item.track_lots) ? ' · партии' : ''}
+                      {item.sku || '—'} · {tr('доступно', 'available')} {item.available ?? item.total_qty ?? 0}
+                      {Number(item.track_lots) ? tr(' · партии', ' · lots') : ''}
                     </span>
                   </button>
                 ))}
@@ -432,10 +433,10 @@ export default function StockOpsPanel({
                 <table>
                   <thead>
                     <tr>
-                      <th>Товар</th>
-                      <th>Кол-во</th>
-                      {showLots && <th>Партия</th>}
-                      {showSerials && <th>Серии</th>}
+                      <th>{tr('Товар', 'Item')}</th>
+                      <th>{tr('Кол-во', 'Qty')}</th>
+                      {showLots && <th>{tr('Партия', 'Lot')}</th>}
+                      {showSerials && <th>{tr('Серии', 'Serials')}</th>}
                       <th></th>
                     </tr>
                   </thead>
@@ -443,7 +444,7 @@ export default function StockOpsPanel({
                     {lines.length === 0 && (
                       <tr>
                         <td colSpan={(showLots ? 1 : 0) + (showSerials ? 1 : 0) + 3} style={{ textAlign: 'center', color: 'var(--muted)' }}>
-                          Добавьте строки поиском
+                          {tr('Добавьте строки поиском', 'Add lines via search')}
                         </td>
                       </tr>
                     )}
@@ -451,8 +452,8 @@ export default function StockOpsPanel({
                       <tr key={`${row.item_id}-${idx}`}>
                         <td className="strong">
                           {row.name}
-                          {row.track_lots && <div className="subtext" style={{ margin: 0 }}>учёт партий</div>}
-                          {row.track_serials && <div className="subtext" style={{ margin: 0 }}>серийные номера</div>}
+                          {row.track_lots && <div className="subtext" style={{ margin: 0 }}>{tr('учёт партий', 'lot tracking')}</div>}
+                          {row.track_serials && <div className="subtext" style={{ margin: 0 }}>{tr('серийные номера', 'serial numbers')}</div>}
                         </td>
                         <td>
                           <input
@@ -462,7 +463,7 @@ export default function StockOpsPanel({
                             value={row.quantity}
                             style={{ width: 80 }}
                             disabled={Boolean(row.track_serials)}
-                            title={row.track_serials ? 'Кол-во = числу серий' : undefined}
+                            title={row.track_serials ? tr('Кол-во = числу серий', 'Qty = number of serials') : undefined}
                             onChange={(e) => setLines((current) => current.map((line, i) => i === idx ? { ...line, quantity: Math.max(0.000001, Number(e.target.value) || 0.000001) } : line))}
                           />
                         </td>
@@ -480,11 +481,11 @@ export default function StockOpsPanel({
                                     : line));
                                 }}
                               >
-                                <option value="">Авто (FIFO/FEFO)</option>
+                                <option value="">{tr('Авто (FIFO/FEFO)', 'Auto (FIFO/FEFO)')}</option>
                                 {(row.lot_options || []).map((opt) => (
                                   <option key={opt.id} value={opt.id}>
                                     {opt.lot_no} · {opt.on_hand}
-                                    {opt.expiry_date ? ` · до ${opt.expiry_date}` : ''}
+                                    {opt.expiry_date ? ` · ${tr('до', 'until')} ${opt.expiry_date}` : ''}
                                   </option>
                                 ))}
                               </select>
@@ -492,13 +493,13 @@ export default function StockOpsPanel({
                               <div style={{ display: 'grid', gap: 4 }}>
                                 <input
                                   value={row.lot_no || ''}
-                                  placeholder="№ партии *"
+                                  placeholder={tr('№ партии *', 'Lot # *')}
                                   onChange={(e) => setLines((current) => current.map((line, i) => i === idx ? { ...line, lot_no: e.target.value } : line))}
                                 />
                                 <input
                                   type="date"
                                   value={row.expiry_date || ''}
-                                  title="Срок годности"
+                                  title={tr('Срок годности', 'Expiry date')}
                                   onChange={(e) => setLines((current) => current.map((line, i) => i === idx ? { ...line, expiry_date: e.target.value } : line))}
                                 />
                               </div>
@@ -513,7 +514,7 @@ export default function StockOpsPanel({
                               <div style={{ display: 'grid', gap: 4 }}>
                                 <textarea
                                   rows={2}
-                                  placeholder="S/N через Enter или запятую"
+                                  placeholder={tr('S/N через Enter или запятую', 'S/N via Enter or comma')}
                                   value={row.serials || ''}
                                   onChange={(e) => {
                                     const text = e.target.value;
@@ -538,7 +539,7 @@ export default function StockOpsPanel({
                                       }));
                                     }}
                                   >
-                                    <option value="">+ из остатка…</option>
+                                    <option value="">{tr('+ из остатка…', '+ from stock…')}</option>
                                     {(row.serial_options || []).map((opt) => (
                                       <option key={opt.id} value={opt.serial_no}>{opt.serial_no}</option>
                                     ))}
@@ -566,17 +567,17 @@ export default function StockOpsPanel({
 
             {kind === 'regrade' && (
               <div className="form-grid" style={{ marginTop: 12 }}>
-                <label>Списать (было)
+                <label>{tr('Списать (было)', 'Issue (was)')}
                   <button type="button" className="btn btn-secondary" style={{ width: '100%' }} onClick={() => setPickTarget('from')}>
-                    {fromItem ? fromItem.name : 'Выбрать товар…'}
+                    {fromItem ? fromItem.name : tr('Выбрать товар…', 'Pick item…')}
                   </button>
                 </label>
-                <label>Оприходовать (стало)
+                <label>{tr('Оприходовать (стало)', 'Receive (became)')}
                   <button type="button" className="btn btn-secondary" style={{ width: '100%' }} onClick={() => setPickTarget('to')}>
-                    {toItem ? toItem.name : 'Выбрать товар…'}
+                    {toItem ? toItem.name : tr('Выбрать товар…', 'Pick item…')}
                   </button>
                 </label>
-                <label>Количество
+                <label>{tr('Количество', 'Quantity')}
                   <input type="number" min={0.000001} step="any" value={quantity} onChange={(e) => setQuantity(Math.max(0.000001, Number(e.target.value) || 0.000001))} />
                 </label>
               </div>
@@ -585,27 +586,27 @@ export default function StockOpsPanel({
             {(kind === 'disassemble' || kind === 'assemble') && (
               <>
                 <div className="form-grid" style={{ marginTop: 12 }}>
-                  <label>{kind === 'assemble' ? 'Комплект (результат)' : 'Комплект'}
+                  <label>{kind === 'assemble' ? tr('Комплект (результат)', 'Kit (result)') : tr('Комплект', 'Kit')}
                     <button type="button" className="btn btn-secondary" style={{ width: '100%' }} onClick={() => setPickTarget('from')}>
-                      {fromItem ? fromItem.name : 'Выбрать комплект…'}
+                      {fromItem ? fromItem.name : tr('Выбрать комплект…', 'Pick kit…')}
                     </button>
                   </label>
-                  <label>Кол-во комплектов
+                  <label>{tr('Кол-во комплектов', 'Kit quantity')}
                     <input type="number" min={0.000001} step="any" value={quantity} onChange={(e) => setQuantity(Math.max(0.000001, Number(e.target.value) || 0.000001))} />
                   </label>
                 </div>
                 <div className="table-header" style={{ marginTop: 12 }}>
                   <div>
-                    <div className="section-label">{kind === 'assemble' ? 'Списать компоненты' : 'Компоненты'}</div>
-                    {bomBase.length > 0 && <p className="subtext" style={{ margin: 0 }}>Из состава комплекта · масштабируется с количеством</p>}
+                    <div className="section-label">{kind === 'assemble' ? tr('Списать компоненты', 'Issue components') : tr('Компоненты', 'Components')}</div>
+                    {bomBase.length > 0 && <p className="subtext" style={{ margin: 0 }}>{tr('Из состава комплекта · масштабируется с количеством', 'From kit BOM · scales with quantity')}</p>}
                   </div>
-                  <button type="button" className="btn btn-text" onClick={() => { setBomBase([]); setPickTarget('component'); }}>+ компонент</button>
+                  <button type="button" className="btn btn-text" onClick={() => { setBomBase([]); setPickTarget('component'); }}>+ {tr('компонент', 'component')}</button>
                 </div>
                 <div className="table-scroll" style={{ maxHeight: 180 }}>
                   <table>
-                    <thead><tr><th>Товар</th><th>Кол-во</th><th></th></tr></thead>
+                    <thead><tr><th>{tr('Товар', 'Item')}</th><th>{tr('Кол-во', 'Qty')}</th><th></th></tr></thead>
                     <tbody>
-                      {components.length === 0 && <tr><td colSpan={3} style={{ textAlign: 'center', color: 'var(--muted)' }}>Добавьте компоненты</td></tr>}
+                      {components.length === 0 && <tr><td colSpan={3} style={{ textAlign: 'center', color: 'var(--muted)' }}>{tr('Добавьте компоненты', 'Add components')}</td></tr>}
                       {components.map((row) => (
                         <tr key={row.item_id}>
                           <td className="strong">{row.name}</td>
@@ -630,8 +631,8 @@ export default function StockOpsPanel({
 
             {error && <div className="form-error">{error}</div>}
             <div className="modal-actions">
-              <button type="button" className="btn btn-text" onClick={() => { setOpen(false); onClosed?.(); }}>Отмена</button>
-              <button className="btn btn-primary" disabled={busy}>Провести</button>
+              <button type="button" className="btn btn-text" onClick={() => { setOpen(false); onClosed?.(); }}>{t('cancel')}</button>
+              <button className="btn btn-primary" disabled={busy}>{tr('Провести', 'Post')}</button>
             </div>
           </form>
         </FloatingWidget>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import FloatingWidget from './FloatingWidget';
+import { useI18n } from '../i18n';
 
 type Location = {
   id: number;
@@ -24,25 +25,30 @@ function parentKey(id: number | null | undefined): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-function typeLabel(type?: string | null) {
-  if (type === 'warehouse') return 'склад';
-  if (type === 'subwarehouse') return 'подсклад';
-  return 'ячейка';
-}
-
 export default function LocationPicker({
   value,
   onChange,
-  label = 'Адрес хранения',
+  label,
   disabled = false,
   allowEmpty = true,
-  emptyLabel = 'Не выбран',
+  emptyLabel,
 }: Props) {
+  const { tr, locale } = useI18n();
+  const resolvedLabel = label ?? tr('Адрес хранения', 'Storage location');
+  const resolvedEmpty = emptyLabel ?? tr('Не выбран', 'Not selected');
+
+  const typeLabel = (type?: string | null) => {
+    if (type === 'warehouse') return tr('склад', 'warehouse');
+    if (type === 'subwarehouse') return tr('подсклад', 'sub-warehouse');
+    return tr('ячейка', 'bin');
+  };
+
   const [locations, setLocations] = useState<Location[]>([]);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
   const triggerRef = useRef<HTMLDivElement | null>(null);
+  const collator = locale === 'ru' ? 'ru' : 'en';
 
   useEffect(() => {
     (window as any).api.getLocations()
@@ -62,16 +68,16 @@ export default function LocationPicker({
     for (const list of map.values()) {
       list.sort((a, b) => {
         const order = (t?: string | null) => (t === 'warehouse' ? 0 : t === 'subwarehouse' ? 1 : 2);
-        return order(a.location_type) - order(b.location_type) || a.name.localeCompare(b.name, 'ru');
+        return order(a.location_type) - order(b.location_type) || a.name.localeCompare(b.name, collator);
       });
     }
     return map;
-  }, [locations]);
+  }, [locations, collator]);
 
   const selected = value ? byId.get(Number(value)) : null;
   const selectedLabel = selected
     ? `${selected.name} · ${typeLabel(selected.location_type)}${selected.barcode ? ` · ${selected.barcode}` : ''}`
-    : emptyLabel;
+    : resolvedEmpty;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -81,8 +87,8 @@ export default function LocationPicker({
         const hay = `${l.name} ${l.barcode || ''} ${l.parent_name || ''} ${typeLabel(l.location_type)}`.toLowerCase();
         return hay.includes(q);
       })
-      .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
-  }, [query, locations]);
+      .sort((a, b) => a.name.localeCompare(b.name, collator));
+  }, [query, locations, collator, tr]);
 
   function pick(id: string) {
     onChange(id);
@@ -135,7 +141,7 @@ export default function LocationPicker({
 
   return (
     <div className="cat-picker loc-picker" ref={triggerRef}>
-      <span className="cat-picker-label">{label}</span>
+      <span className="cat-picker-label">{resolvedLabel}</span>
       <button
         type="button"
         className="cat-picker-trigger"
@@ -151,7 +157,7 @@ export default function LocationPicker({
       </button>
 
       <FloatingWidget
-        title="Выбор адреса"
+        title={tr('Выбор адреса', 'Select location')}
         open={open}
         onClose={() => setOpen(false)}
         width={480}
@@ -164,7 +170,7 @@ export default function LocationPicker({
             className="cat-picker-search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Поиск склада, ячейки или кода…"
+            placeholder={tr('Поиск склада, ячейки или кода…', 'Search warehouse, bin or code…')}
             autoFocus
           />
           <div className="cat-picker-scroll loc-picker-float-scroll">
@@ -178,15 +184,15 @@ export default function LocationPicker({
                   pick('');
                 }}
               >
-                {emptyLabel}
+                {resolvedEmpty}
               </button>
             )}
             {locations.length === 0 && (
-              <div className="cat-picker-empty">Адресов нет — создайте склад в разделе «Хранение»</div>
+              <div className="cat-picker-empty">{tr('Адресов нет — создайте склад в разделе «Хранение»', 'No locations — create a warehouse in Storage')}</div>
             )}
             {filtered ? (
               filtered.length === 0 ? (
-                <div className="cat-picker-empty">Ничего не найдено</div>
+                <div className="cat-picker-empty">{tr('Ничего не найдено', 'Nothing found')}</div>
               ) : filtered.map((loc) => (
                 <button
                   key={loc.id}

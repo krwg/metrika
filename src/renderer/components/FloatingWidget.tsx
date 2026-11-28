@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { registerWindow, unregisterWindow, updateWindow } from '../windowRegistry';
+import { useI18n } from '../i18n';
 
 type Props = {
   title: string;
@@ -29,6 +30,7 @@ export default function FloatingWidget({
   modal = false,
   dockTab = true,
 }: Props) {
+  const { tr } = useI18n();
   const reactId = useId();
   const winId = useRef(`win-${reactId.replace(/:/g, '')}`).current;
   const [pos, setPos] = useState(() => ({
@@ -158,8 +160,8 @@ export default function FloatingWidget({
         >
           <strong>{title}</strong>
           <div className="floating-widget-actions">
-            <button type="button" className="btn btn-text" title="Скрыть во вкладку сверху" onClick={() => setMinimized(true)}>▁</button>
-            <button type="button" className="btn btn-text" title="Закрыть" onClick={() => apiRef.current.onClose()}>×</button>
+            <button type="button" className="btn btn-text" title={tr('Скрыть во вкладку сверху', 'Minimize to tab bar')} onClick={() => setMinimized(true)}>▁</button>
+            <button type="button" className="btn btn-text" title={tr('Закрыть', 'Close')} onClick={() => apiRef.current.onClose()}>×</button>
           </div>
         </div>
         <div className="floating-widget-body">{children}</div>

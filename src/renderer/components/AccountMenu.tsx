@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../i18n';
 import type { Page } from './WorkspaceChrome';
 
 type Props = {
@@ -24,6 +25,7 @@ export default function AccountMenu({
   onSwitchAccount,
   onExit,
 }: Props) {
+  const { tr } = useI18n();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
@@ -52,29 +54,29 @@ export default function AccountMenu({
       {open && (
         <div className="account-menu-dropdown" role="menu">
           <button type="button" className="app-menu-item" role="menuitem" onClick={() => { setOpen(false); onOpenCabinet(); }}>
-            Личный кабинет
+            {tr('Личный кабинет', 'Personal account')}
           </button>
           <button type="button" className="app-menu-item" role="menuitem" onClick={() => { setOpen(false); onOpenPage('cabinet'); }}>
-            Настройка учётной записи
+            {tr('Настройка учётной записи', 'Account settings')}
           </button>
           {canOpenCrm && onOpenCrm && (
             <button type="button" className="app-menu-item" role="menuitem" onClick={() => { setOpen(false); onOpenCrm(); }}>
-              Открыть CRM
+              {tr('Открыть CRM', 'Open CRM')}
             </button>
           )}
           {onOpenClientPortal && (
             <button type="button" className="app-menu-item" role="menuitem" onClick={() => { setOpen(false); onOpenClientPortal(); }}>
-              Метрика:Клиент
+              {tr('Метрика:Клиент', 'Metrika:Client')}
             </button>
           )}
           <button type="button" className="app-menu-item" role="menuitem" onClick={() => { setOpen(false); onOpenPage('company'); }}>
-            Компания (орг. сторона)
+            {tr('Компания (орг. сторона)', 'Company (org side)')}
           </button>
           <button type="button" className="app-menu-item" role="menuitem" onClick={() => { setOpen(false); onSwitchAccount(); }}>
-            Сменить учётную запись
+            {tr('Сменить учётную запись', 'Switch account')}
           </button>
           <button type="button" className="app-menu-item danger" role="menuitem" onClick={() => { setOpen(false); onExit(); }}>
-            Выход
+            {tr('Выход', 'Sign out')}
           </button>
         </div>
       )}

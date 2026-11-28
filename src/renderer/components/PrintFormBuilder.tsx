@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 
 type Column = { key: string; title: string; align?: string; width?: string; enabled?: boolean };
@@ -182,6 +183,7 @@ const SIGN_PRESETS = [
 type Props = { onNotice: (message: string) => void };
 
 export default function PrintFormBuilder({ onNotice }: Props) {
+  const { tr, t, locale } = useI18n();
   const [templates, setTemplates] = useState<Template[]>([]);
   const [selectedId, setSelectedId] = useState('');
   const [draft, setDraft] = useState<Template | null>(null);
@@ -248,10 +250,10 @@ export default function PrintFormBuilder({ onNotice }: Props) {
     setBusy(true);
     try {
       const copy = await (window as any).api.clonePrintTemplate(selectedId);
-      onNotice(`Создана копия: ${copy.name}`);
+      onNotice(tr(`Создана копия: ${copy.name}`, `Fromоздана копия: ${copy.name}`));
       await reload(copy.id);
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось клонировать');
+      onNotice(e?.message || tr('Не удалось клонировать', 'Could not клонировать'));
     } finally { setBusy(false); }
   }
 
@@ -259,41 +261,41 @@ export default function PrintFormBuilder({ onNotice }: Props) {
     setBusy(true);
     try {
       const blank = await (window as any).api.createPrintTemplate();
-      onNotice('Создан пустой шаблон');
+      onNotice(tr('Создан пустой шаблон', 'Fromоздан emptyй шаблон'));
       await reload(blank.id);
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось создать');
+      onNotice(e?.message || tr('Не удалось создать', 'Could not создать'));
     } finally { setBusy(false); }
   }
 
   async function onSave() {
     if (!draft) return;
     if (draft.isSystem) {
-      onNotice('Системный шаблон только для чтения — сделайте копию');
+      onNotice(tr('Системный шаблон только для чтения — сделайте копию', 'Fromистемный шаблон только для чтения — сделайте копию'));
       return;
     }
     setBusy(true);
     try {
       const saved = await (window as any).api.savePrintTemplate(draft);
-      onNotice(`Сохранено: ${saved.name}`);
+      onNotice(tr(`Сохранено: ${saved.name}`, `Fromохранено: ${saved.name}`));
       await reload(saved.id);
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось сохранить');
+      onNotice(e?.message || tr('Не удалось сохранить', 'Could not сохранить'));
     } finally { setBusy(false); }
   }
 
   async function onDelete() {
     if (!draft || draft.isSystem) return;
-    if (!window.confirm(`Удалить форму «${draft.name}»?`)) return;
+    if (!window.confirm(tr(`Удалить форму «${draft.name}»?`, `Delete форму «${draft.name}»?`))) return;
     setBusy(true);
     try {
       await (window as any).api.deletePrintTemplate(draft.id);
-      onNotice('Шаблон удалён');
+      onNotice(tr('Шаблон удалён', 'Template удалён'));
       setSelectedId('');
       setDraft(null);
       await reload();
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось удалить');
+      onNotice(e?.message || tr('Не удалось удалить', 'Could not удалить'));
     } finally { setBusy(false); }
   }
 
@@ -320,7 +322,7 @@ export default function PrintFormBuilder({ onNotice }: Props) {
         ...draft.columns,
         catalog
           ? { key: catalog.key, title: catalog.title, enabled: true }
-          : { key: `col_${draft.columns.length + 1}`, title: 'Новая колонка', enabled: true },
+          : { key: `col_${draft.columns.length + 1}`, title: tr('Новая колонка', 'Новая колонка'), enabled: true },
       ],
     });
   }
@@ -346,7 +348,7 @@ export default function PrintFormBuilder({ onNotice }: Props) {
     const preset = COLUMN_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
     setDraft({ ...draft, columns: preset.columns.map((c) => ({ ...c })) });
-    onNotice(`Применён набор колонок: ${preset.label}`);
+    onNotice(tr(`Применён набор колонок: ${preset.label}`, `Применён набор колонок: ${preset.label}`));
   }
 
   function applySignPreset(presetId: string) {
@@ -354,7 +356,7 @@ export default function PrintFormBuilder({ onNotice }: Props) {
     const preset = SIGN_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
     setDraft({ ...draft, signs: preset.signs.map((s) => ({ ...s })) });
-    onNotice(`Применены подписи: ${preset.label}`);
+    onNotice(tr(`Применены подписи: ${preset.label}`, `Применены подписи: ${preset.label}`));
   }
 
   function updateSign(index: number, patch: Partial<Sign>) {
@@ -365,7 +367,7 @@ export default function PrintFormBuilder({ onNotice }: Props) {
 
   function addSign() {
     if (!draft || draft.isSystem) return;
-    setDraft({ ...draft, signs: [...draft.signs, { role: 'Подпись', hint: 'подпись / ФИО' }] });
+    setDraft({ ...draft, signs: [...draft.signs, { role: tr('Подпись', 'Toдпись'), hint: tr('подпись / ФИО', 'подпись / ФИО') }] });
   }
 
   function removeSign(index: number) {
@@ -382,40 +384,40 @@ export default function PrintFormBuilder({ onNotice }: Props) {
     <div className="print-builder print-builder-1c">
       <div className="print-builder-cmdbar">
         <div className="print-builder-cmdbar-left">
-          <span className="section-label">Печатные формы</span>
+          <span className="section-label">{tr('Печатные формы', 'Печатные формы')}</span>
           <strong>{counts.all} шаблонов</strong>
         </div>
         <div className="print-builder-cmdbar-actions">
-          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void onCreate()}>Создать</button>
-          <button type="button" className="btn btn-secondary" disabled={busy || !selectedId} onClick={() => void onClone()}>Копировать</button>
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void onCreate()}>{tr('Создать', 'Create')}</button>
+          <button type="button" className="btn btn-secondary" disabled={busy || !selectedId} onClick={() => void onClone()}>{tr('Копировать', 'Копировать')}</button>
           {!readOnly && draft && (
             <>
-              <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void onSave()}>Записать</button>
-              <button type="button" className="btn btn-text" disabled={busy} onClick={() => void onDelete()}>Удалить</button>
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void onSave()}>{tr('Записать', 'Записать')}</button>
+              <button type="button" className="btn btn-text" disabled={busy} onClick={() => void onDelete()}>{tr('Удалить', 'Delete')}</button>
             </>
           )}
         </div>
       </div>
       <p className="subtext" style={{ marginTop: 8 }}>
         Каталог унифицированных форм РФ и форм Метрики. Системные — только чтение; правки через «Копировать» → «Записать».
-        Строка «Итого» и сводка сумм включаются для форм с ценой / количеством.
-      </p>
+        {tr('Строка «Итого» и сводка сумм включаются для форм с ценой / количеством.', 'Fromтрока «Итого» и сводка сумм включаются для форм с ценой / количеством.')}
+              </p>
       <div className="print-builder-layout">
         <aside className="print-builder-list card">
           <div className="print-builder-list-head">
             <input
               className="search-input"
-              placeholder="Поиск: М-11, ТОРГ, ИНВ, цена…"
+              placeholder={tr('Поиск: М-11, ТОРГ, ИНВ, цена…', 'Search: М-11, ТОРГ, ИНВ, цена…')}
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             />
             <div className="print-builder-filters">
               {([
-                ['all', `Все`],
-                ['gost', `ГОСТ`],
-                ['stock', `Остатки`],
-                ['metrika', `Метрика`],
-                ['custom', `Свои`],
+                ['all', tr(`Все`, `All`)],
+                ['gost', tr(`ГОСТ`, `ГОFromТ`)],
+                ['stock', tr(`Остатки`, `Остатки`)],
+                ['metrika', tr(`Метрика`, `Метрика`)],
+                ['custom', tr(`Свои`, `Fromвои`)],
               ] as const).map(([id, label]) => (
                 <button
                   key={id}
@@ -443,24 +445,24 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                     <span>
                       {t.formCode || t.style}
                       {t.okud ? ` · ${t.okud}` : ''}
-                      {t.showTotals !== false && (t.columns || []).some((c) => c.key === 'sum' || c.key === 'price') ? ' · итоги' : ''}
+                      {t.showTotals !== false && (t.columns || []).some((c) => c.key === 'sum' || c.key === 'price') ? tr(' · итоги', ' · итоги') : ''}
                     </span>
                   </button>
                 ))}
               </div>
             ))}
-            {!filtered.length && <div className="print-builder-empty">Ничего не найдено</div>}
+            {!filtered.length && <div className="print-builder-empty">{tr('Ничего не найдено', 'Ничего не найдено')}</div>}
           </div>
         </aside>
 
         <section className="card print-builder-editor">
           {!draft ? (
-            <p className="subtext">Выберите форму слева или нажмите «Создать»</p>
+            <p className="subtext">{tr('Выберите форму слева или нажмите «Создать»', 'Выберите форму слева или нажмите «Create»')}</p>
           ) : (
             <>
               <div className="print-builder-editor-head">
                 <div>
-                  <div className="section-label">{readOnly ? 'Системный · только просмотр' : 'Свой шаблон'}</div>
+                  <div className="section-label">{readOnly ? tr('Системный · только просмотр', 'Fromистемный · только просмотр') : tr('Свой шаблон', 'Fromвой шаблон')}</div>
                   <h2 style={{ margin: 0 }}>{draft.name}</h2>
                   {draft.hint && <p className="subtext" style={{ margin: '4px 0 0' }}>{draft.hint}</p>}
                 </div>
@@ -468,8 +470,8 @@ export default function PrintFormBuilder({ onNotice }: Props) {
 
               <div className="print-builder-preview" aria-hidden>
                 <div className="print-builder-preview-head">
-                  <span>{draft.okud ? `ОКУД ${draft.okud}` : 'Без ОКУД'}{draft.formCode ? ` · ${draft.formCode}` : ''}</span>
-                  <span>{draft.paper || 'A4'} {draft.landscape ? 'альбом' : 'портрет'} · {enabledCols} кол.</span>
+                  <span>{draft.okud ? tr(`ОКУД ${draft.okud}`, `ОКУД ${draft.okud}`) : tr('Без ОКУД', 'Без ОКУД')}{draft.formCode ? ` · ${draft.formCode}` : ''}</span>
+                  <span>{draft.paper || 'A4'} {draft.landscape ? tr('альбом', 'альбом') : tr('портрет', 'портрет')} · {enabledCols} кол.</span>
                 </div>
                 <div className="print-builder-preview-title">{draft.titleOverride || draft.name}</div>
                 <div className="print-builder-preview-table">
@@ -480,8 +482,8 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                   </div>
                   {totalsOn && previewCols.some((c) => ['qty', 'sum', 'on_hand', 'available'].includes(c.key)) && (
                     <div className="print-builder-preview-total">
-                      <span>Итого</span>
-                      <span className="print-builder-preview-total-hint">суммы по количеству / сумме · сводка под таблицей</span>
+                      <span>{tr('Итого', 'Итого')}</span>
+                      <span className="print-builder-preview-total-hint">{tr('суммы по количеству / сумме · сводка под таблицей', 'суммы по количеству / сумме · сводка под таблицей')}</span>
                     </div>
                   )}
                 </div>
@@ -489,10 +491,10 @@ export default function PrintFormBuilder({ onNotice }: Props) {
 
               <div className="print-builder-tabs">
                 {([
-                  ['main', 'Основные'],
-                  ['columns', 'Колонки'],
-                  ['signs', 'Подписи'],
-                  ['look', 'Оформление'],
+                  ['main', tr('Основные', 'Основные')],
+                  ['columns', tr('Колонки', 'Колонки')],
+                  ['signs', tr('Подписи', 'Toдписи')],
+                  ['look', tr('Оформление', 'Оформление')],
                 ] as const).map(([id, label]) => (
                   <button
                     key={id}
@@ -508,51 +510,44 @@ export default function PrintFormBuilder({ onNotice }: Props) {
               {tab === 'main' && (
                 <>
                   <div className="form-grid print-builder-props" style={{ marginTop: 12 }}>
-                    <label className="field-wide">Название
-                      <input disabled={readOnly} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+                    <label className="field-wide">{tr('Название', 'Name')}<input disabled={readOnly} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
                     </label>
-                    <label className="field-wide">Подсказка
-                      <input disabled={readOnly} value={draft.hint || ''} onChange={(e) => setDraft({ ...draft, hint: e.target.value })} placeholder="Когда использовать эту форму" />
+                    <label className="field-wide">{tr('Подсказка', 'Toдсказка')}<input disabled={readOnly} value={draft.hint || ''} onChange={(e) => setDraft({ ...draft, hint: e.target.value })} placeholder={tr('Когда использовать эту форму', 'Когда использовать эту форму')} />
                     </label>
-                    <label>Код формы
-                      <input disabled={readOnly} value={draft.formCode || ''} onChange={(e) => setDraft({ ...draft, formCode: e.target.value })} placeholder="М-11" />
+                    <label>{tr('Код формы', 'Код формы')}<input disabled={readOnly} value={draft.formCode || ''} onChange={(e) => setDraft({ ...draft, formCode: e.target.value })} placeholder={tr('М-11', 'М-11')} />
                     </label>
-                    <label>ОКУД
-                      <input disabled={readOnly} value={draft.okud || ''} onChange={(e) => setDraft({ ...draft, okud: e.target.value })} placeholder="0315006" />
+                    <label>{tr('ОКУД', 'ОКУД')}<input disabled={readOnly} value={draft.okud || ''} onChange={(e) => setDraft({ ...draft, okud: e.target.value })} placeholder="0315006" />
                     </label>
-                    <label>Стиль
-                      <select disabled={readOnly} value={draft.style} onChange={(e) => setDraft({ ...draft, style: e.target.value })}>
+                    <label>{tr('Стиль', 'Fromтиль')}<select disabled={readOnly} value={draft.style} onChange={(e) => setDraft({ ...draft, style: e.target.value })}>
                         {STYLE_OPTIONS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
                       </select>
                     </label>
-                    <label>Заголовок (если свой)
-                      <input disabled={readOnly} value={draft.titleOverride || ''} onChange={(e) => setDraft({ ...draft, titleOverride: e.target.value })} placeholder="Оставить из документа" />
+                    <label>{tr('Заголовок (если свой)', 'Title (если свой)')}<input disabled={readOnly} value={draft.titleOverride || ''} onChange={(e) => setDraft({ ...draft, titleOverride: e.target.value })} placeholder={tr('Оставить из документа', 'Оставить из документа')} />
                     </label>
-                    <label>Бумага
-                      <select disabled={readOnly} value={draft.paper || 'A4'} onChange={(e) => setDraft({ ...draft, paper: e.target.value as 'A4' | 'A5' })}>
+                    <label>{tr('Бумага', 'Бумага')}<select disabled={readOnly} value={draft.paper || 'A4'} onChange={(e) => setDraft({ ...draft, paper: e.target.value as 'A4' | 'A5' })}>
                         <option value="A4">A4</option>
                         <option value="A5">A5</option>
                       </select>
                     </label>
                     <label className="settings-check">
                       <input type="checkbox" disabled={readOnly} checked={Boolean(draft.landscape)} onChange={(e) => setDraft({ ...draft, landscape: e.target.checked })} />
-                      Альбомная ориентация
-                    </label>
+                      {tr('Альбомная ориентация', 'Альбомная ориентация')}
+                                          </label>
                     <label className="settings-check">
                       <input type="checkbox" disabled={readOnly} checked={draft.showOrg !== false} onChange={(e) => setDraft({ ...draft, showOrg: e.target.checked })} />
-                      Блок организации
-                    </label>
+                      {tr('Блок организации', 'Блок организации')}
+                                          </label>
                     <label className="settings-check">
                       <input type="checkbox" disabled={readOnly} checked={draft.showRowNumbers !== false} onChange={(e) => setDraft({ ...draft, showRowNumbers: e.target.checked })} />
-                      Нумерация строк
-                    </label>
+                      {tr('Нумерация строк', 'Нумерация строк')}
+                                          </label>
                     <label className="settings-check">
                       <input type="checkbox" disabled={readOnly} checked={totalsOn} onChange={(e) => setDraft({ ...draft, showTotals: e.target.checked })} />
-                      Итоги внизу таблицы
-                    </label>
+                      {tr('Итоги внизу таблицы', 'Итоги внизу таблицы')}
+                                          </label>
                   </div>
-                  <div className="section-label" style={{ marginTop: 16 }}>Виды документов</div>
-                  <p className="subtext" style={{ marginTop: 0 }}>Пустой список = форма доступна для всех видов.</p>
+                  <div className="section-label" style={{ marginTop: 16 }}>{tr('Виды документов', 'Kindы документов')}</div>
+                  <p className="subtext" style={{ marginTop: 0 }}>{tr('Пустой список = форма доступна для всех видов.', 'Emptyй список = форма дqtyупна для всех видов.')}</p>
                   <div className="settings-check-grid">
                     {KIND_OPTIONS.map((k) => (
                       <label key={k.id} className="settings-check">
@@ -584,7 +579,7 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                             }}
                             style={{ maxWidth: 200 }}
                           >
-                            <option value="">Пресет колонок…</option>
+                            <option value="">{tr('Пресет колонок…', 'Пресет колонок…')}</option>
                             {COLUMN_PRESETS.map((p) => (
                               <option key={p.id} value={p.id}>{p.label}</option>
                             ))}
@@ -612,10 +607,10 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                       <thead>
                         <tr>
                           <th></th>
-                          <th>Ключ</th>
-                          <th>Заголовок</th>
-                          <th>Ширина</th>
-                          <th>Выравнивание</th>
+                          <th>{tr('Ключ', 'Ключ')}</th>
+                          <th>{tr('Заголовок', 'Title')}</th>
+                          <th>{tr('Ширина', 'Ширина')}</th>
+                          <th>{tr('Выравнивание', 'Выравнивание')}</th>
                           {!readOnly && <th />}
                         </tr>
                       </thead>
@@ -640,7 +635,7 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                                 }}
                                 style={{ width: 120 }}
                               >
-                                <option value="">свой ключ</option>
+                                <option value="">{tr('свой ключ', 'свой ключ')}</option>
                                 {COLUMN_KEYS.map((k) => (
                                   <option key={k.key} value={k.key}>{k.key}</option>
                                 ))}
@@ -663,16 +658,16 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                             </td>
                             <td>
                               <select disabled={readOnly} value={col.align || 'left'} onChange={(e) => updateColumn(index, { align: e.target.value })}>
-                                <option value="left">влево</option>
-                                <option value="center">центр</option>
-                                <option value="right">вправо</option>
+                                <option value="left">{tr('влево', 'влево')}</option>
+                                <option value="center">{tr('центр', 'центр')}</option>
+                                <option value="right">{tr('вправо', 'вправо')}</option>
                               </select>
                             </td>
                             {!readOnly && (
                               <td style={{ whiteSpace: 'nowrap' }}>
-                                <button type="button" className="btn btn-text" onClick={() => moveColumn(index, -1)} title="Выше">↑</button>
-                                <button type="button" className="btn btn-text" onClick={() => moveColumn(index, 1)} title="Ниже">↓</button>
-                                <button type="button" className="btn btn-text" onClick={() => removeColumn(index)} title="Удалить">×</button>
+                                <button type="button" className="btn btn-text" onClick={() => moveColumn(index, -1)} title={tr('Выше', 'Выше')}>↑</button>
+                                <button type="button" className="btn btn-text" onClick={() => moveColumn(index, 1)} title={tr('Ниже', 'Ниже')}>↓</button>
+                                <button type="button" className="btn btn-text" onClick={() => removeColumn(index)} title={tr('Удалить', 'Delete')}>×</button>
                               </td>
                             )}
                           </tr>
@@ -680,14 +675,14 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                       </tbody>
                     </table>
                   </div>
-                  <p className="subtext">Колонки <code>qty</code>, <code>sum</code>, <code>on_hand</code>, <code>available</code> входят в строку «Итого», если включены итоги.</p>
+                  <p className="subtext">{tr('Колонки', 'Колонки')}<code>qty</code>, <code>sum</code>, <code>on_hand</code>, <code>available</code> входят в строку «Итого», если включены итоги.</p>
                 </>
               )}
 
               {tab === 'signs' && (
                 <>
                   <div className="table-header" style={{ marginTop: 12 }}>
-                    <div className="section-label">Подписи</div>
+                    <div className="section-label">{tr('Подписи', 'Toдписи')}</div>
                     <div className="table-actions">
                       {!readOnly && (
                         <>
@@ -698,7 +693,7 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                               e.target.value = '';
                             }}
                           >
-                            <option value="">Пресет подписей…</option>
+                            <option value="">{tr('Пресет подписей…', 'Пресет подписей…')}</option>
                             {SIGN_PRESETS.map((p) => (
                               <option key={p.id} value={p.id}>{p.label}</option>
                             ))}
@@ -711,15 +706,15 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                   <div className="form-grid">
                     {draft.signs.map((sign, index) => (
                       <label key={index} className="print-builder-sign">
-                        Роль
-                        <input disabled={readOnly} value={sign.role} onChange={(e) => updateSign(index, { role: e.target.value })} />
-                        <input disabled={readOnly} value={sign.hint || ''} placeholder="подсказка" onChange={(e) => updateSign(index, { hint: e.target.value })} style={{ marginTop: 6 }} />
+                        {tr('Роль', 'Role')}
+                                                <input disabled={readOnly} value={sign.role} onChange={(e) => updateSign(index, { role: e.target.value })} />
+                        <input disabled={readOnly} value={sign.hint || ''} placeholder={tr('подсказка', 'подсказка')} onChange={(e) => updateSign(index, { hint: e.target.value })} style={{ marginTop: 6 }} />
                         {!readOnly && (
-                          <button type="button" className="btn btn-text" style={{ marginTop: 4 }} onClick={() => removeSign(index)}>Убрать</button>
+                          <button type="button" className="btn btn-text" style={{ marginTop: 4 }} onClick={() => removeSign(index)}>{tr('Убрать', 'Убрать')}</button>
                         )}
                       </label>
                     ))}
-                    {!draft.signs.length && <p className="subtext">Без блока подписей</p>}
+                    {!draft.signs.length && <p className="subtext">{tr('Без блока подписей', 'Без блока подписей')}</p>}
                   </div>
                 </>
               )}
@@ -727,12 +722,12 @@ export default function PrintFormBuilder({ onNotice }: Props) {
               {tab === 'look' && (
                 <>
                   <label className="field-wide" style={{ marginTop: 12, display: 'grid', gap: 6 }}>
-                    Примечание внизу формы
-                    <input disabled={readOnly} value={draft.footerNote || ''} onChange={(e) => setDraft({ ...draft, footerNote: e.target.value })} />
+                    {tr('Примечание внизу формы', 'Примечание внизу формы')}
+                                        <input disabled={readOnly} value={draft.footerNote || ''} onChange={(e) => setDraft({ ...draft, footerNote: e.target.value })} />
                   </label>
                   <label className="field-wide" style={{ marginTop: 12, display: 'grid', gap: 6 }}>
-                    Доп. CSS
-                    <textarea
+                    {tr('Доп. CSS', 'Доп. CSS')}
+                                        <textarea
                       disabled={readOnly}
                       rows={8}
                       value={draft.customCss || ''}

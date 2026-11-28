@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useI18n } from '../i18n';
 
 type FieldDef = {
   id: number;
@@ -39,6 +40,7 @@ export default function EntityCustomFields({
   readOnly = false,
   className,
 }: Props) {
+  const { tr } = useI18n();
   const [defs, setDefs] = useState<FieldDef[]>(fieldsProp || []);
   const [values, setValues] = useState<Record<string, string>>(valuesProp || {});
 
@@ -49,7 +51,7 @@ export default function EntityCustomFields({
       for (const f of fieldsProp) {
         next[f.field_key] = f.value_text != null ? String(f.value_text) : (valuesProp?.[f.field_key] ?? '');
       }
-      setValues((prev) => ({ ...next, ...prev, ...(valuesProp || {}) }));
+      setValues((prev) => ({ ...prev, ...next, ...(valuesProp || {}) }));
       return;
     }
     let cancelled = false;
@@ -79,14 +81,14 @@ export default function EntityCustomFields({
 
   return (
     <div className={className || 'entity-custom-fields'}>
-      <div className="section-label">Дополнительные реквизиты</div>
+      <div className="section-label">{tr('Дополнительные реквизиты', 'Additional attributes')}</div>
       <div className="form-grid" style={{ marginTop: 8 }}>
         {defs.map((f) => {
           const opts = parseOptions(f.options_json);
           const val = values[f.field_key] ?? '';
           if (readOnly) {
             let display = val || '—';
-            if (f.field_type === 'bool') display = val === '1' || val === 'true' ? 'Да' : val === '0' ? 'Нет' : '—';
+            if (f.field_type === 'bool') display = val === '1' || val === 'true' ? tr('Да', 'Yes') : val === '0' ? tr('Нет', 'No') : '—';
             return (
               <div key={f.field_key} className="span-2">
                 <span className="subtext">{f.label}</span>
@@ -100,8 +102,8 @@ export default function EntityCustomFields({
               {f.field_type === 'bool' ? (
                 <select value={val} onChange={(e) => setField(f.field_key, e.target.value)}>
                   <option value="">—</option>
-                  <option value="1">Да</option>
-                  <option value="0">Нет</option>
+                  <option value="1">{tr('Да', 'Yes')}</option>
+                  <option value="0">{tr('Нет', 'No')}</option>
                 </select>
               ) : f.field_type === 'select' ? (
                 <select value={val} onChange={(e) => setField(f.field_key, e.target.value)}>

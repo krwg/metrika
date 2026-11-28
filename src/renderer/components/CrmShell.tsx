@@ -1,37 +1,54 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useI18n } from '../i18n';
 import CompanyUnfPage from './CompanyUnfPage';
 
 type CrmTab = 'desk' | 'chat' | 'clients' | 'pipeline' | 'modes' | 'contracts' | 'sales' | 'org' | 'remote';
 
-const PIPELINE_COLS: { id: string; label: string }[] = [
-  { id: 'draft', label: 'Черновик' },
-  { id: 'confirmed', label: 'Подтверждён' },
-  { id: 'shipped', label: 'Отгружен' },
-  { id: 'closed', label: 'Закрыт' },
-  { id: 'cancelled', label: 'Отменён' },
-];
-
-const KIND_RU: Record<string, string> = {
-  customer: 'Покупатель',
-  supplier: 'Поставщик',
-  partner: 'Партнёр',
-  other: 'Прочий',
-};
-
-const CASE_STATUS_RU: Record<string, string> = {
-  new: 'Новое',
-  open: 'В работе',
-  queued: 'В очереди',
-  waiting: 'Ожидает',
-  solved: 'Решено',
-  closed: 'Закрыто',
-};
 
 const THEME_OK = new Set(['light', 'dark', 'oled', 'aurora', '1c-light', '1c-dark']);
 
 
 
 export default function CrmShell() {
+  const { tr } = useI18n();
+  const PIPELINE_COLS = useMemo(() => [
+    { id: 'draft', label: tr('Черновик', 'Draft') },
+    { id: 'confirmed', label: tr('Подтверждён', 'Confirmed') },
+    { id: 'shipped', label: tr('Отгружен', 'Shipped') },
+    { id: 'closed', label: tr('Закрыт', 'Closed') },
+    { id: 'cancelled', label: tr('Отменён', 'Cancelled') },
+  ], [tr]);
+  const KIND_RU = useMemo(() => ({
+    customer: tr('Покупатель', 'Customer'),
+    supplier: tr('Поставщик', 'Supplier'),
+    partner: tr('Партнёр', 'Partner'),
+    other: tr('Прочий', 'Other'),
+  }), [tr]);
+  const CASE_STATUS_RU = useMemo(() => ({
+    new: tr('Новое', 'New'),
+    open: tr('В работе', 'In progress'),
+    queued: tr('В очереди', 'Queued'),
+    waiting: tr('Ожидает', 'Waiting'),
+    solved: tr('Решено', 'Resolved'),
+    closed: tr('Закрыто', 'Closed'),
+  }), [tr]);
+  const CRM_TABS = useMemo((): [CrmTab, string][] => [
+    ['desk', tr('Рабочий стол', 'Desk')],
+    ['chat', tr('Чаты', 'Chats')],
+    ['clients', tr('Контрагенты', 'Counterparties')],
+    ['pipeline', tr('Воронка', 'Pipeline')],
+    ['modes', tr('Режимы', 'Modes')],
+    ['contracts', tr('Договоры', 'Contracts')],
+    ['sales', tr('Заказы', 'Orders')],
+    ['org', tr('Справочники', 'Directories')],
+    ['remote', 'Remote'],
+  ], [tr]);
+  const DEFAULT_OP_MODES = useMemo(() => [
+    { id: 'available', label: tr('На линии', 'Available') },
+    { id: 'busy', label: tr('Занят', 'Busy') },
+    { id: 'break', label: tr('Перерыв', 'Break') },
+    { id: 'offline', label: tr('Не в сети', 'Offline') },
+  ], [tr]);
   const [tab, setTab] = useState<CrmTab>('desk');
   const [session, setSession] = useState<any>(null);
   const [theme, setTheme] = useState('1c-light');
@@ -121,7 +138,7 @@ export default function CrmShell() {
       const rows = await (window as any).api.listSalesOrders?.();
       setSales(rows || []);
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось загрузить воронку');
+      setNotice(e?.message || tr('Не удалось загрузить воронку', 'Could not load pipeline'));
     }
   }
 
@@ -130,7 +147,7 @@ export default function CrmShell() {
       const rows = await (window as any).api.listCrmClients?.({ q: clientQ });
       setClients(rows || []);
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось загрузить клиентов');
+      setNotice(e?.message || tr('Не удалось загрузить клиентов', 'Could not load clients'));
     }
   }
 
@@ -140,7 +157,7 @@ export default function CrmShell() {
       setCard(data);
       setSelectedId(id);
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось открыть карточку');
+      setNotice(e?.message || tr('Не удалось открыть карточку', 'Could not open card'));
     }
   }
 
@@ -153,7 +170,7 @@ export default function CrmShell() {
       const rows = await (window as any).api.listCrmThreads?.(filters);
       setThreads(rows || []);
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось загрузить диалоги');
+      setNotice(e?.message || tr('Не удалось загрузить диалоги', 'Could not load threads'));
     }
   }
 
@@ -166,7 +183,7 @@ export default function CrmShell() {
       const breaches = await (window as any).api.listCrmSlaBreaches?.();
       setSlaBreaches(breaches || []);
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось загрузить обращения');
+      setNotice(e?.message || tr('Не удалось загрузить обращения', 'Could not load cases'));
     }
   }
 
@@ -175,17 +192,17 @@ export default function CrmShell() {
     try {
       const claimed = await (window as any).api.claimCrmNext?.(queueCode || null);
       if (!claimed) {
-        setNotice(queueCode ? 'В очереди нет свободных обращений' : 'Нет обращений в очередях');
+        setNotice(queueCode ? tr('В очереди нет свободных обращений', 'No free cases in this queue') : tr('Нет обращений в очередях', 'No cases in queues'));
         return;
       }
-      setNotice(`Назначено обращение #${claimed.id}`);
+      setNotice(tr(`Назначено обращение #${claimed.id}`, `Assigned case #${claimed.id}`));
       if (claimed.thread_id) {
         setTab('chat');
         await openThread(Number(claimed.thread_id));
       }
       setRefreshToken((n) => n + 1);
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось взять из очереди');
+      setNotice(e?.message || tr('Не удалось взять из очереди', 'Could not claim from queue'));
     } finally {
       setBusy(false);
     }
@@ -198,10 +215,10 @@ export default function CrmShell() {
       const updated = await (window as any).api.addCrmAttachment?.(activeThreadId, { asClient: false });
       if (updated) {
         setThread(updated);
-        setNotice('Вложение добавлено');
+        setNotice(tr('Вложение добавлено', 'Attachment added'));
       }
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось прикрепить файл');
+      setNotice(e?.message || tr('Не удалось прикрепить файл', 'Could not attach file'));
     } finally {
       setBusy(false);
     }
@@ -218,7 +235,7 @@ export default function CrmShell() {
       }
       setChatBody(draftByThread[id] || '');
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось открыть диалог');
+      setNotice(e?.message || tr('Не удалось открыть диалог', 'Could not open thread'));
     }
   }
 
@@ -229,7 +246,7 @@ export default function CrmShell() {
       const all = await (window as any).api.listCrmOperatorModes?.();
       setAllModes(all || []);
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось загрузить режимы');
+      setNotice(e?.message || tr('Не удалось загрузить режимы', 'Could not load modes'));
     }
   }
 
@@ -293,9 +310,9 @@ export default function CrmShell() {
         lines: full?.lines || [],
       });
       setRefreshToken((n) => n + 1);
-      setNotice(`Заказ ${row.order_no || row.id} → ${PIPELINE_COLS.find((c) => c.id === status)?.label || status}`);
+      setNotice(tr(`Заказ ${row.order_no || row.id} → ${PIPELINE_COLS.find((c) => c.id === status)?.label || status}`, `Order ${row.order_no || row.id} → ${PIPELINE_COLS.find((c) => c.id === status)?.label || status}`));
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось сменить статус');
+      setNotice(e?.message || tr('Не удалось сменить статус', 'Could not change status'));
     } finally {
       setBusy(false);
     }
@@ -305,10 +322,10 @@ export default function CrmShell() {
     try {
       const next = await (window as any).api.setCrmOperatorMode?.(mode);
       setOpMode(next);
-      setNotice(`Режим: ${next?.label || mode}`);
+      setNotice(tr(`Режим: ${next?.label || mode}`, `Mode: ${next?.label || mode}`));
       if (tab === 'modes') void loadModes();
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось сменить режим');
+      setNotice(e?.message || tr('Не удалось сменить режим', 'Could not change mode'));
     }
   }
 
@@ -320,7 +337,7 @@ export default function CrmShell() {
       const tokens = await (window as any).api.listCrmPortalTokens?.(selectedId || undefined);
       setPortalTokens(tokens || []);
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось загрузить RemoteHttp');
+      setNotice(e?.message || tr('Не удалось загрузить RemoteHttp', 'Could not load RemoteHttp'));
     }
   }
 
@@ -330,9 +347,9 @@ export default function CrmShell() {
       const port = Number(remotePort) || undefined;
       const st = await (window as any).api.crmRemoteStart?.(port);
       setRemoteStatus(st);
-      setNotice(st?.note || 'HTTP-мост запущен');
+      setNotice(st?.note || tr('HTTP-мост запущен', 'HTTP bridge started'));
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось запустить мост');
+      setNotice(e?.message || tr('Не удалось запустить мост', 'Could not start bridge'));
     } finally {
       setBusy(false);
     }
@@ -343,9 +360,9 @@ export default function CrmShell() {
     try {
       const st = await (window as any).api.crmRemoteStop?.();
       setRemoteStatus(st);
-      setNotice('HTTP-мост остановлен');
+      setNotice(tr('HTTP-мост остановлен', 'HTTP bridge stopped'));
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось остановить мост');
+      setNotice(e?.message || tr('Не удалось остановить мост', 'Could not stop bridge'));
     } finally {
       setBusy(false);
     }
@@ -356,9 +373,9 @@ export default function CrmShell() {
     try {
       const st = await (window as any).api.crmRemoteSetPort?.(Number(remotePort));
       setRemoteStatus(st);
-      setNotice(`Порт: ${st?.port}`);
+      setNotice(tr(`Порт: ${st?.port}`, `Port: ${st?.port}`));
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось сохранить порт');
+      setNotice(e?.message || tr('Не удалось сохранить порт', 'Could not save port'));
     } finally {
       setBusy(false);
     }
@@ -366,18 +383,18 @@ export default function CrmShell() {
 
   async function issueToken() {
     if (!selectedId) {
-      setNotice('Выберите контрагента на вкладке «Контрагенты» или в списке ниже');
+      setNotice(tr('Выберите контрагента на вкладке «Контрагенты» или в списке ниже', 'Select a counterparty on the Counterparties tab or in the list below'));
       return;
     }
     setBusy(true);
     try {
       const row = await (window as any).api.issueCrmPortalToken?.(selectedId, tokenLabel || undefined);
       setIssuedToken(row?.token || null);
-      setNotice(row?.note || 'Токен выдан');
+      setNotice(row?.note || tr('Токен выдан', 'Token issued'));
       setTokenLabel('');
       await loadRemote();
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось выдать токен');
+      setNotice(e?.message || tr('Не удалось выдать токен', 'Could not issue token'));
     } finally {
       setBusy(false);
     }
@@ -387,10 +404,10 @@ export default function CrmShell() {
     setBusy(true);
     try {
       await (window as any).api.revokeCrmPortalToken?.(id);
-      setNotice('Токен отозван');
+      setNotice(tr('Токен отозван', 'Token revoked'));
       await loadRemote();
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось отозвать токен');
+      setNotice(e?.message || tr('Не удалось отозвать токен', 'Could not revoke token'));
     } finally {
       setBusy(false);
     }
@@ -398,7 +415,7 @@ export default function CrmShell() {
 
   async function startThread() {
     if (!selectedId) {
-      setNotice('Выберите контрагента');
+      setNotice(tr('Выберите контрагента', 'Select a counterparty'));
       return;
     }
     setBusy(true);
@@ -414,9 +431,9 @@ export default function CrmShell() {
       setActiveThreadId(opened?.id || null);
       setTab('chat');
       setRefreshToken((n) => n + 1);
-      setNotice('Диалог открыт');
+      setNotice(tr('Диалог открыт', 'Thread opened'));
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось открыть диалог');
+      setNotice(e?.message || tr('Не удалось открыть диалог', 'Could not open thread'));
     } finally {
       setBusy(false);
     }
@@ -440,7 +457,7 @@ export default function CrmShell() {
       });
       void loadThreads(selectedId);
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось отправить');
+      setNotice(e?.message || tr('Не удалось отправить', 'Could not send'));
     } finally {
       setBusy(false);
     }
@@ -452,17 +469,17 @@ export default function CrmShell() {
     setBusy(true);
     try {
       await (window as any).api.assignCrmCase?.(caseId);
-      setNotice('Обращение назначено на вас');
+      setNotice(tr('Обращение назначено на вас', 'Case assigned to you'));
       if (activeThreadId) await openThread(activeThreadId);
       setRefreshToken((n) => n + 1);
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось назначить');
+      setNotice(e?.message || tr('Не удалось назначить', 'Could not assign'));
     } finally {
       setBusy(false);
     }
   }
 
-  const orgName = session?.organization?.name || 'Организация';
+  const orgName = session?.organization?.name || tr('Организация', 'Organization');
   const userName = [session?.user?.last_name, session?.user?.first_name || session?.user?.display_name]
     .filter(Boolean).join(' ') || session?.user?.login || '—';
 
@@ -473,8 +490,8 @@ export default function CrmShell() {
           <div className="title-bar-brand">Metrika Home [0.5] — CRM</div>
         </div>
         <main className="main configurator-main" style={{ padding: 24 }}>
-          <h1>Нет доступа</h1>
-          <p>Для CRM нужна роль администратора или право «Компания (УНФ)».</p>
+          <h1>{tr('Нет доступа', 'Access denied')}</h1>
+          <p>{tr('Для CRM нужна роль администратора или право «Компания (УНФ)».', 'CRM requires an administrator role or Company (UNF) permission.')}</p>
         </main>
       </div>
     );
@@ -485,7 +502,7 @@ export default function CrmShell() {
       return (
         <aside className="crm-context-pane is-collapsed">
           <button type="button" className="btn btn-secondary" onClick={() => setContextCollapsed(false)}>
-            Контекст
+            {tr('Контекст', 'Context')}
           </button>
         </aside>
       );
@@ -494,10 +511,10 @@ export default function CrmShell() {
       return (
         <aside className="crm-context-pane">
           <header className="crm-chat-head">
-            <strong>Контекст</strong>
-            <button type="button" className="btn btn-secondary" onClick={() => setContextCollapsed(true)}>Скрыть</button>
+            <strong>{tr('Контекст', 'Context')}</strong>
+            <button type="button" className="btn btn-secondary" onClick={() => setContextCollapsed(true)}>{tr('Скрыть', 'Hide')}</button>
           </header>
-          <div className="muted" style={{ padding: 16 }}>Выберите диалог — справа появятся контрагент, заказы и поставки</div>
+          <div className="muted" style={{ padding: 16 }}>{tr('Выберите диалог — справа появятся контрагент, заказы и поставки', 'Select a thread — counterparty, orders, and shipments appear on the right')}</div>
         </aside>
       );
     }
@@ -508,52 +525,52 @@ export default function CrmShell() {
             <strong>{card.name}</strong>
             <div className="subtext">
               {KIND_RU[card.kind] || card.kind}
-              {card.has_portal ? ' · портал' : ''}
+              {card.has_portal ? tr(' · портал', ' · portal') : ''}
             </div>
           </div>
-          <button type="button" className="btn btn-secondary" onClick={() => setContextCollapsed(true)}>Скрыть</button>
+          <button type="button" className="btn btn-secondary" onClick={() => setContextCollapsed(true)}>{tr('Скрыть', 'Hide')}</button>
         </header>
         <div className="crm-context-body">
-          <div className="section-label">Контакты</div>
+          <div className="section-label">{tr('Контакты', 'Contacts')}</div>
           <p className="crm-context-line">{card.contact_person || '—'}</p>
           <p className="crm-context-line">{card.phone || '—'}</p>
           <p className="crm-context-line">{card.email || '—'}</p>
 
-          <div className="section-label" style={{ marginTop: 12 }}>Связи ERP</div>
-          <p className="crm-context-line">Поставщик: {card.supplier_name || '—'}</p>
-          <p className="crm-context-line">Сотрудник: {card.employee_name || '—'}</p>
-          <p className="crm-context-line">Клиент-user: {card.portal_user_id ? `#${card.portal_user_id}` : '—'}</p>
+          <div className="section-label" style={{ marginTop: 12 }}>{tr('Связи ERP', 'ERP links')}</div>
+          <p className="crm-context-line">{tr('Поставщик:', 'Supplier:')} {card.supplier_name || '—'}</p>
+          <p className="crm-context-line">{tr('Сотрудник:', 'Employee:')} {card.employee_name || '—'}</p>
+          <p className="crm-context-line">{tr('Клиент-user:', 'Client user:')} {card.portal_user_id ? `#${card.portal_user_id}` : '—'}</p>
 
           {(card.custom_values || []).some((f: any) => f.value_text != null && String(f.value_text) !== '') && (
             <>
-              <div className="section-label" style={{ marginTop: 12 }}>Доп. реквизиты</div>
+              <div className="section-label" style={{ marginTop: 12 }}>{tr('Доп. реквизиты', 'Extra attributes')}</div>
               {(card.custom_values || [])
                 .filter((f: any) => f.value_text != null && String(f.value_text) !== '')
                 .map((f: any) => (
                   <p key={f.field_key || f.field_id} className="crm-context-line">
-                    {f.label}: {f.field_type === 'bool' ? (f.value_text === '1' ? 'Да' : 'Нет') : f.value_text}
+                    {f.label}: {f.field_type === 'bool' ? (f.value_text === '1' ? tr('Да', 'Yes') : tr('Нет', 'No')) : f.value_text}
                   </p>
                 ))}
             </>
           )}
 
-          <div className="section-label" style={{ marginTop: 12 }}>Заказы продажи ({card.sales?.length || 0})</div>
+          <div className="section-label" style={{ marginTop: 12 }}>{tr('Заказы продажи', 'Sales orders')} ({card.sales?.length || 0})</div>
           <ul className="crm-mini-list">
             {(card.sales || []).slice(0, 6).map((s: any) => (
               <li key={s.id}>{s.order_no || s.id} · {s.status}</li>
             ))}
-            {!card.sales?.length && <li className="muted">Нет</li>}
+            {!card.sales?.length && <li className="muted">{tr('Нет', 'None')}</li>}
           </ul>
 
-          <div className="section-label" style={{ marginTop: 12 }}>Закупки ({card.purchase_orders?.length || 0})</div>
+          <div className="section-label" style={{ marginTop: 12 }}>{tr('Закупки', 'Purchases')} ({card.purchase_orders?.length || 0})</div>
           <ul className="crm-mini-list">
             {(card.purchase_orders || []).slice(0, 6).map((p: any) => (
               <li key={p.id}>{p.order_no || p.id} · {p.status}</li>
             ))}
-            {!card.purchase_orders?.length && <li className="muted">Нет</li>}
+            {!card.purchase_orders?.length && <li className="muted">{tr('Нет', 'None')}</li>}
           </ul>
 
-          <div className="section-label" style={{ marginTop: 12 }}>Поставки ({card.shipments?.length || 0})</div>
+          <div className="section-label" style={{ marginTop: 12 }}>{tr('Поставки', 'Shipments')} ({card.shipments?.length || 0})</div>
           <ul className="crm-mini-list">
             {(card.shipments || []).slice(0, 6).map((s: any) => (
               <li key={s.id}>
@@ -562,33 +579,33 @@ export default function CrmShell() {
                 {s.note ? ` · ${s.note}` : ''}
               </li>
             ))}
-            {!card.shipments?.length && <li className="muted">Нет</li>}
+            {!card.shipments?.length && <li className="muted">{tr('Нет', 'None')}</li>}
           </ul>
 
-          <div className="section-label" style={{ marginTop: 12 }}>Товары поставщика ({card.supplier_items?.length || 0})</div>
+          <div className="section-label" style={{ marginTop: 12 }}>{tr('Товары поставщика', 'Supplier items')} ({card.supplier_items?.length || 0})</div>
           <ul className="crm-mini-list">
             {(card.supplier_items || []).slice(0, 8).map((si: any) => (
               <li key={si.id}>{si.item_name || si.sku || si.item_id}</li>
             ))}
-            {!card.supplier_items?.length && <li className="muted">Нет</li>}
+            {!card.supplier_items?.length && <li className="muted">{tr('Нет', 'None')}</li>}
           </ul>
 
           {thread?.case && (
             <>
-              <div className="section-label" style={{ marginTop: 12 }}>Обращение #{thread.case.id}</div>
+              <div className="section-label" style={{ marginTop: 12 }}>{tr('Обращение', 'Case')} #{thread.case.id}</div>
               <p className="crm-context-line">
                 {CASE_STATUS_RU[thread.case.status] || thread.case.status}
                 {thread.case.queue_id ? ` · ${thread.case.queue_id}` : ''}
-                {thread.case.assigned_name ? ` · ${thread.case.assigned_name}` : ' · не назначено'}
+                {thread.case.assigned_name ? ` · ${thread.case.assigned_name}` : tr(' · не назначено', ' · unassigned')}
               </p>
               {(thread.case.sla_response_overdue || thread.case.sla_resolve_overdue) && (
-                <p className="crm-sla-badge is-overdue">Просрочен SLA</p>
+                <p className="crm-sla-badge is-overdue">{tr('Просрочен SLA', 'SLA overdue')}</p>
               )}
               {thread.case.sla_response_due && (
-                <p className="crm-context-line muted">Ответ до: {thread.case.sla_response_due}</p>
+                <p className="crm-context-line muted">{tr('Ответ до:', 'Respond by:')} {thread.case.sla_response_due}</p>
               )}
               <button type="button" className="btn btn-secondary" style={{ marginTop: 8 }} disabled={busy} onClick={() => void assignActiveCase()}>
-                Назначить на меня
+                {tr('Назначить на меня', 'Assign to me')}
               </button>
             </>
           )}
@@ -608,19 +625,7 @@ export default function CrmShell() {
         </div>
       </div>
       <div className="configurator-toolbar">
-        {(
-          [
-            ['desk', 'Рабочий стол'],
-            ['chat', 'Чаты'],
-            ['clients', 'Контрагенты'],
-            ['pipeline', 'Воронка'],
-            ['modes', 'Режимы'],
-            ['contracts', 'Договоры'],
-            ['sales', 'Заказы'],
-            ['org', 'Справочники'],
-            ['remote', 'Remote'],
-          ] as [CrmTab, string][]
-        ).map(([id, label]) => (
+        {CRM_TABS.map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -635,14 +640,9 @@ export default function CrmShell() {
           className="crm-mode-select"
           value={opMode?.mode || 'offline'}
           onChange={(e) => void changeMode(e.target.value)}
-          title="Режим оператора (не статус обращения)"
+          title={tr('Режим оператора (не статус обращения)', 'Operator availability (not case status)')}
         >
-          {(modeMeta.length ? modeMeta : [
-            { id: 'available', label: 'На линии' },
-            { id: 'busy', label: 'Занят' },
-            { id: 'break', label: 'Перерыв' },
-            { id: 'offline', label: 'Не в сети' },
-          ]).map((m) => (
+          {(modeMeta.length ? modeMeta : DEFAULT_OP_MODES).map((m) => (
             <option key={m.id} value={m.id}>{m.label}</option>
           ))}
         </select>
@@ -651,17 +651,17 @@ export default function CrmShell() {
           className="btn btn-secondary"
           onClick={() => {
             setRefreshToken((n) => n + 1);
-            setNotice('Обновлено');
+            setNotice(tr('Обновлено', 'Refreshed'));
           }}
         >
-          Обновить
+          {tr('Обновить', 'Refresh')}
         </button>
         <button
           type="button"
           className="btn btn-secondary"
           onClick={() => void (window as any).api.focusMainWindow?.()}
         >
-          Основное окно
+          {tr('Основное окно', 'Main window')}
         </button>
       </div>
       {notice && (
@@ -675,12 +675,12 @@ export default function CrmShell() {
             <div className="page-header" style={{ marginBottom: 12 }}>
               <div>
                 <div className="section-label">CRM</div>
-                <h1>Рабочий стол</h1>
-                <p>Очереди, SLA и диалоги на объектах ERP — без копий справочников.</p>
+                <h1>{tr('Рабочий стол', 'Desk')}</h1>
+                <p>{tr('Очереди, SLA и диалоги на объектах ERP — без копий справочников.', 'Queues, SLA, and threads on ERP objects — no duplicate directories.')}</p>
               </div>
               <div className="crm-card-actions">
                 <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void claimFromQueue(null)}>
-                  Взять следующее
+                  {tr('Взять следующее', 'Take next')}
                 </button>
               </div>
             </div>
@@ -699,13 +699,13 @@ export default function CrmShell() {
                   </button>
                 ))}
                 {slaBreaches.length > 0 && (
-                  <span className="crm-sla-badge is-overdue">SLA просрочено: {slaBreaches.length}</span>
+                  <span className="crm-sla-badge is-overdue">{tr('SLA просрочено:', 'SLA overdue:')} {slaBreaches.length}</span>
                 )}
               </div>
             )}
             <div className="crm-desk-grid">
               <section className="crm-desk-panel">
-                <header><strong>Открытые обращения</strong><span className="table-caption">{openCases.length}</span></header>
+                <header><strong>{tr('Открытые обращения', 'Open cases')}</strong><span className="table-caption">{openCases.length}</span></header>
                 <div className="crm-list">
                   {openCases.slice(0, 40).map((c) => (
                     <button
@@ -728,11 +728,11 @@ export default function CrmShell() {
                       </span>
                     </button>
                   ))}
-                  {openCases.length === 0 && <div className="muted" style={{ padding: 12 }}>Нет открытых обращений</div>}
+                  {openCases.length === 0 && <div className="muted" style={{ padding: 12 }}>{tr('Нет открытых обращений', 'No open cases')}</div>}
                 </div>
               </section>
               <section className="crm-desk-panel">
-                <header><strong>Последние диалоги</strong></header>
+                <header><strong>{tr('Последние диалоги', 'Recent threads')}</strong></header>
                 <div className="crm-list">
                   {threads.slice(0, 40).map((t) => (
                     <button
@@ -749,7 +749,7 @@ export default function CrmShell() {
                       {t.last_body && <span className="crm-preview">{t.last_body}</span>}
                     </button>
                   ))}
-                  {threads.length === 0 && <div className="muted" style={{ padding: 12 }}>Нет диалогов</div>}
+                  {threads.length === 0 && <div className="muted" style={{ padding: 12 }}>{tr('Нет диалогов', 'No threads')}</div>}
                 </div>
               </section>
             </div>
@@ -761,8 +761,8 @@ export default function CrmShell() {
             <div className="page-header" style={{ marginBottom: 12 }}>
               <div>
                 <div className="section-label">CRM</div>
-                <h1>Воронка заказов</h1>
-                <p>Заказы покупателей из контура «Компания» — без отдельного справочника лиц.</p>
+                <h1>{tr('Воронка заказов', 'Order pipeline')}</h1>
+                <p>{tr('Заказы покупателей из контура «Компания» — без отдельного справочника лиц.', 'Customer orders from Company scope — no separate party directory.')}</p>
               </div>
             </div>
             <div className="crm-pipeline-board">
@@ -787,7 +787,7 @@ export default function CrmShell() {
                               }
                             }}
                           >
-                            {row.counterparty_name || 'Без контрагента'}
+                            {row.counterparty_name || tr('Без контрагента', 'No counterparty')}
                           </button>
                         </div>
                         <div className="crm-pipeline-card-meta">
@@ -810,7 +810,7 @@ export default function CrmShell() {
                       </article>
                     ))}
                     {(byStatus[col.id] || []).length === 0 && (
-                      <div className="muted" style={{ padding: 8, fontSize: 13 }}>Пусто</div>
+                      <div className="muted" style={{ padding: 8, fontSize: 13 }}>{tr('Пусто', 'Empty')}</div>
                     )}
                   </div>
                 </section>
@@ -824,9 +824,9 @@ export default function CrmShell() {
             <div className="page-header" style={{ marginBottom: 12 }}>
               <div>
                 <div className="section-label">CRM</div>
-                <h1>Карточки контрагентов</h1>
+                <h1>{tr('Карточки контрагентов', 'Counterparty cards')}</h1>
                 <p>
-                  Один объект ERP — роли через связи: поставщик товаров, сотрудник, учётная запись Метрика:Клиент.
+                  {tr('Один объект ERP — роли через связи: поставщик товаров, сотрудник, учётная запись Метрика:Клиент.', 'One ERP object — roles via links: supplier, employee, Metrika:Client account.')}
                 </p>
               </div>
             </div>
@@ -834,7 +834,7 @@ export default function CrmShell() {
               <aside className="crm-list-pane">
                 <input
                   className="crm-search"
-                  placeholder="Поиск…"
+                  placeholder={tr('Поиск…', 'Search…')}
                   value={clientQ}
                   onChange={(e) => setClientQ(e.target.value)}
                 />
@@ -849,18 +849,18 @@ export default function CrmShell() {
                       <strong>{row.name}</strong>
                       <span className="subtext">
                         {KIND_RU[row.kind] || row.kind}
-                        {row.has_portal ? ' · Клиент' : ''}
-                        {row.supplier_id ? ' · Поставщик' : ''}
-                        {row.employee_id ? ' · Сотрудник' : ''}
+                        {row.has_portal ? tr(' · Клиент', ' · Client') : ''}
+                        {row.supplier_id ? tr(' · Поставщик', ' · Supplier') : ''}
+                        {row.employee_id ? tr(' · Сотрудник', ' · Employee') : ''}
                       </span>
                     </button>
                   ))}
-                  {clients.length === 0 && <div className="muted" style={{ padding: 12 }}>Нет записей</div>}
+                  {clients.length === 0 && <div className="muted" style={{ padding: 12 }}>{tr('Нет записей', 'No records')}</div>}
                 </div>
               </aside>
               <section className="crm-card-pane">
                 {!card ? (
-                  <div className="muted" style={{ padding: 24 }}>Выберите контрагента слева</div>
+                  <div className="muted" style={{ padding: 24 }}>{tr('Выберите контрагента слева', 'Select a counterparty on the left')}</div>
                 ) : (
                   <div className="crm-card">
                     <header className="crm-card-head">
@@ -868,7 +868,7 @@ export default function CrmShell() {
                         <h2>{card.name}</h2>
                         <p className="subtext">
                           {KIND_RU[card.kind] || card.kind}
-                          {card.inn ? ` · ИНН ${card.inn}` : ''}
+                          {card.inn ? ` · ${tr('ИНН', 'TIN')} ${card.inn}` : ''}
                         </p>
                       </div>
                       <div className="crm-card-actions">
@@ -880,26 +880,26 @@ export default function CrmShell() {
                             void loadThreads(selectedId);
                           }}
                         >
-                          К чату
+                          {tr('К чату', 'Open chat')}
                         </button>
                         <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void startThread()}>
-                          Новый диалог
+                          {tr('Новый диалог', 'New thread')}
                         </button>
                       </div>
                     </header>
                     <div className="crm-card-grid">
                       <div>
-                        <div className="section-label">Контакты</div>
+                        <div className="section-label">{tr('Контакты', 'Contacts')}</div>
                         <p>{card.contact_person || '—'}</p>
                         <p>{card.phone || '—'}</p>
                         <p>{card.email || '—'}</p>
                         <p>{card.address || '—'}</p>
                       </div>
                       <div>
-                        <div className="section-label">Связи метаданных</div>
-                        <p>Поставщик: {card.supplier_name || (card.supplier_id ? `#${card.supplier_id}` : '—')}</p>
-                        <p>Сотрудник: {card.employee_name || (card.employee_id ? `#${card.employee_id}` : '—')}</p>
-                        <p>Метрика:Клиент: {card.portal_user_id ? `user #${card.portal_user_id}` : 'не привязан'}</p>
+                        <div className="section-label">{tr('Связи метаданных', 'Metadata links')}</div>
+                        <p>{tr('Поставщик:', 'Supplier:')} {card.supplier_name || (card.supplier_id ? `#${card.supplier_id}` : '—')}</p>
+                        <p>{tr('Сотрудник:', 'Employee:')} {card.employee_name || (card.employee_id ? `#${card.employee_id}` : '—')}</p>
+                        <p>{tr('Метрика:Клиент:', 'Metrika:Client:')} {card.portal_user_id ? `user #${card.portal_user_id}` : tr('не привязан', 'not linked')}</p>
                         <button
                           type="button"
                           className="btn btn-secondary"
@@ -907,40 +907,40 @@ export default function CrmShell() {
                           disabled={busy}
                           onClick={() => { setTab('remote'); void loadRemote(); }}
                         >
-                          Токен / RemoteHttp
+                          {tr('Токен / RemoteHttp', 'Token / RemoteHttp')}
                         </button>
                       </div>
                     </div>
                     <div className="crm-card-sections">
                       <div>
-                        <div className="section-label">Заказы ({card.sales?.length || 0})</div>
+                        <div className="section-label">{tr('Заказы', 'Orders')} ({card.sales?.length || 0})</div>
                         <ul className="crm-mini-list">
                           {(card.sales || []).slice(0, 8).map((s: any) => (
                             <li key={s.id}>{s.order_no || s.id} · {s.status}</li>
                           ))}
-                          {!card.sales?.length && <li className="muted">Нет</li>}
+                          {!card.sales?.length && <li className="muted">{tr('Нет', 'None')}</li>}
                         </ul>
                       </div>
                       <div>
-                        <div className="section-label">Закупки ({card.purchase_orders?.length || 0})</div>
+                        <div className="section-label">{tr('Закупки', 'Purchases')} ({card.purchase_orders?.length || 0})</div>
                         <ul className="crm-mini-list">
                           {(card.purchase_orders || []).slice(0, 8).map((p: any) => (
                             <li key={p.id}>{p.order_no || p.id} · {p.status}</li>
                           ))}
-                          {!card.purchase_orders?.length && <li className="muted">Нет</li>}
+                          {!card.purchase_orders?.length && <li className="muted">{tr('Нет', 'None')}</li>}
                         </ul>
                       </div>
                       <div>
-                        <div className="section-label">Поставки ({card.shipments?.length || 0})</div>
+                        <div className="section-label">{tr('Поставки', 'Shipments')} ({card.shipments?.length || 0})</div>
                         <ul className="crm-mini-list">
                           {(card.shipments || []).slice(0, 8).map((s: any) => (
                             <li key={s.id}>{s.order_no} · {s.status}{s.note ? ` · ${s.note}` : ''}</li>
                           ))}
-                          {!card.shipments?.length && <li className="muted">Нет</li>}
+                          {!card.shipments?.length && <li className="muted">{tr('Нет', 'None')}</li>}
                         </ul>
                       </div>
                       <div>
-                        <div className="section-label">Диалоги ({card.threads?.length || 0})</div>
+                        <div className="section-label">{tr('Диалоги', 'Threads')} ({card.threads?.length || 0})</div>
                         <ul className="crm-mini-list">
                           {(card.threads || []).slice(0, 8).map((t: any) => (
                             <li key={t.id}>
@@ -950,7 +950,7 @@ export default function CrmShell() {
                               <span className="muted"> · {t.status}</span>
                             </li>
                           ))}
-                          {!card.threads?.length && <li className="muted">Нет</li>}
+                          {!card.threads?.length && <li className="muted">{tr('Нет', 'None')}</li>}
                         </ul>
                       </div>
                     </div>
@@ -976,26 +976,26 @@ export default function CrmShell() {
               <aside className="crm-list-pane">
                 <div className="crm-chat-new">
                   <div className="crm-filter-row">
-                    <button type="button" className={`btn ${threadFilter === 'open' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setThreadFilter('open')}>Открытые</button>
-                    <button type="button" className={`btn ${threadFilter === 'all' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setThreadFilter('all')}>Все</button>
-                    <button type="button" className={`btn ${threadFilter === 'mine' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setThreadFilter('mine')}>Мои</button>
+                    <button type="button" className={`btn ${threadFilter === 'open' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setThreadFilter('open')}>{tr('Открытые', 'Open')}</button>
+                    <button type="button" className={`btn ${threadFilter === 'all' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setThreadFilter('all')}>{tr('Все', 'All')}</button>
+                    <button type="button" className={`btn ${threadFilter === 'mine' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setThreadFilter('mine')}>{tr('Мои', 'Mine')}</button>
                   </div>
                   <select
                     value={selectedId || ''}
                     onChange={(e) => setSelectedId(e.target.value ? Number(e.target.value) : null)}
                   >
-                    <option value="">Все контрагенты…</option>
+                    <option value="">{tr('Все контрагенты…', 'All counterparties…')}</option>
                     {clients.map((c) => (
                       <option key={c.id} value={c.id}>{c.name}</option>
                     ))}
                   </select>
                   <input
-                    placeholder="Тема диалога"
+                    placeholder={tr('Тема диалога', 'Thread subject')}
                     value={newSubject}
                     onChange={(e) => setNewSubject(e.target.value)}
                   />
                   <button type="button" className="btn btn-primary" disabled={busy || !selectedId} onClick={() => void startThread()}>
-                    Новый диалог
+                    {tr('Новый диалог', 'New thread')}
                   </button>
                 </div>
                 <div className="crm-list">
@@ -1011,13 +1011,13 @@ export default function CrmShell() {
                       {t.last_body && <span className="crm-preview">{t.last_body}</span>}
                     </button>
                   ))}
-                  {threads.length === 0 && <div className="muted" style={{ padding: 12 }}>Нет диалогов</div>}
+                  {threads.length === 0 && <div className="muted" style={{ padding: 12 }}>{tr('Нет диалогов', 'No threads')}</div>}
                 </div>
               </aside>
 
               <section className="crm-chat-pane">
                 {!thread ? (
-                  <div className="muted" style={{ padding: 24 }}>Выберите или создайте диалог</div>
+                  <div className="muted" style={{ padding: 24 }}>{tr('Выберите или создайте диалог', 'Select or create a thread')}</div>
                 ) : (
                   <>
                     <header className="crm-chat-head">
@@ -1025,18 +1025,18 @@ export default function CrmShell() {
                         <strong>{thread.subject}</strong>
                         <div className="subtext">
                           {thread.counterparty_name} · {thread.status}
-                          {thread.case ? ` · обращение #${thread.case.id} (${CASE_STATUS_RU[thread.case.status] || thread.case.status})` : ''}
+                          {thread.case ? ` · ${tr('обращение', 'case')} #${thread.case.id} (${CASE_STATUS_RU[thread.case.status] || thread.case.status})` : ''}
                         </div>
                       </div>
                       <div className="crm-card-actions">
                         {thread.status !== 'closed' && (
                           <button type="button" className="btn btn-secondary" onClick={() => void (window as any).api.setCrmThreadStatus?.(thread.id, 'closed').then((t: any) => { setThread(t); void loadThreads(selectedId); })}>
-                            Закрыть
+                            {tr('Закрыть', 'Close')}
                           </button>
                         )}
                         {thread.status === 'closed' && (
                           <button type="button" className="btn btn-secondary" onClick={() => void (window as any).api.setCrmThreadStatus?.(thread.id, 'open').then((t: any) => { setThread(t); void loadThreads(selectedId); })}>
-                            Открыть снова
+                            {tr('Открыть снова', 'Reopen')}
                           </button>
                         )}
                       </div>
@@ -1045,7 +1045,7 @@ export default function CrmShell() {
                       {(thread.messages || []).map((m: any) => (
                         <div key={m.id} className={`crm-msg crm-msg-${m.author_kind}${m.is_internal ? ' is-internal' : ''}`}>
                           <div className="crm-msg-meta">
-                            <strong>{m.author_name || m.author_kind}{m.is_internal ? ' · внутр.' : ''}</strong>
+                            <strong>{m.author_name || m.author_kind}{m.is_internal ? tr(' · внутр.', ' · internal') : ''}</strong>
                             <span>{m.created_at}</span>
                           </div>
                           <div className="crm-msg-body">{m.body}</div>
@@ -1071,7 +1071,7 @@ export default function CrmShell() {
                         rows={3}
                         value={chatBody}
                         onChange={(e) => setChatBody(e.target.value)}
-                        placeholder="Ответ оператора…"
+                        placeholder={tr('Ответ оператора…', 'Operator reply…')}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                             e.preventDefault();
@@ -1081,10 +1081,10 @@ export default function CrmShell() {
                       />
                       <div className="crm-compose-actions">
                         <button type="button" className="btn btn-primary" disabled={busy || !chatBody.trim()} onClick={() => void sendMessage()}>
-                          Ответить
+                          {tr('Ответить', 'Reply')}
                         </button>
                         <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void attachToThread()}>
-                          Вложение
+                          {tr('Вложение', 'Attachment')}
                         </button>
                         <span className="muted" style={{ fontSize: 12 }}>Ctrl+Enter</span>
                       </div>
@@ -1103,20 +1103,15 @@ export default function CrmShell() {
             <div className="page-header" style={{ marginBottom: 12 }}>
               <div>
                 <div className="section-label">CRM</div>
-                <h1>Режимы операторов</h1>
-                <p>Доступность сотрудника (на линии / перерыв) — отдельно от статуса обращения.</p>
+                <h1>{tr('Режимы операторов', 'Operator modes')}</h1>
+                <p>{tr('Доступность сотрудника (на линии / перерыв) — отдельно от статуса обращения.', 'Staff availability (available / break) — separate from case status.')}</p>
               </div>
             </div>
             <div className="crm-mode-current">
-              <span>Ваш режим:</span>
+              <span>{tr('Ваш режим:', 'Your mode:')}</span>
               <strong>{opMode?.label || '—'}</strong>
               <div className="crm-mode-buttons">
-                {(modeMeta.length ? modeMeta : [
-                  { id: 'available', label: 'На линии' },
-                  { id: 'busy', label: 'Занят' },
-                  { id: 'break', label: 'Перерыв' },
-                  { id: 'offline', label: 'Не в сети' },
-                ]).map((m) => (
+                {(modeMeta.length ? modeMeta : DEFAULT_OP_MODES).map((m) => (
                   <button
                     key={m.id}
                     type="button"
@@ -1131,10 +1126,10 @@ export default function CrmShell() {
             <table className="data-table" style={{ marginTop: 16 }}>
               <thead>
                 <tr>
-                  <th>Пользователь</th>
-                  <th>Режим</th>
-                  <th>С</th>
-                  <th>Заметка</th>
+                  <th>{tr('Пользователь', 'User')}</th>
+                  <th>{tr('Режим', 'Mode')}</th>
+                  <th>{tr('С', 'Since')}</th>
+                  <th>{tr('Заметка', 'Note')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1147,7 +1142,7 @@ export default function CrmShell() {
                   </tr>
                 ))}
                 {allModes.length === 0 && (
-                  <tr><td colSpan={4} className="muted">Пока никто не отмечался</td></tr>
+                  <tr><td colSpan={4} className="muted">{tr('Пока никто не отмечался', 'No one checked in yet')}</td></tr>
                 )}
               </tbody>
             </table>
@@ -1176,9 +1171,9 @@ export default function CrmShell() {
           <div style={{ padding: '8px 4px 24px' }}>
             <div className="page-header">
               <div>
-                <div className="section-label">Организация</div>
-                <h1>Справочники (орг. сторона)</h1>
-                <p>Виды цен и направления — те же объекты, что в разделе «Компания» основного окна.</p>
+                <div className="section-label">{tr('Организация', 'Organization')}</div>
+                <h1>{tr('Справочники (орг. сторона)', 'Directories (org side)')}</h1>
+                <p>{tr('Виды цен и направления — те же объекты, что в разделе «Компания» основного окна.', 'Price types and directions — same objects as Company in the main window.')}</p>
               </div>
             </div>
             <CompanyUnfPage
@@ -1195,24 +1190,24 @@ export default function CrmShell() {
           <div style={{ padding: '8px 4px 24px', maxWidth: 820 }}>
             <div className="page-header" style={{ marginBottom: 16 }}>
               <div>
-                <div className="section-label">Метрика:Клиент</div>
+                <div className="section-label">{tr('Метрика:Клиент', 'Metrika:Client')}</div>
                 <h1>RemoteHttp</h1>
                 <p>
-                  HTTP-мост для клиента на другом устройстве. SQLite не шарится — только Bearer portal-токен.
+                  {tr('HTTP-мост для клиента на другом устройстве. SQLite не шарится — только Bearer portal-токен.', 'HTTP bridge for a client on another device. SQLite is not shared — Bearer portal token only.')}
                 </p>
               </div>
             </div>
             <div className="crm-card-grid" style={{ marginBottom: 20 }}>
               <div>
-                <div className="section-label">Статус моста</div>
-                <p>{remoteStatus?.listening ? 'Слушает' : 'Выключен'}</p>
+                <div className="section-label">{tr('Статус моста', 'Bridge status')}</div>
+                <p>{remoteStatus?.listening ? tr('Слушает', 'Listening') : tr('Выключен', 'Off')}</p>
                 <p className="muted" style={{ fontSize: 13 }}>{remoteStatus?.note}</p>
                 {(remoteStatus?.urls || []).map((u: string) => (
                   <p key={u} style={{ fontFamily: 'ui-monospace, monospace', fontSize: 13 }}>{u}</p>
                 ))}
               </div>
               <div>
-                <div className="section-label">Порт</div>
+                <div className="section-label">{tr('Порт', 'Port')}</div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <input
                     style={{ width: 100 }}
@@ -1221,26 +1216,26 @@ export default function CrmShell() {
                     inputMode="numeric"
                   />
                   <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void saveRemotePort()}>
-                    Сохранить
+                    {tr('Сохранить', 'Save')}
                   </button>
                   {!remoteStatus?.listening ? (
                     <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void startRemote()}>
-                      Запустить
+                      {tr('Запустить', 'Start')}
                     </button>
                   ) : (
                     <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void stopRemote()}>
-                      Остановить
+                      {tr('Остановить', 'Stop')}
                     </button>
                   )}
-                  <button type="button" className="btn btn-secondary" onClick={() => void loadRemote()}>Обновить</button>
+                  <button type="button" className="btn btn-secondary" onClick={() => void loadRemote()}>{tr('Обновить', 'Refresh')}</button>
                 </div>
               </div>
             </div>
 
             <div className="page-header" style={{ marginBottom: 12 }}>
               <div>
-                <div className="section-label">Portal-токены</div>
-                <h2 style={{ fontSize: 18, margin: 0 }}>Выдача доступа клиенту</h2>
+                <div className="section-label">{tr('Portal-токены', 'Portal tokens')}</div>
+                <h2 style={{ fontSize: 18, margin: 0 }}>{tr('Выдача доступа клиенту', 'Issue client access')}</h2>
               </div>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12, alignItems: 'center' }}>
@@ -1248,34 +1243,34 @@ export default function CrmShell() {
                 value={selectedId || ''}
                 onChange={(e) => setSelectedId(e.target.value ? Number(e.target.value) : null)}
               >
-                <option value="">Контрагент…</option>
+                <option value="">{tr('Контрагент…', 'Counterparty…')}</option>
                 {clients.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
               <input
-                placeholder="Метка токена"
+                placeholder={tr('Метка токена', 'Token label')}
                 value={tokenLabel}
                 onChange={(e) => setTokenLabel(e.target.value)}
                 style={{ minWidth: 160 }}
               />
               <button type="button" className="btn btn-primary" disabled={busy || !selectedId} onClick={() => void issueToken()}>
-                Выдать токен
+                {tr('Выдать токен', 'Issue token')}
               </button>
             </div>
             {issuedToken && (
               <div className="notice-bar" role="status" style={{ marginBottom: 12 }}>
-                Новый токен (сохраните сейчас): <code style={{ userSelect: 'all' }}>{issuedToken}</code>
+                {tr('Новый токен (сохраните сейчас):', 'New token (save now):')} <code style={{ userSelect: 'all' }}>{issuedToken}</code>
               </div>
             )}
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Префикс</th>
-                  <th>Контрагент</th>
-                  <th>Метка</th>
-                  <th>Создан</th>
-                  <th>Статус</th>
+                  <th>{tr('Префикс', 'Prefix')}</th>
+                  <th>{tr('Контрагент', 'Counterparty')}</th>
+                  <th>{tr('Метка', 'Label')}</th>
+                  <th>{tr('Создан', 'Created')}</th>
+                  <th>{tr('Статус', 'Status')}</th>
                   <th />
                 </tr>
               </thead>
@@ -1286,18 +1281,18 @@ export default function CrmShell() {
                     <td>{t.counterparty_name}</td>
                     <td>{t.label || '—'}</td>
                     <td>{t.created_at}</td>
-                    <td>{t.revoked_at ? 'отозван' : 'активен'}</td>
+                    <td>{t.revoked_at ? tr('отозван', 'revoked') : tr('активен', 'active')}</td>
                     <td>
                       {!t.revoked_at && (
                         <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void revokeToken(t.id)}>
-                          Отозвать
+                          {tr('Отозвать', 'Revoke')}
                         </button>
                       )}
                     </td>
                   </tr>
                 ))}
                 {!portalTokens.length && (
-                  <tr><td colSpan={6} className="muted">Нет токенов</td></tr>
+                  <tr><td colSpan={6} className="muted">{tr('Нет токенов', 'No tokens')}</td></tr>
                 )}
               </tbody>
             </table>

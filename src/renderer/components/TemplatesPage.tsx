@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import CategoryPicker from './CategoryPicker';
+import { useI18n } from '../i18n';
 
 export default function TemplatesPage({ refreshToken }: { refreshToken: number }) {
+  const { tr } = useI18n();
   const [templates, setTemplates] = useState<any[]>([]);
   const [editId, setEditId] = useState<number | null>(null);
   const [form, setForm] = useState({ name: '', category: '', sku_prefix: '', min_stock: 0, description: '' });
@@ -42,18 +44,18 @@ export default function TemplatesPage({ refreshToken }: { refreshToken: number }
       resetForm();
       await load();
     } catch (e: any) {
-      setError(e?.message || 'Не удалось сохранить шаблон');
+      setError(e?.message || tr('Не удалось сохранить шаблон', 'Could not save template'));
     }
   }
 
   async function remove(template: any) {
-    if (!window.confirm(`Удалить шаблон «${template.name}»?`)) return;
+    if (!window.confirm(tr(`Удалить шаблон «${template.name}»?`, `Delete template "${template.name}"?`))) return;
     try {
       await (window as any).api.deleteTemplate(template.id);
       if (editId === template.id) resetForm();
       await load();
     } catch (e: any) {
-      setError(e?.message || 'Не удалось удалить шаблон');
+      setError(e?.message || tr('Не удалось удалить шаблон', 'Could not delete template'));
     }
   }
 
@@ -61,36 +63,42 @@ export default function TemplatesPage({ refreshToken }: { refreshToken: number }
     <>
       <div className="page-header">
         <div>
-          <div className="section-label">Быстрая регистрация</div>
-          <h1>Шаблоны товаров</h1>
-          <p>Типовые параметры для быстрой регистрации. Можно создавать, изменять и удалять.</p>
+          <div className="section-label">{tr('Быстрая регистрация', 'Quick registration')}</div>
+          <h1>{tr('Шаблоны товаров', 'Item templates')}</h1>
+          <p>{tr('Типовые параметры для быстрой регистрации. Можно создавать, изменять и удалять.', 'Preset defaults for quick item registration. Create, edit and remove.')}</p>
         </div>
       </div>
       {error && <div className="form-error page-error">{error}</div>}
       <section className="card template-form">
-        <div className="section-label">{editId ? 'Редактирование шаблона' : 'Новый шаблон'}</div>
+        <div className="section-label">{editId ? tr('Редактирование шаблона', 'Edit template') : tr('Новый шаблон', 'New template')}</div>
         <form className="form-grid" onSubmit={save}>
-          <label>Название шаблона<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
+          <label>{tr('Название шаблона', 'Template name')}<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
           <CategoryPicker value={form.category} onChange={(category) => setForm({ ...form, category })} />
-          <label>Префикс артикула<input value={form.sku_prefix} onChange={(event) => setForm({ ...form, sku_prefix: event.target.value })} /></label>
-          <label>Минимальный остаток<input type="number" min="0" value={form.min_stock} onChange={(event) => setForm({ ...form, min_stock: Number(event.target.value) })} /></label>
-          <label className="field-wide">Описание<textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+          <label>{tr('Префикс артикула', 'SKU prefix')}<input value={form.sku_prefix} onChange={(event) => setForm({ ...form, sku_prefix: event.target.value })} /></label>
+          <label>{tr('Минимальный остаток', 'Minimum stock')}<input type="number" min="0" value={form.min_stock} onChange={(event) => setForm({ ...form, min_stock: Number(event.target.value) })} /></label>
+          <label className="field-wide">{tr('Описание', 'Description')}<textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
           <div className="modal-actions" style={{ gridColumn: '1 / -1' }}>
-            {editId && <button type="button" className="btn btn-secondary" onClick={resetForm}>Отмена</button>}
-            <button className="btn btn-primary" type="submit">{editId ? 'Сохранить изменения' : 'Создать шаблон'}</button>
+            {editId && <button type="button" className="btn btn-secondary" onClick={resetForm}>{tr('Отмена', 'Cancel')}</button>}
+            <button className="btn btn-primary" type="submit">{editId ? tr('Сохранить изменения', 'Save changes') : tr('Создать шаблон', 'Create template')}</button>
           </div>
         </form>
       </section>
       <div className="template-grid">
         {templates.map((template) => (
           <article className={`card template-card ${editId === template.id ? 'row-selected' : ''}`} key={template.id}>
-            <div className="section-label">Шаблон</div>
+            <div className="section-label">{tr('Шаблон', 'Template')}</div>
             <h2>{template.name}</h2>
-            <p>{template.description || 'Без описания'}</p>
-            <span>{template.category || 'Категория не задана'} · префикс {template.sku_prefix || '—'} · минимум {template.min_stock}</span>
+            <p>{template.description || tr('Без описания', 'No description')}</p>
+            <span>
+              {template.category || tr('Категория не задана', 'No category')}
+              {' · '}
+              {tr('префикс', 'prefix')} {template.sku_prefix || '—'}
+              {' · '}
+              {tr('минимум', 'min')} {template.min_stock}
+            </span>
             <div className="row-actions" style={{ marginTop: 12 }}>
-              <button type="button" className="btn btn-secondary" onClick={() => startEdit(template)}>Изменить</button>
-              <button type="button" className="btn btn-danger" onClick={() => remove(template)}>Удалить</button>
+              <button type="button" className="btn btn-secondary" onClick={() => startEdit(template)}>{tr('Изменить', 'Edit')}</button>
+              <button type="button" className="btn btn-danger" onClick={() => remove(template)}>{tr('Удалить', 'Delete')}</button>
             </div>
           </article>
         ))}

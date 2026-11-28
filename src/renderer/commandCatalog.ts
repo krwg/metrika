@@ -4,8 +4,10 @@ import { can, canOpenPage, type PermKey } from './permissions';
 export type AppCommand = {
   id: string;
   label: string;
+  labelEn: string;
   aliases: string[];
   hint: string;
+  hintEn: string;
   page: Page;
   
   inventoryTab?: 'cell' | 'free' | 'ops';
@@ -16,40 +18,48 @@ export type AppCommand = {
 
 
 export const APP_COMMANDS: AppCommand[] = [
-  { id: 'cmd-receipt', label: 'Приход', aliases: ['оприходование', 'приемка', 'приход товара'], hint: 'Оприходовать на склад', page: 'inventory', inventoryTab: 'cell', perm: 'inventory' },
-  { id: 'cmd-issue', label: 'Расход', aliases: ['списать', 'выдача', 'отгрузка'], hint: 'Списать со склада', page: 'inventory', inventoryTab: 'cell', perm: 'inventory' },
-  { id: 'cmd-audit', label: 'Ревизия', aliases: ['инвентаризация', 'пересчёт', 'пересчет', 'аудит'], hint: 'Пересчёт ячейки', page: 'inventory', inventoryTab: 'cell', perm: 'inventory' },
-  { id: 'cmd-stocktake', label: 'Быстрая инвентаризация', aliases: ['стоктейк', 'свободное сканирование'], hint: 'Скан без ячейки', page: 'inventory', inventoryTab: 'free', perm: 'inventory' },
-  { id: 'cmd-writeoff', label: 'Списание', aliases: ['writeoff', 'списать акт', 'акт списания'], hint: 'Складской акт списания', page: 'inventory', inventoryTab: 'ops', stockOp: 'writeoff', perm: 'inventory' },
-  { id: 'cmd-surplus', label: 'Оприходование излишков', aliases: ['излишки', 'surplus'], hint: 'Акт излишков', page: 'inventory', inventoryTab: 'ops', stockOp: 'surplus', perm: 'inventory' },
-  { id: 'cmd-regrade', label: 'Пересортица', aliases: ['regrade', 'замена товара'], hint: 'Один товар → другой', page: 'inventory', inventoryTab: 'ops', stockOp: 'regrade', perm: 'inventory' },
-  { id: 'cmd-assemble', label: 'Комплектация', aliases: ['сборка комплекта', 'assemble', 'набор'], hint: 'Компоненты → комплект', page: 'inventory', inventoryTab: 'ops', stockOp: 'assemble', perm: 'inventory' },
-  { id: 'cmd-disassemble', label: 'Разукомплектация', aliases: ['writeoff', 'списать акт', 'разборка'], hint: 'Комплект → компоненты', page: 'inventory', inventoryTab: 'ops', stockOp: 'disassemble', perm: 'inventory' },
-  { id: 'cmd-items', label: 'Товары', aliases: ['каталог', 'номенклатура'], hint: 'Каталог товаров', page: 'items', perm: 'items_view' },
-  { id: 'cmd-locations', label: 'Хранение', aliases: ['ячейки', 'адреса', 'склады'], hint: 'Карта склада', page: 'locations', perm: 'inventory' },
-  { id: 'cmd-projects', label: 'Проекты', aliases: ['заказ-наряд', 'сборка'], hint: 'Резервы и сборка', page: 'projects', perm: 'projects' },
-  { id: 'cmd-reserves', label: 'Регистр резервов', aliases: ['резервы', 'резерв', 'удержание'], hint: 'Удерживаемый остаток', page: 'reserves', perm: 'projects' },
-  { id: 'cmd-tsd', label: 'Терминал сбора', aliases: ['тсд', 'сканер заданий'], hint: 'Задания ТСД', page: 'tsd', perm: 'projects' },
-  { id: 'cmd-purchases', label: 'Закупки', aliases: ['заказ поставщику', 'po'], hint: 'Заказы и приёмка', page: 'purchases', perm: 'purchases' },
-  { id: 'cmd-repl', label: 'Пополнение', aliases: ['заказать', 'минимум'], hint: 'Что нужно заказать', page: 'replenishment', perm: 'replenishment' },
-  { id: 'cmd-history', label: 'История', aliases: ['движения', 'ledger'], hint: 'Журнал движений', page: 'history', perm: 'history_view' },
-  { id: 'cmd-documents', label: 'Журнал документов', aliases: ['документы', 'реестр'], hint: 'Документы организации', page: 'documents', perm: 'documents' },
-  { id: 'cmd-dashboard', label: 'Обзор', aliases: ['главная', 'рабочий стол'], hint: 'Стартовая страница', page: 'dashboard' },
-  { id: 'cmd-categories', label: 'Категории', aliases: ['группы', 'дерево'], hint: 'Иерархия категорий', page: 'categories', perm: 'items_view' },
-  { id: 'cmd-units', label: 'Единицы', aliases: ['ед изм', 'uom'], hint: 'Справочник единиц', page: 'units', perm: 'items_view' },
-  { id: 'cmd-quality', label: 'Центр качества', aliases: ['health', 'дубли', 'здоровье'], hint: 'Health score и проблемы данных', page: 'quality' },
-  { id: 'cmd-settings', label: 'Настройки', aliases: ['параметры', 'серии'], hint: 'Настройки организации', page: 'settings' },
-  { id: 'cmd-audit', label: 'Журнал действий', aliases: ['аудит', 'логи'], hint: 'Кто что менял', page: 'audit' },
-  { id: 'cmd-abc', label: 'Аналитика', aliases: ['abc', 'kpi'], hint: 'ABC и показатели', page: 'abc' },
-  { id: 'cmd-info', label: 'Справка', aliases: ['база знаний', 'help'], hint: 'Процедуры и FAQ', page: 'info' },
+  { id: 'cmd-receipt', label: 'Приход', labelEn: 'Receipt', aliases: ['оприходование', 'приемка', 'приход товара'], hint: 'Оприходовать на склад', hintEn: 'Receive to warehouse', page: 'inventory', inventoryTab: 'cell', perm: 'inventory' },
+  { id: 'cmd-issue', label: 'Расход', labelEn: 'Issue', aliases: ['списать', 'выдача', 'отгрузка'], hint: 'Списать со склада', hintEn: 'Issue from warehouse', page: 'inventory', inventoryTab: 'cell', perm: 'inventory' },
+  { id: 'cmd-audit', label: 'Ревизия', labelEn: 'Stocktake', aliases: ['инвентаризация', 'пересчёт', 'пересчет', 'аудит'], hint: 'Пересчёт ячейки', hintEn: 'Recount a bin', page: 'inventory', inventoryTab: 'cell', perm: 'inventory' },
+  { id: 'cmd-stocktake', label: 'Быстрая инвентаризация', labelEn: 'Quick stocktake', aliases: ['стоктейк', 'свободное сканирование'], hint: 'Скан без ячейки', hintEn: 'Scan without bin', page: 'inventory', inventoryTab: 'free', perm: 'inventory' },
+  { id: 'cmd-writeoff', label: 'Списание', labelEn: 'Write-off', aliases: ['writeoff', 'списать акт', 'акт списания'], hint: 'Складской акт списания', hintEn: 'Warehouse write-off', page: 'inventory', inventoryTab: 'ops', stockOp: 'writeoff', perm: 'inventory' },
+  { id: 'cmd-surplus', label: 'Оприходование излишков', labelEn: 'Surplus receipt', aliases: ['излишки', 'surplus'], hint: 'Акт излишков', hintEn: 'Surplus act', page: 'inventory', inventoryTab: 'ops', stockOp: 'surplus', perm: 'inventory' },
+  { id: 'cmd-regrade', label: 'Пересортица', labelEn: 'Regrade', aliases: ['regrade', 'замена товара'], hint: 'Один товар → другой', hintEn: 'One item → another', page: 'inventory', inventoryTab: 'ops', stockOp: 'regrade', perm: 'inventory' },
+  { id: 'cmd-assemble', label: 'Комплектация', labelEn: 'Assembly', aliases: ['сборка комплекта', 'assemble', 'набор'], hint: 'Компоненты → комплект', hintEn: 'Components → kit', page: 'inventory', inventoryTab: 'ops', stockOp: 'assemble', perm: 'inventory' },
+  { id: 'cmd-disassemble', label: 'Разукомплектация', labelEn: 'Disassembly', aliases: ['writeoff', 'списать акт', 'разборка'], hint: 'Комплект → компоненты', hintEn: 'Kit → components', page: 'inventory', inventoryTab: 'ops', stockOp: 'disassemble', perm: 'inventory' },
+  { id: 'cmd-items', label: 'Товары', labelEn: 'Items', aliases: ['каталог', 'номенклатура'], hint: 'Каталог товаров', hintEn: 'Item catalog', page: 'items', perm: 'items_view' },
+  { id: 'cmd-locations', label: 'Хранение', labelEn: 'Storage', aliases: ['ячейки', 'адреса', 'склады'], hint: 'Карта склада', hintEn: 'Warehouse map', page: 'locations', perm: 'inventory' },
+  { id: 'cmd-projects', label: 'Проекты', labelEn: 'Projects', aliases: ['заказ-наряд', 'сборка'], hint: 'Резервы и сборка', hintEn: 'Reserves and assembly', page: 'projects', perm: 'projects' },
+  { id: 'cmd-reserves', label: 'Регистр резервов', labelEn: 'Reserves register', aliases: ['резервы', 'резерв', 'удержание'], hint: 'Удерживаемый остаток', hintEn: 'Held stock', page: 'reserves', perm: 'projects' },
+  { id: 'cmd-tsd', label: 'Терминал сбора', labelEn: 'Picking terminal', aliases: ['тсд', 'сканер заданий'], hint: 'Задания ТСД', hintEn: 'Handheld tasks', page: 'tsd', perm: 'projects' },
+  { id: 'cmd-purchases', label: 'Закупки', labelEn: 'Purchasing', aliases: ['заказ поставщику', 'po'], hint: 'Заказы и приёмка', hintEn: 'POs and receiving', page: 'purchases', perm: 'purchases' },
+  { id: 'cmd-repl', label: 'Пополнение', labelEn: 'Replenishment', aliases: ['заказать', 'минимум'], hint: 'Что нужно заказать', hintEn: 'What to order', page: 'replenishment', perm: 'replenishment' },
+  { id: 'cmd-history', label: 'История', labelEn: 'History', aliases: ['движения', 'ledger'], hint: 'Журнал движений', hintEn: 'Movement journal', page: 'history', perm: 'history_view' },
+  { id: 'cmd-documents', label: 'Журнал документов', labelEn: 'Document journal', aliases: ['документы', 'реестр'], hint: 'Документы организации', hintEn: 'Organization documents', page: 'documents', perm: 'documents' },
+  { id: 'cmd-dashboard', label: 'Обзор', labelEn: 'Overview', aliases: ['главная', 'рабочий стол'], hint: 'Стартовая страница', hintEn: 'Start page', page: 'dashboard' },
+  { id: 'cmd-categories', label: 'Категории', labelEn: 'Categories', aliases: ['группы', 'дерево'], hint: 'Иерархия категорий', hintEn: 'Category tree', page: 'categories', perm: 'items_view' },
+  { id: 'cmd-units', label: 'Единицы', labelEn: 'Units', aliases: ['ед изм', 'uom'], hint: 'Справочник единиц', hintEn: 'Units directory', page: 'units', perm: 'items_view' },
+  { id: 'cmd-quality', label: 'Центр качества', labelEn: 'Quality center', aliases: ['health', 'дубли', 'здоровье'], hint: 'Health score и проблемы данных', hintEn: 'Health score and data issues', page: 'quality' },
+  { id: 'cmd-settings', label: 'Настройки', labelEn: 'Settings', aliases: ['параметры', 'серии'], hint: 'Настройки организации', hintEn: 'Organization settings', page: 'settings' },
+  { id: 'cmd-audit', label: 'Журнал действий', labelEn: 'Activity log', aliases: ['аудит', 'логи'], hint: 'Кто что менял', hintEn: 'Who changed what', page: 'audit' },
+  { id: 'cmd-abc', label: 'Аналитика', labelEn: 'Analytics', aliases: ['abc', 'kpi'], hint: 'ABC и показатели', hintEn: 'ABC and KPIs', page: 'abc' },
+  { id: 'cmd-info', label: 'Справка', labelEn: 'Help', aliases: ['база знаний', 'help'], hint: 'Процедуры и FAQ', hintEn: 'Procedures and FAQ', page: 'info' },
 ];
 
 export type SearchHit =
   | { kind: 'command'; command: AppCommand }
   | { kind: 'item'; item: any };
 
+export function commandLabel(cmd: AppCommand, locale: 'ru' | 'en') {
+  return locale === 'en' ? cmd.labelEn : cmd.label;
+}
+
+export function commandHint(cmd: AppCommand, locale: 'ru' | 'en') {
+  return locale === 'en' ? cmd.hintEn : cmd.hint;
+}
+
 function matchCommand(cmd: AppCommand, q: string): boolean {
-  const hay = [cmd.label, cmd.hint, ...cmd.aliases].join(' ').toLowerCase();
+  const hay = [cmd.label, cmd.labelEn, cmd.hint, cmd.hintEn, ...cmd.aliases].join(' ').toLowerCase();
   return hay.includes(q);
 }
 

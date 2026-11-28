@@ -1,8 +1,8 @@
 import { type ReactNode } from 'react';
 import { resolvePageTitle, type Page, type WorkspaceTab } from './WorkspaceChrome';
 
-export function makeTab(page: Page, titleOverride?: string): WorkspaceTab {
-  return { id: page, page, title: titleOverride || resolvePageTitle(page) };
+export function makeTab(page: Page, titleOverride?: string, tFn?: (key: string) => string): WorkspaceTab {
+  return { id: page, page, title: titleOverride || resolvePageTitle(page, undefined, tFn) };
 }
 
 export function PagePane({

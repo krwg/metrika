@@ -3,6 +3,7 @@ import ItemPickerDialog from './ItemPickerDialog';
 import DateField from './DateField';
 import LocationPicker from './LocationPicker';
 import { useCurrency } from '../currency';
+import { useI18n } from '../i18n';
 
 type OrderForm = {
   name: string;
@@ -31,24 +32,6 @@ function isOverdue(project: any) {
   return String(project.due_date) < new Date().toISOString().slice(0, 10);
 }
 
-const STATUS_LABEL: Record<string, string> = {
-  draft: 'Черновик',
-  reserved: 'Зарезервирован',
-  picking: 'Комплектация',
-  picked: 'Скомплектован',
-  assembly: 'Сборка',
-  consumed: 'Списан',
-  finished: 'Завершен',
-  completed: 'Завершен',
-};
-
-const PRIORITY_LABEL: Record<string, string> = {
-  low: 'Низкий',
-  normal: 'Обычный',
-  high: 'Высокий',
-  urgent: 'Срочный',
-};
-
 const STATUS_BADGE: Record<string, string> = {
   'В наличии': 'in',
   'Отсутствует': 'out',
@@ -69,6 +52,32 @@ export default function ProjectsPage({
   focusProjectId?: number | null;
   onFocusConsumed?: () => void;
 }) {
+  const { tr, locale } = useI18n();
+  const numberLocale = locale === 'en' ? 'en-US' : 'ru-RU';
+  const STATUS_LABEL = useMemo(() => ({
+    draft: tr('Черновик', 'Draft'),
+    reserved: tr('Зарезервирован', 'Reserved'),
+    picking: tr('Комплектация', 'Picking'),
+    picked: tr('Скомплектован', 'Picked'),
+    assembly: tr('Сборка', 'Assembly'),
+    consumed: tr('Списан', 'Issued'),
+    finished: tr('Завершен', 'Finished'),
+    completed: tr('Завершен', 'Finished'),
+  }), [tr, locale]);
+  const PRIORITY_LABEL = useMemo(() => ({
+    low: tr('Низкий', 'Low'),
+    normal: tr('Обычный', 'Normal'),
+    high: tr('Высокий', 'High'),
+    urgent: tr('Срочный', 'Urgent'),
+  }), [tr, locale]);
+  const COMPONENT_STATUS_LABEL = useMemo(() => ({
+    'В наличии': tr('В наличии', 'In stock'),
+    'Отсутствует': tr('Отсутствует', 'Missing'),
+    'Недостаточно': tr('Недостаточно', 'Insufficient'),
+    'Зарезервировано': tr('Зарезервировано', 'Reserved'),
+  }), [tr, locale]);
+  const unitPcs = tr('шт.', 'pcs');
+  const unitPack = tr('уп.', 'pack');
   const { symbol } = useCurrency();
   const [projects, setProjects] = useState<any[]>([]);
   const [costSummary, setCostSummary] = useState<any | null>(null);
@@ -111,13 +120,13 @@ export default function ProjectsPage({
       setAssigneeFilter(String(params.assigneeFilter || 'all'));
       setActiveViewId(Number(row.id) || null);
     } catch {
-      setError('Не удалось применить представление');
+      setError(tr('Не удалось применить представление', 'Failed to apply view'));
     }
   }
 
   async function saveCurrentView() {
     const name = viewName.trim()
-      || (projectSearch.trim() ? `Поиск: ${projectSearch.trim()}` : statusFilter !== 'all' ? `Статус: ${STATUS_LABEL[statusFilter] || statusFilter}` : 'Проекты');
+      || (projectSearch.trim() ? `${tr('Поиск', 'Search')}: ${projectSearch.trim()}` : statusFilter !== 'all' ? `${tr('Статус', 'Status')}: ${STATUS_LABEL[statusFilter] || statusFilter}` : tr('Проекты', 'Projects'));
     try {
       await (window as any).api.saveListView({
         name,
@@ -127,7 +136,7 @@ export default function ProjectsPage({
       setViewName('');
       await reloadViews();
     } catch (e: any) {
-      setError(e?.message || 'Не удалось сохранить представление');
+      setError(e?.message || tr('Не удалось сохранить представление', 'Failed to save view'));
     }
   }
 
@@ -137,7 +146,7 @@ export default function ProjectsPage({
       if (activeViewId === id) setActiveViewId(null);
       await reloadViews();
     } catch (e: any) {
-      setError(e?.message || 'Не удалось удалить представление');
+      setError(e?.message || tr('Не удалось удалить представление', 'Failed to delete view'));
     }
   }
 
@@ -161,7 +170,7 @@ export default function ProjectsPage({
   function money(n: any) {
     const v = Number(n);
     if (!Number.isFinite(v)) return '—';
-    return `${v.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} ${symbol}`;
+    return `${v.toLocaleString(numberLocale, { maximumFractionDigits: 2 })} ${symbol}`;
   }
   async function loadOperations(projectId: number) {
     try {
@@ -208,7 +217,7 @@ export default function ProjectsPage({
   async function create(event: React.FormEvent) {
     event.preventDefault();
     setError('');
-    if (!form.name.trim()) { setError('Заполните название заказа'); return; }
+    if (!form.name.trim()) { setError(tr('Заполните название заказа', 'Enter order name')); return; }
     try {
       const payload = {
         ...form,
@@ -224,7 +233,7 @@ export default function ProjectsPage({
       const created = freshList.find((p: any) => p.id === result.id);
       if (created) await loadDetails(created);
       onChanged();
-    } catch (createError: any) { setError(createError?.message || 'Не удалось создать заказ-наряд'); }
+    } catch (createError: any) { setError(createError?.message || tr('Не удалось создать заказ-наряд', 'Failed to create work order')); }
   }
 
   function startEdit(project: any) {
@@ -248,7 +257,7 @@ export default function ProjectsPage({
   async function saveEdit(event: React.FormEvent) {
     event.preventDefault();
     setError('');
-    if (!editForm.name.trim()) { setError('Заполните название заказа'); return; }
+    if (!editForm.name.trim()) { setError(tr('Заполните название заказа', 'Enter order name')); return; }
     try {
       await (window as any).api.updateProject(editing.id, {
         ...editForm,
@@ -262,7 +271,7 @@ export default function ProjectsPage({
       const updated = freshList.find((p: any) => p.id === editing.id);
       if (updated) await loadDetails(updated);
       onChanged();
-    } catch (saveError: any) { setError(saveError?.message || 'Не удалось обновить заказ-наряд'); }
+    } catch (saveError: any) { setError(saveError?.message || tr('Не удалось обновить заказ-наряд', 'Failed to update work order')); }
   }
 
   async function pickComponent(item: any, quantity: number) {
@@ -274,7 +283,7 @@ export default function ProjectsPage({
       await loadDetails(selected);
       onChanged();
     } catch (addError: any) {
-      setError(addError?.message || 'Не удалось добавить компонент');
+      setError(addError?.message || tr('Не удалось добавить компонент', 'Failed to add component'));
     }
   }
 
@@ -286,7 +295,7 @@ export default function ProjectsPage({
       const fresh = ((await (window as any).api.getProjects()) || []).find((p: any) => p.id === result.id);
       if (fresh) await loadDetails(fresh);
       onChanged();
-    } catch (e: any) { setError(e?.message || 'Не удалось скопировать'); }
+    } catch (e: any) { setError(e?.message || tr('Не удалось скопировать', 'Failed to copy')); }
   }
 
   async function advance(status: string) {
@@ -296,7 +305,7 @@ export default function ProjectsPage({
       await load();
       await loadDetails({ ...selected, status });
       onChanged();
-    } catch (e: any) { setError(e?.message || 'Не удалось сменить статус'); }
+    } catch (e: any) { setError(e?.message || tr('Не удалось сменить статус', 'Failed to change status')); }
   }
 
   async function reloadSelected(fallbackStatus?: string) {
@@ -306,7 +315,7 @@ export default function ProjectsPage({
     if (fresh) await loadDetails(fresh);
   }
   async function reserve() {
-    if (!window.confirm(`Закрепить компоненты за заказом ${selected.order_no || selected.name}? Они станут недоступны для обычного расхода.`)) return;
+    if (!window.confirm(tr(`Закрепить компоненты за заказом ${selected.order_no || selected.name}? Они станут недоступны для обычного расхода.`, `Reserve components for order ${selected.order_no || selected.name}? They will be unavailable for general issue.`))) return;
     try {
       setError('');
       await (window as any).api.reserveProject(selected.id);
@@ -314,11 +323,11 @@ export default function ProjectsPage({
       setDetailTab('pick');
       onChanged();
     } catch (reserveError: any) {
-      setError(reserveError?.message || 'Не удалось зарезервировать заказ');
+      setError(reserveError?.message || tr('Не удалось зарезервировать заказ', 'Failed to reserve order'));
     }
   }
   async function release() {
-    if (!window.confirm('Снять резерв и очистить результаты сканирования комплекта?')) return;
+    if (!window.confirm(tr('Снять резерв и очистить результаты сканирования комплекта?', 'Release reserve and clear kit scan results?'))) return;
     try {
       setError('');
       await (window as any).api.releaseProject(selected.id);
@@ -326,42 +335,42 @@ export default function ProjectsPage({
       setDetailTab('bom');
       onChanged();
     } catch (releaseError: any) {
-      setError(releaseError?.message || 'Не удалось снять резерв');
+      setError(releaseError?.message || tr('Не удалось снять резерв', 'Failed to release reserve'));
     }
   }
   async function consume() {
-    if (!window.confirm(`Списать зарезервированные компоненты для заказа ${selected.order_no || selected.name}?`)) return;
+    if (!window.confirm(tr(`Списать зарезервированные компоненты для заказа ${selected.order_no || selected.name}?`, `Issue reserved components for order ${selected.order_no || selected.name}?`))) return;
     try {
       setError('');
       await (window as any).api.consumeProject(selected.id);
       await reloadSelected('consumed');
       onChanged();
     } catch (consumeError: any) {
-      setError(consumeError?.message || 'Недостаточно компонентов для сборки');
+      setError(consumeError?.message || tr('Недостаточно компонентов для сборки', 'Insufficient components for assembly'));
     }
   }
   async function complete() {
-    if (!window.confirm(`Завершить заказ ${selected.order_no || selected.name}?`)) return;
+    if (!window.confirm(tr(`Завершить заказ ${selected.order_no || selected.name}?`, `Complete order ${selected.order_no || selected.name}?`))) return;
     try {
       setError('');
       await (window as any).api.completeProjectTask(selected.id);
       await reloadSelected('finished');
       onChanged();
     } catch (e: any) {
-      setError(e?.message || 'Не удалось завершить заказ');
+      setError(e?.message || tr('Не удалось завершить заказ', 'Failed to complete order'));
     }
   }
   async function remove(project: any) {
-    if (!window.confirm(`Удалить заказ-наряд ${project.order_no || project.name}? Спецификация и сканы этого заказа будут удалены.`)) return;
+    if (!window.confirm(tr(`Удалить заказ-наряд ${project.order_no || project.name}? Спецификация и сканы этого заказа будут удалены.`, `Delete work order ${project.order_no || project.name}? BOM and scans for this order will be removed.`))) return;
     try {
       await (window as any).api.deleteProject(project.id);
       if (selected?.id === project.id) { setSelected(null); setComponents([]); setPickList([]); }
       if (editing?.id === project.id) setEditing(null);
       await load();
       onChanged();
-    } catch (removeError: any) { setError(removeError?.message || 'Не удалось удалить заказ-наряд'); }
+    } catch (removeError: any) { setError(removeError?.message || tr('Не удалось удалить заказ-наряд', 'Failed to delete work order')); }
   }
-  async function print() { setError(''); const file = await (window as any).api.printProject(selected.id); if (file) setError(`Документ сохранен: ${file}`); }
+  async function print() { setError(''); const file = await (window as any).api.printProject(selected.id); if (file) setError(tr(`Документ сохранен: ${file}`, `Document saved: ${file}`)); }
 
   const progress = components.length ? Math.round(components.reduce((sum, row) => sum + Math.min(1, HOLDING.has(selected?.status) || selected?.status === 'consumed' || selected?.status === 'finished' || selected?.status === 'completed' ? row.scanned / row.required : row.available / row.required), 0) / components.length * 100) : 0;
 
@@ -380,7 +389,7 @@ export default function ProjectsPage({
       await load();
       if (updated) await loadDetails(updated);
     } catch (e: any) {
-      setError(e?.message || 'Не удалось сохранить план');
+      setError(e?.message || tr('Не удалось сохранить план', 'Failed to save plan'));
     } finally {
       setPlanBusy(false);
     }
@@ -407,110 +416,110 @@ export default function ProjectsPage({
   return <>
     <div className="page-header">
       <div>
-        <div className="section-label">Производство</div>
-        <h1>Заказы-наряды</h1>
-        <p>Спецификация, исполнители, план/факт себестоимости, НЗП, операции контроля, резерв и сборка.</p>
+        <div className="section-label">{tr('Производство', 'Production')}</div>
+        <h1>{tr('Заказы-наряды', 'Work orders')}</h1>
+        <p>{tr('Спецификация, исполнители, план/факт себестоимости, НЗП, операции контроля, резерв и сборка.', 'BOM, assignees, plan/actual cost, WIP, QC steps, reserve and assembly.')}</p>
       </div>
-      <button className="btn btn-primary" onClick={() => setShowCreate((v) => !v)}>{showCreate ? 'Скрыть форму' : 'Создать заказ'}</button>
+      <button className="btn btn-primary" onClick={() => setShowCreate((v) => !v)}>{showCreate ? tr('Скрыть форму', 'Hide form') : tr('Создать заказ', 'Create order')}</button>
     </div>
     {costSummary && (
       <div className="dashboard-grid" style={{ marginBottom: 16 }}>
         <div className="stat-card">
-          <div className="stat-label">НЗП (материалы)</div>
+          <div className="stat-label">{tr('НЗП (материалы)', 'WIP (materials)')}</div>
           <div className="stat-value" style={{ fontSize: 22 }}>{money(costSummary.wip_total)}</div>
-          <div className="stat-hint">{costSummary.wip_orders} акт. заказов</div>
+          <div className="stat-hint">{costSummary.wip_orders} {tr('акт. заказов', 'active orders')}</div>
         </div>
         <div className="stat-card">
-          <div className="stat-label">План по всем WO</div>
+          <div className="stat-label">{tr('План по всем WO', 'Plan across all WOs')}</div>
           <div className="stat-value" style={{ fontSize: 22 }}>{money(costSummary.planned_total)}</div>
         </div>
         <div className="stat-card">
-          <div className="stat-label">Факт списаний</div>
+          <div className="stat-label">{tr('Факт списаний', 'Actual issues')}</div>
           <div className="stat-value" style={{ fontSize: 22 }}>{money(costSummary.actual_total)}</div>
         </div>
       </div>
     )}
     <div className="project-layout">
       <section className="card project-list">
-        <div className="table-header"><h2>Заказы</h2><span className="table-caption">{filteredProjects.length} из {projects.length}</span></div>
+        <div className="table-header"><h2>{tr('Заказы', 'Orders')}</h2><span className="table-caption">{filteredProjects.length} {tr('из', 'of')} {projects.length}</span></div>
         {showCreate && (
           <form className="project-create order-create" onSubmit={create}>
-            <input placeholder="Название заказа *" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
-            <input placeholder="Изделие" value={form.target_name} onChange={(event) => setForm({ ...form, target_name: event.target.value })} />
-            <input placeholder="Описание" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
+            <input placeholder={tr('Название заказа *', 'Order name *')} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+            <input placeholder={tr('Изделие', 'Product')} value={form.target_name} onChange={(event) => setForm({ ...form, target_name: event.target.value })} />
+            <input placeholder={tr('Описание', 'Description')} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
             <select value={form.priority} onChange={(event) => setForm({ ...form, priority: event.target.value })}>
-              <option value="low">Приоритет: Низкий</option>
-              <option value="normal">Приоритет: Обычный</option>
-              <option value="high">Приоритет: Высокий</option>
-              <option value="urgent">Приоритет: Срочный</option>
+              <option value="low">{tr('Приоритет: Низкий', 'Priority: Low')}</option>
+              <option value="normal">{tr('Приоритет: Обычный', 'Priority: Normal')}</option>
+              <option value="high">{tr('Приоритет: Высокий', 'Priority: High')}</option>
+              <option value="urgent">{tr('Приоритет: Срочный', 'Priority: Urgent')}</option>
             </select>
-            <DateField label="Старт" value={form.planned_start} onChange={(planned_start) => setForm({ ...form, planned_start })} />
-            <DateField label="Срок" value={form.due_date} onChange={(due_date) => setForm({ ...form, due_date })} />
+            <DateField label={tr('Старт', 'Start')} value={form.planned_start} onChange={(planned_start) => setForm({ ...form, planned_start })} />
+            <DateField label={tr('Срок', 'Due')} value={form.due_date} onChange={(due_date) => setForm({ ...form, due_date })} />
             <select
               value={form.assignee_user_id}
               onChange={(e) => setForm(applyAssigneeToForm(form, e.target.value))}
             >
-              <option value="">Исполнитель не назначен</option>
+              <option value="">{tr('Исполнитель не назначен', 'No assignee')}</option>
               {users.map((u) => (
                 <option key={u.id} value={u.id}>{[u.last_name, u.first_name || u.display_name].filter(Boolean).join(' ') || u.login}</option>
               ))}
             </select>
-            <input placeholder="Заметка контроля" value={form.control_note} onChange={(e) => setForm({ ...form, control_note: e.target.value })} />
-            <input type="number" min="1" placeholder="Тираж" value={form.build_quantity} onChange={(event) => setForm({ ...form, build_quantity: Number(event.target.value) })} />
+            <input placeholder={tr('Заметка контроля', 'QC note')} value={form.control_note} onChange={(e) => setForm({ ...form, control_note: e.target.value })} />
+            <input type="number" min="1" placeholder={tr('Тираж', 'Batch qty')} value={form.build_quantity} onChange={(event) => setForm({ ...form, build_quantity: Number(event.target.value) })} />
             <select value={form.result_item_id} onChange={(e) => setForm({ ...form, result_item_id: e.target.value })}>
-              <option value="">ГП на склад: не оприходовать</option>
+              <option value="">{tr('ГП на склад: не оприходовать', 'FG to stock: do not post')}</option>
               {items.filter((row) => row.item_type !== 'service').slice(0, 500).map((row) => (
                 <option key={row.id} value={row.id}>{row.name}{row.sku ? ` · ${row.sku}` : ''}</option>
               ))}
             </select>
             {form.result_item_id && (
               <LocationPicker
-                label="Ячейка прихода ГП"
+                label={tr('Ячейка прихода ГП', 'FG receipt bin')}
                 value={form.result_location_id}
                 onChange={(result_location_id) => setForm({ ...form, result_location_id })}
                 allowEmpty
-                emptyLabel="Из первой ячейки резерва"
+                emptyLabel={tr('Из первой ячейки резерва', 'From first reserve bin')}
               />
             )}
-            <button className="btn btn-primary">Создать</button>
+            <button className="btn btn-primary">{tr('Создать', 'Create')}</button>
           </form>
         )}
         <div className="project-list-tools">
-          <input aria-label="Поиск проекта" placeholder="Номер, изделие, описание" value={projectSearch} onChange={(event) => { setProjectSearch(event.target.value); setActiveViewId(null); }} />
-          <select aria-label="Фильтр статуса проекта" value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setActiveViewId(null); }}>
-            <option value="all">Все статусы</option>
-            <option value="overdue">Просроченные</option>
+          <input aria-label={tr('Поиск проекта', 'Search project')} placeholder={tr('Номер, изделие, описание', 'Number, product, description')} value={projectSearch} onChange={(event) => { setProjectSearch(event.target.value); setActiveViewId(null); }} />
+          <select aria-label={tr('Фильтр статуса проекта', 'Project status filter')} value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setActiveViewId(null); }}>
+            <option value="all">{tr('Все статусы', 'All statuses')}</option>
+            <option value="overdue">{tr('Просроченные', 'Overdue')}</option>
             {Object.entries(STATUS_LABEL).filter(([k]) => k !== 'completed').map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
-          <select aria-label="Фильтр исполнителя" value={assigneeFilter} onChange={(event) => { setAssigneeFilter(event.target.value); setActiveViewId(null); }}>
-            <option value="all">Все исполнители</option>
-            <option value="unassigned">Без исполнителя</option>
+          <select aria-label={tr('Фильтр исполнителя', 'Assignee filter')} value={assigneeFilter} onChange={(event) => { setAssigneeFilter(event.target.value); setActiveViewId(null); }}>
+            <option value="all">{tr('Все исполнители', 'All assignees')}</option>
+            <option value="unassigned">{tr('Без исполнителя', 'Unassigned')}</option>
             {users.map((u) => (
               <option key={u.id} value={String(u.id)}>{[u.last_name, u.first_name || u.display_name].filter(Boolean).join(' ') || u.login}</option>
             ))}
           </select>
         </div>
         <div className="filter-row" style={{ margin: '8px 0 12px', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-          <span className="subtext">Представления</span>
+          <span className="subtext">{tr('Представления', 'Views')}</span>
           <input
             className="search-input"
             style={{ maxWidth: 180 }}
             value={viewName}
             onChange={(e) => setViewName(e.target.value)}
-            placeholder="Название среза…"
+            placeholder={tr('Название среза…', 'View name…')}
             onKeyDown={(e) => { if (e.key === 'Enter') void saveCurrentView(); }}
           />
-          <button type="button" className="btn btn-secondary" onClick={() => void saveCurrentView()}>Сохранить</button>
+          <button type="button" className="btn btn-secondary" onClick={() => void saveCurrentView()}>{tr('Сохранить', 'Save')}</button>
           {savedViews.map((row) => (
             <span key={row.id} className={`filter-chip ${activeViewId === row.id ? 'active' : ''}`} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
               <button type="button" className="btn btn-text" style={{ padding: 0 }} onClick={() => applyView(row)}>{row.name}</button>
-              <button type="button" className="btn btn-text" style={{ padding: 0 }} title="Удалить" onClick={() => void removeView(row.id)}>×</button>
+              <button type="button" className="btn btn-text" style={{ padding: 0 }} title={tr('Удалить', 'Delete')} onClick={() => void removeView(row.id)}>×</button>
             </span>
           ))}
         </div>
         {!projectSearch && statusFilter === 'all' && recentProjects.length > 0 && (
           <div className="project-recent">
-            <div className="section-label">Последние</div>
+            <div className="section-label">{tr('Последние', 'Recent')}</div>
             <div className="project-recent-chips">
               {recentProjects.map((project) => (
                 <button key={`r-${project.id}`} type="button" className={`filter-chip ${selected?.id === project.id ? 'active' : ''}`} onClick={() => loadDetails(project)}>
@@ -526,65 +535,65 @@ export default function ProjectsPage({
               <span>
                 <strong>{project.order_no || `WO-${String(project.id).padStart(4, '0')}`} · {project.target_name || project.name}</strong>
                 <small>
-                  {STATUS_LABEL[project.status] || project.status} · тираж {project.build_quantity}
+                  {STATUS_LABEL[project.status] || project.status} · {tr('тираж', 'batch')} {project.build_quantity}
                   {project.priority && project.priority !== 'normal' ? ` · ${PRIORITY_LABEL[project.priority] || project.priority}` : ''}
                   {project.assignee_name ? ` · ${project.assignee_name}` : ''}
-                  {project.due_date ? ` · до ${project.due_date}` : ''}
-                  {isOverdue(project) ? ' · просрочен' : ''}
-                  {project.planned_cost != null ? ` · план ${Number(project.planned_cost).toLocaleString('ru-RU', { maximumFractionDigits: 0 })}` : ''}
-                  {HOLDING.has(project.status) && project.wip_value != null ? ` · НЗП ${Number(project.wip_value).toLocaleString('ru-RU', { maximumFractionDigits: 0 })}` : ''}
-                  {project.actual_cost != null ? ` · факт ${Number(project.actual_cost).toLocaleString('ru-RU', { maximumFractionDigits: 0 })}` : ''}
-                  {Number(project.ops_total) > 0 ? ` · операции ${project.ops_done || 0}/${project.ops_total}` : ''}
+                  {project.due_date ? ` · ${tr('до', 'due')} ${project.due_date}` : ''}
+                  {isOverdue(project) ? ` · ${tr('просрочен', 'overdue')}` : ''}
+                  {project.planned_cost != null ? ` · ${tr('план', 'plan')} ${Number(project.planned_cost).toLocaleString(numberLocale, { maximumFractionDigits: 0 })}` : ''}
+                  {HOLDING.has(project.status) && project.wip_value != null ? ` · ${tr('НЗП', 'WIP')} ${Number(project.wip_value).toLocaleString(numberLocale, { maximumFractionDigits: 0 })}` : ''}
+                  {project.actual_cost != null ? ` · ${tr('факт', 'actual')} ${Number(project.actual_cost).toLocaleString(numberLocale, { maximumFractionDigits: 0 })}` : ''}
+                  {Number(project.ops_total) > 0 ? ` · ${tr('операции', 'ops')} ${project.ops_done || 0}/${project.ops_total}` : ''}
                 </small>
               </span>
-              <span className="project-component-count">{project.component_count} поз.</span>
+              <span className="project-component-count">{project.component_count} {tr('поз.', 'lines')}</span>
             </button>
             <div className="project-entry-actions">
-              {project.status === 'draft' && <button className="btn btn-text" onClick={() => startEdit(project)}>Настроить</button>}
-              <button className="btn btn-text" onClick={() => copyOrder(project)}>Копировать</button>
-              <button className="btn btn-danger" onClick={() => remove(project)}>Удалить</button>
+              {project.status === 'draft' && <button className="btn btn-text" onClick={() => startEdit(project)}>{tr('Настроить', 'Configure')}</button>}
+              <button className="btn btn-text" onClick={() => copyOrder(project)}>{tr('Копировать', 'Copy')}</button>
+              <button className="btn btn-danger" onClick={() => remove(project)}>{tr('Удалить', 'Delete')}</button>
             </div>
             {editing?.id === project.id && (
               <form className="project-create order-create" onSubmit={saveEdit} onClick={(e) => e.stopPropagation()} style={{ background: 'var(--surface-muted)' }}>
-                <input placeholder="Название *" value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} />
-                <input placeholder="Изделие" value={editForm.target_name} onChange={(e) => setEditForm({ ...editForm, target_name: e.target.value })} />
-                <input placeholder="Описание" value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} />
+                <input placeholder={tr('Название *', 'Name *')} value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} />
+                <input placeholder={tr('Изделие', 'Product')} value={editForm.target_name} onChange={(e) => setEditForm({ ...editForm, target_name: e.target.value })} />
+                <input placeholder={tr('Описание', 'Description')} value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} />
                 <select value={editForm.priority} onChange={(e) => setEditForm({ ...editForm, priority: e.target.value })}>
-                  <option value="low">Низкий</option>
-                  <option value="normal">Обычный</option>
-                  <option value="high">Высокий</option>
-                  <option value="urgent">Срочный</option>
+                  <option value="low">{PRIORITY_LABEL.low}</option>
+                  <option value="normal">{PRIORITY_LABEL.normal}</option>
+                  <option value="high">{PRIORITY_LABEL.high}</option>
+                  <option value="urgent">{PRIORITY_LABEL.urgent}</option>
                 </select>
-                <DateField label="Старт" value={editForm.planned_start} onChange={(planned_start) => setEditForm({ ...editForm, planned_start })} />
-                <DateField label="Срок" value={editForm.due_date} onChange={(due_date) => setEditForm({ ...editForm, due_date })} />
+                <DateField label={tr('Старт', 'Start')} value={editForm.planned_start} onChange={(planned_start) => setEditForm({ ...editForm, planned_start })} />
+                <DateField label={tr('Срок', 'Due')} value={editForm.due_date} onChange={(due_date) => setEditForm({ ...editForm, due_date })} />
                 <select
                   value={editForm.assignee_user_id}
                   onChange={(e) => setEditForm(applyAssigneeToForm(editForm, e.target.value))}
                 >
-                  <option value="">Исполнитель не назначен</option>
+                  <option value="">{tr('Исполнитель не назначен', 'No assignee')}</option>
                   {users.map((u) => (
                     <option key={u.id} value={u.id}>{[u.last_name, u.first_name || u.display_name].filter(Boolean).join(' ') || u.login}</option>
                   ))}
                 </select>
-                <input placeholder="Заметка контроля" value={editForm.control_note} onChange={(e) => setEditForm({ ...editForm, control_note: e.target.value })} />
-                <input type="number" min="1" placeholder="Тираж" value={editForm.build_quantity} onChange={(e) => setEditForm({ ...editForm, build_quantity: Number(e.target.value) })} />
+                <input placeholder={tr('Заметка контроля', 'QC note')} value={editForm.control_note} onChange={(e) => setEditForm({ ...editForm, control_note: e.target.value })} />
+                <input type="number" min="1" placeholder={tr('Тираж', 'Batch qty')} value={editForm.build_quantity} onChange={(e) => setEditForm({ ...editForm, build_quantity: Number(e.target.value) })} />
                 <select value={editForm.result_item_id} onChange={(e) => setEditForm({ ...editForm, result_item_id: e.target.value })}>
-                  <option value="">ГП на склад: не оприходовать</option>
+                  <option value="">{tr('ГП на склад: не оприходовать', 'FG to stock: do not post')}</option>
                   {items.filter((row) => row.item_type !== 'service').slice(0, 500).map((row) => (
                     <option key={row.id} value={row.id}>{row.name}{row.sku ? ` · ${row.sku}` : ''}</option>
                   ))}
                 </select>
                 {editForm.result_item_id && (
                   <LocationPicker
-                    label="Ячейка прихода ГП"
+                    label={tr('Ячейка прихода ГП', 'FG receipt bin')}
                     value={editForm.result_location_id}
                     onChange={(result_location_id) => setEditForm({ ...editForm, result_location_id })}
                     allowEmpty
-                    emptyLabel="Из первой ячейки резерва"
+                    emptyLabel={tr('Из первой ячейки резерва', 'From first reserve bin')}
                   />
                 )}
-                <button className="btn btn-primary" type="submit">Сохранить</button>
-                <button className="btn btn-secondary" type="button" onClick={() => setEditing(null)}>Отмена</button>
+                <button className="btn btn-primary" type="submit">{tr('Сохранить', 'Save')}</button>
+                <button className="btn btn-secondary" type="button" onClick={() => setEditing(null)}>{tr('Отмена', 'Cancel')}</button>
               </form>
             )}
           </div>
@@ -594,18 +603,18 @@ export default function ProjectsPage({
         {selected ? <>
           <div className="table-header">
             <div>
-              <div className="section-label">Заказ-наряд {selected.order_no || `WO-${String(selected.id).padStart(4, '0')}`}</div>
+              <div className="section-label">{tr('Заказ-наряд', 'Work order')} {selected.order_no || `WO-${String(selected.id).padStart(4, '0')}`}</div>
               <h2>{selected.target_name || selected.name}</h2>
               <div className="subtext">
-                Тираж: {selected.build_quantity || 1} · Статус: {STATUS_LABEL[selected.status] || selected.status}
-                {selected.priority ? ` · Приоритет: ${PRIORITY_LABEL[selected.priority] || selected.priority}` : ''}
-                {selected.planned_start ? ` · Старт: ${selected.planned_start}` : ''}
-                {selected.due_date ? ` · Срок: ${selected.due_date}` : ''}
-                {isOverdue(selected) ? ' · просрочен' : ''}
+                {tr('Тираж', 'Batch')}: {selected.build_quantity || 1} · {tr('Статус', 'Status')}: {STATUS_LABEL[selected.status] || selected.status}
+                {selected.priority ? ` · ${tr('Приоритет', 'Priority')}: ${PRIORITY_LABEL[selected.priority] || selected.priority}` : ''}
+                {selected.planned_start ? ` · ${tr('Старт', 'Start')}: ${selected.planned_start}` : ''}
+                {selected.due_date ? ` · ${tr('Срок', 'Due')}: ${selected.due_date}` : ''}
+                {isOverdue(selected) ? ` · ${tr('просрочен', 'overdue')}` : ''}
               </div>
               {selected.description && <div className="subtext" style={{ marginTop: 6 }}>{selected.description}</div>}
               <div className="form-grid" style={{ marginTop: 12 }}>
-                <label>Исполнитель
+                <label>{tr('Исполнитель', 'Assignee')}
                   <select
                     value={selected.assignee_user_id ? String(selected.assignee_user_id) : ''}
                     onChange={(e) => {
@@ -621,46 +630,46 @@ export default function ProjectsPage({
                       });
                     }}
                   >
-                    <option value="">Не назначен</option>
+                    <option value="">{tr('Не назначен', 'Unassigned')}</option>
                     {users.map((u) => (
                       <option key={u.id} value={u.id}>{[u.last_name, u.first_name || u.display_name].filter(Boolean).join(' ') || u.login}</option>
                     ))}
                   </select>
                 </label>
                 <DateField
-                  label="План. старт"
+                  label={tr('План. старт', 'Planned start')}
                   value={selected.planned_start || ''}
                   onChange={(planned_start) => setSelected({ ...selected, planned_start })}
                 />
                 <DateField
-                  label="Срок"
+                  label={tr('Срок', 'Due')}
                   value={selected.due_date || ''}
                   onChange={(due_date) => setSelected({ ...selected, due_date })}
                 />
-                <label className="field-wide">Контроль / заметка
+                <label className="field-wide">{tr('Контроль / заметка', 'QC / note')}
                   <input
                     value={selected.control_note || ''}
                     onChange={(e) => setSelected({ ...selected, control_note: e.target.value })}
-                    placeholder="Что проверить перед списанием…"
+                    placeholder={tr('Что проверить перед списанием…', 'What to verify before issue…')}
                   />
                 </label>
               </div>
               <button type="button" className="btn btn-secondary" style={{ marginTop: 8 }} disabled={planBusy} onClick={() => void savePlan()}>
-                Сохранить план / исполнителя
+                {tr('Сохранить план / исполнителя', 'Save plan / assignee')}
               </button>
               <div className="dashboard-grid" style={{ marginTop: 12, gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
                 <div className="stat-card" style={{ padding: 10 }}>
-                  <div className="stat-label">План</div>
+                  <div className="stat-label">{tr('План', 'Plan')}</div>
                   <div className="stat-value" style={{ fontSize: 16 }}>{money(selected.planned_cost)}</div>
                 </div>
                 <div className="stat-card" style={{ padding: 10 }}>
-                  <div className="stat-label">НЗП</div>
+                  <div className="stat-label">{tr('НЗП', 'WIP')}</div>
                   <div className="stat-value" style={{ fontSize: 16 }}>
                     {HOLDING.has(selected.status) ? money(selected.wip_value) : '—'}
                   </div>
                 </div>
                 <div className="stat-card" style={{ padding: 10 }}>
-                  <div className="stat-label">Факт{selected.actual_cost != null && selected.planned_cost != null
+                  <div className="stat-label">{tr('Факт', 'Actual')}{selected.actual_cost != null && selected.planned_cost != null
                     ? ` · Δ ${money(Number(selected.actual_cost) - Number(selected.planned_cost))}`
                     : ''}
                   </div>
@@ -669,62 +678,62 @@ export default function ProjectsPage({
               </div>
             </div>
             <div className="order-actions">
-              <button className="btn btn-secondary" onClick={print}>Печать PDF</button>
-              <button className="btn btn-secondary" onClick={reserve} disabled={selected.status !== 'draft'}>Зарезервировать</button>
-              {HOLDING.has(selected.status) && <button className="btn btn-text" onClick={release}>Снять резерв</button>}
-              {selected.status === 'reserved' && <button className="btn btn-secondary" onClick={() => advance('picking')}>В комплектацию</button>}
+              <button className="btn btn-secondary" onClick={print}>{tr('Печать PDF', 'Print PDF')}</button>
+              <button className="btn btn-secondary" onClick={reserve} disabled={selected.status !== 'draft'}>{tr('Зарезервировать', 'Reserve')}</button>
+              {HOLDING.has(selected.status) && <button className="btn btn-text" onClick={release}>{tr('Снять резерв', 'Release reserve')}</button>}
+              {selected.status === 'reserved' && <button className="btn btn-secondary" onClick={() => advance('picking')}>{tr('В комплектацию', 'Start picking')}</button>}
               {(selected.status === 'reserved' || selected.status === 'picking') && (
-                <button className="btn btn-secondary" onClick={() => advance('picked')}>Скомплектован</button>
+                <button className="btn btn-secondary" onClick={() => advance('picked')}>{tr('Скомплектован', 'Picked')}</button>
               )}
-              {selected.status === 'picked' && <button className="btn btn-secondary" onClick={() => advance('assembly')}>На сборку</button>}
+              {selected.status === 'picked' && <button className="btn btn-secondary" onClick={() => advance('assembly')}>{tr('На сборку', 'To assembly')}</button>}
               <button
                 className="btn btn-primary"
                 onClick={consume}
                 disabled={!HOLDING.has(selected.status)}
                 title={selected.status === 'reserved' || selected.status === 'picking'
-                  ? 'Нужна полная комплектация в ТСД или статус «Скомплектован»'
+                  ? tr('Нужна полная комплектация в ТСД или статус «Скомплектован»', 'Full kit scan in handheld or «Picked» status required')
                   : undefined}
               >
-                {selected.status === 'consumed' || selected.status === 'finished' || selected.status === 'completed' ? 'Списано' : 'Списать комплект'}
+                {selected.status === 'consumed' || selected.status === 'finished' || selected.status === 'completed' ? tr('Списано', 'Issued') : tr('Списать комплект', 'Issue kit')}
               </button>
-              {selected.status === 'consumed' && <button className="btn btn-secondary" onClick={complete}>Завершить</button>}
+              {selected.status === 'consumed' && <button className="btn btn-secondary" onClick={complete}>{tr('Завершить', 'Complete')}</button>}
             </div>
           </div>
           <div className="progress-track"><span style={{ width: `${progress}%` }} /></div>
-          <div className="progress-label">{HOLDING.has(selected.status) || selected.status === 'consumed' || selected.status === 'finished' ? 'Отсканировано' : 'Доступность компонентов'}: {progress}%{selected.reserved_at ? ` · зарезервировано ${new Date(selected.reserved_at).toLocaleString('ru-RU')}` : ''}</div>
+          <div className="progress-label">{HOLDING.has(selected.status) || selected.status === 'consumed' || selected.status === 'finished' ? tr('Отсканировано', 'Scanned') : tr('Доступность компонентов', 'Component availability')}: {progress}%{selected.reserved_at ? ` · ${tr('зарезервировано', 'reserved')} ${new Date(selected.reserved_at).toLocaleString(numberLocale)}` : ''}</div>
           {HOLDING.has(selected.status) && (
             <div className="project-scan-hint">
-              Резерв не списывает товар. Отсканируйте комплект в ТСД или отметьте «Скомплектован», затем спишите.
-              {pickList.length === 0 ? ' Маршрут комплектации пуст — снимите резерв и зарезервируйте снова.' : ''}
+              {tr('Резерв не списывает товар. Отсканируйте комплект в ТСД или отметьте «Скомплектован», затем спишите.', 'Reserve does not issue stock. Scan the kit in the handheld or mark «Picked», then issue.')}
+              {pickList.length === 0 ? ` ${tr('Маршрут комплектации пуст — снимите резерв и зарезервируйте снова.', 'Pick route is empty — release reserve and reserve again.')}` : ''}
             </div>
           )}
           <div className="project-tabs">
-            <button type="button" className={`filter-chip ${detailTab === 'bom' ? 'active' : ''}`} onClick={() => setDetailTab('bom')}>Спецификация — что нужно</button>
-            <button type="button" className={`filter-chip ${detailTab === 'pick' ? 'active' : ''}`} onClick={() => setDetailTab('pick')}>Комплектация — откуда взять</button>
+            <button type="button" className={`filter-chip ${detailTab === 'bom' ? 'active' : ''}`} onClick={() => setDetailTab('bom')}>{tr('Спецификация — что нужно', 'BOM — what is needed')}</button>
+            <button type="button" className={`filter-chip ${detailTab === 'pick' ? 'active' : ''}`} onClick={() => setDetailTab('pick')}>{tr('Комплектация — откуда взять', 'Picking — where from')}</button>
             <button type="button" className={`filter-chip ${detailTab === 'ops' ? 'active' : ''}`} onClick={() => setDetailTab('ops')}>
-              Операции{operations.length ? ` · ${operations.filter((o) => o.is_done).length}/${operations.length}` : ''}
+              {tr('Операции', 'Operations')}{operations.length ? ` · ${operations.filter((o) => o.is_done).length}/${operations.length}` : ''}
             </button>
           </div>
           {detailTab === 'bom' && <>
             <div className="project-add">
-              <button className="btn btn-secondary" onClick={() => setPickerOpen(true)} disabled={selected.status !== 'draft'}>Найти в каталоге…</button>
-              <span className="subtext">Каталог: {items.length.toLocaleString('ru-RU')} поз. Поиск и фильтры — в отдельном окне. В доступность входят только исправные.</span>
+              <button className="btn btn-secondary" onClick={() => setPickerOpen(true)} disabled={selected.status !== 'draft'}>{tr('Найти в каталоге…', 'Browse catalog…')}</button>
+              <span className="subtext">{tr('Каталог', 'Catalog')}: {items.length.toLocaleString(numberLocale)} {tr('поз.', 'lines')}. {tr('Поиск и фильтры — в отдельном окне. В доступность входят только исправные.', 'Search and filters in a separate dialog. Only good condition stock counts as available.')}</span>
             </div>
             <div className="table-scroll">
               <table>
-                <thead><tr><th>Компонент</th><th>Нужно</th><th>Доступно</th><th>Отсканировано</th><th>Статус</th><th></th></tr></thead>
+                <thead><tr><th>{tr('Компонент', 'Component')}</th><th>{tr('Нужно', 'Required')}</th><th>{tr('Доступно', 'Available')}</th><th>{tr('Отсканировано', 'Scanned')}</th><th>{tr('Статус', 'Status')}</th><th></th></tr></thead>
                 <tbody>
-                  {components.length === 0 && <tr><td colSpan={6} style={{ padding: 30, textAlign: 'center', color: 'var(--muted)' }}>Спецификация пуста. Добавьте компоненты выше.</td></tr>}
+                  {components.length === 0 && <tr><td colSpan={6} style={{ padding: 30, textAlign: 'center', color: 'var(--muted)' }}>{tr('Спецификация пуста. Добавьте компоненты выше.', 'BOM is empty. Add components above.')}</td></tr>}
                   {components.map((entry) => (
                     <tr key={entry.item_id}>
-                      <td className="strong">{entry.print_name || entry.name}<div className="subtext">{entry.sku} · {entry.barcode || 'Еще не определен'} · на изд. {entry.per_unit}</div></td>
-                      <td>{entry.required} {entry.unit_symbol || 'шт.'}</td>
-                      <td>{entry.available} {entry.unit_symbol || 'шт.'}</td>
+                      <td className="strong">{entry.print_name || entry.name}<div className="subtext">{entry.sku} · {entry.barcode || tr('Еще не определен', 'Not set yet')} · {tr('на изд.', 'per unit')} {entry.per_unit}</div></td>
+                      <td>{entry.required} {entry.unit_symbol || unitPcs}</td>
+                      <td>{entry.available} {entry.unit_symbol || unitPcs}</td>
                       <td>{entry.scanned || 0} / {entry.required}</td>
-                      <td><span className={`type-badge ${STATUS_BADGE[entry.component_status] || 'in'}`}>{entry.component_status}</span></td>
+                      <td><span className={`type-badge ${STATUS_BADGE[entry.component_status] || 'in'}`}>{COMPONENT_STATUS_LABEL[entry.component_status] || entry.component_status}</span></td>
                       <td>
                         <div className="row-actions">
-                          <button className="btn btn-danger" onClick={async () => { try { setError(''); await (window as any).api.removeProjectItem(selected.id, entry.item_id); await loadDetails(selected); } catch (removeError: any) { setError(removeError?.message || 'Не удалось удалить компонент'); } }} disabled={selected.status !== 'draft'}>Удалить</button>
+                          <button className="btn btn-danger" onClick={async () => { try { setError(''); await (window as any).api.removeProjectItem(selected.id, entry.item_id); await loadDetails(selected); } catch (removeError: any) { setError(removeError?.message || tr('Не удалось удалить компонент', 'Failed to remove component')); } }} disabled={selected.status !== 'draft'}>{tr('Удалить', 'Delete')}</button>
                         </div>
                       </td>
                     </tr>
@@ -736,14 +745,14 @@ export default function ProjectsPage({
           {detailTab === 'pick' && (
             <div className="table-scroll">
               <table>
-                <thead><tr><th>Ячейка</th><th>Компонент</th><th>Кол-во</th></tr></thead>
+                <thead><tr><th>{tr('Ячейка', 'Bin')}</th><th>{tr('Компонент', 'Component')}</th><th>{tr('Кол-во', 'Qty')}</th></tr></thead>
                 <tbody>
-                  {pickList.length === 0 && <tr><td colSpan={3} style={{ padding: 30, textAlign: 'center', color: 'var(--muted)' }}>{HOLDING.has(selected.status) ? 'Список комплектации пуст' : 'Сначала зарезервируйте заказ — появится маршрут комплектации'}</td></tr>}
+                  {pickList.length === 0 && <tr><td colSpan={3} style={{ padding: 30, textAlign: 'center', color: 'var(--muted)' }}>{HOLDING.has(selected.status) ? tr('Список комплектации пуст', 'Pick list is empty') : tr('Сначала зарезервируйте заказ — появится маршрут комплектации', 'Reserve the order first — pick route will appear')}</td></tr>}
                   {pickList.map((row, index) => (
                     <tr key={`${row.location_id}-${row.item_id}-${index}`}>
                       <td className="strong">{row.location_name}<div className="subtext mono">{row.location_barcode}</div></td>
                       <td>{row.print_name || row.name}<div className="subtext">{row.sku}</div></td>
-                      <td><strong>{row.quantity} {row.unit_symbol || 'шт.'}</strong></td>
+                      <td><strong>{row.quantity} {row.unit_symbol || unitPcs}</strong></td>
                     </tr>
                   ))}
                 </tbody>
@@ -753,14 +762,14 @@ export default function ProjectsPage({
           {detailTab === 'ops' && (
             <div>
               <p className="subtext">
-                Чеклист техопераций / контроля по заказу. Отметки сохраняются с исполнителем.
+                {tr('Чеклист техопераций / контроля по заказу. Отметки сохраняются с исполнителем.', 'Work-order QC / ops checklist. Marks are saved with assignee.')}
                 {operations.length > 0
-                  ? ` Норма: ${operations.reduce((s: number, o: any) => s + (Number(o.norm_minutes) || 0), 0)} мин.`
+                  ? ` ${tr('Норма', 'Norm')}: ${operations.reduce((s: number, o: any) => s + (Number(o.norm_minutes) || 0), 0)} ${tr('мин.', 'min')}`
                   : ''}
               </p>
               <div style={{ display: 'flex', gap: 8, margin: '10px 0', flexWrap: 'wrap' }}>
                 <input
-                  placeholder="Напр. Пайка · Контроль ОТК · Упаковка"
+                  placeholder={tr('Напр. Пайка · Контроль ОТК · Упаковка', 'e.g. Soldering · QC · Packing')}
                   value={opTitle}
                   onChange={(e) => setOpTitle(e.target.value)}
                   style={{ flex: '1 1 220px' }}
@@ -775,7 +784,7 @@ export default function ProjectsPage({
                           await loadOperations(selected.id);
                           await load();
                         } catch (err: any) {
-                          setError(err?.message || 'Не удалось добавить операцию');
+                          setError(err?.message || tr('Не удалось добавить операцию', 'Failed to add operation'));
                         }
                       })();
                     }
@@ -792,27 +801,27 @@ export default function ProjectsPage({
                       await loadOperations(selected.id);
                       await load();
                     } catch (err: any) {
-                      setError(err?.message || 'Не удалось добавить операцию');
+                      setError(err?.message || tr('Не удалось добавить операцию', 'Failed to add operation'));
                     }
                   }}
                 >
-                  Добавить
+                  {tr('Добавить', 'Add')}
                 </button>
                 <button
                   type="button"
                   className="btn btn-secondary"
-                  title="Загрузить техоперации и нормы из спецификации ГП"
+                  title={tr('Загрузить техоперации и нормы из спецификации ГП', 'Load tech ops and norms from FG BOM')}
                   onClick={async () => {
                     try {
                       await (window as any).api.applyTechOpsToProject(selected.id);
                       await loadOperations(selected.id);
                       await load();
                     } catch (err: any) {
-                      setError(err?.message || 'Не удалось загрузить из спецификации');
+                      setError(err?.message || tr('Не удалось загрузить из спецификации', 'Failed to load from BOM'));
                     }
                   }}
                 >
-                  Из спецификации ГП
+                  {tr('Из спецификации ГП', 'From FG BOM')}
                 </button>
               </div>
               <div className="table-scroll">
@@ -820,10 +829,10 @@ export default function ProjectsPage({
                   <thead>
                     <tr>
                       <th></th>
-                      <th>Операция</th>
-                      <th>Норма</th>
-                      <th>Кто</th>
-                      <th>Когда</th>
+                      <th>{tr('Операция', 'Operation')}</th>
+                      <th>{tr('Норма', 'Norm')}</th>
+                      <th>{tr('Кто', 'Who')}</th>
+                      <th>{tr('Когда', 'When')}</th>
                       <th></th>
                     </tr>
                   </thead>
@@ -831,7 +840,7 @@ export default function ProjectsPage({
                     {operations.length === 0 && (
                       <tr>
                         <td colSpan={6} style={{ padding: 28, textAlign: 'center', color: 'var(--muted)' }}>
-                          Операций пока нет — добавьте шаги или загрузите из спецификации ГП
+                          {tr('Операций пока нет — добавьте шаги или загрузите из спецификации ГП', 'No operations yet — add steps or load from FG BOM')}
                         </td>
                       </tr>
                     )}
@@ -846,15 +855,15 @@ export default function ProjectsPage({
                                 setOperations(await (window as any).api.setProjectOperationDone(op.id, e.target.checked));
                                 await load();
                               } catch (err: any) {
-                                setError(err?.message || 'Не удалось отметить');
+                                setError(err?.message || tr('Не удалось отметить', 'Failed to update'));
                               }
                             }}
                           />
                         </td>
                         <td className={op.is_done ? 'subtext' : 'strong'}>{op.title}</td>
-                        <td>{Number(op.norm_minutes) ? `${op.norm_minutes} мин` : '—'}</td>
+                        <td>{Number(op.norm_minutes) ? `${op.norm_minutes} ${tr('мин', 'min')}` : '—'}</td>
                         <td>{op.done_by || '—'}</td>
-                        <td className="mono">{op.done_at ? new Date(op.done_at).toLocaleString('ru-RU') : '—'}</td>
+                        <td className="mono">{op.done_at ? new Date(op.done_at).toLocaleString(numberLocale) : '—'}</td>
                         <td>
                           <button
                             type="button"
@@ -864,11 +873,11 @@ export default function ProjectsPage({
                                 setOperations(await (window as any).api.removeProjectOperation(op.id));
                                 await load();
                               } catch (err: any) {
-                                setError(err?.message || 'Не удалось удалить');
+                                setError(err?.message || tr('Не удалось удалить', 'Failed to delete'));
                               }
                             }}
                           >
-                            Удалить
+                            {tr('Удалить', 'Delete')}
                           </button>
                         </td>
                       </tr>
@@ -878,7 +887,7 @@ export default function ProjectsPage({
               </div>
             </div>
           )}
-        </> : <div className="empty"><h3>Выберите заказ-наряд</h3><p>Создайте заказ, назначьте исполнителя и добавьте спецификацию. После резерва появится маршрут комплектации.</p></div>}
+        </> : <div className="empty"><h3>{tr('Выберите заказ-наряд', 'Select a work order')}</h3><p>{tr('Создайте заказ, назначьте исполнителя и добавьте спецификацию. После резерва появится маршрут комплектации.', 'Create an order, assign an assignee and add a BOM. After reserve, the pick route appears.')}</p></div>}
       </section>
     </div>
     {pickerOpen && selected?.status === 'draft' && (

@@ -5,21 +5,7 @@ import LocationPicker from './LocationPicker';
 import SuppliersPanel from './SuppliersPanel';
 import PrintJobDialog, { type PrintJobResult } from './PrintJobDialog';
 import { useCurrency } from '../currency';
-
-const PO_STATUS: Record<string, string> = {
-  draft: 'Черновик',
-  ordered: 'Заказан',
-  partial: 'Частично',
-  received: 'Получен',
-  cancelled: 'Отменён',
-};
-
-const SHIP_STATUS: Record<string, string> = {
-  planned: 'Запланировано',
-  in_transit: 'В пути',
-  delivered: 'Доставлено',
-  cancelled: 'Отменено',
-};
+import { useI18n } from '../i18n';
 
 export default function PurchasesPage({
   refreshToken,
@@ -34,6 +20,23 @@ export default function PurchasesPage({
   focusOrderId?: number | null;
   onFocusConsumed?: () => void;
 }) {
+  const { tr, locale } = useI18n();
+  const numberLocale = locale === 'en' ? 'en-US' : 'ru-RU';
+  const PO_STATUS = useMemo(() => ({
+    draft: tr('Черновик', 'Draft'),
+    ordered: tr('Заказан', 'Ordered'),
+    partial: tr('Частично', 'Partial'),
+    received: tr('Получен', 'Received'),
+    cancelled: tr('Отменён', 'Cancelled'),
+  }), [tr, locale]);
+  const SHIP_STATUS = useMemo(() => ({
+    planned: tr('Запланировано', 'Planned'),
+    in_transit: tr('В пути', 'In transit'),
+    delivered: tr('Доставлено', 'Delivered'),
+    cancelled: tr('Отменено', 'Cancelled'),
+  }), [tr, locale]);
+  const unitPcs = tr('шт.', 'pcs');
+  const unitPack = tr('уп.', 'pack');
   const { symbol, money: moneyFmt } = useCurrency();
   const money = (value: number | null | undefined) => moneyFmt(value, { round: true, maximumFractionDigits: 0 });
   const [tab, setTab] = useState<'orders' | 'suppliers'>('orders');
@@ -92,13 +95,13 @@ export default function PurchasesPage({
       setTab(params.tab === 'suppliers' ? 'suppliers' : 'orders');
       setActiveViewId(Number(row.id) || null);
     } catch {
-      setError('Не удалось применить представление');
+      setError(tr('Не удалось применить представление', 'Failed to apply view'));
     }
   }
 
   async function saveCurrentView() {
     const name = viewName.trim()
-      || (search.trim() ? `Поиск: ${search.trim()}` : statusFilter !== 'all' ? `Статус: ${PO_STATUS[statusFilter] || statusFilter}` : 'Закупки');
+      || (search.trim() ? `${tr('Поиск', 'Search')}: ${search.trim()}` : statusFilter !== 'all' ? `${tr('Статус', 'Status')}: ${PO_STATUS[statusFilter] || statusFilter}` : tr('Закупки', 'Purchases'));
     try {
       await (window as any).api.saveListView({
         name,
@@ -107,9 +110,9 @@ export default function PurchasesPage({
       });
       setViewName('');
       await reloadViews();
-      onNotice(`Представление «${name}» сохранено`);
+      onNotice(tr(`Представление «${name}» сохранено`, `View «${name}» saved`));
     } catch (e: any) {
-      setError(e?.message || 'Не удалось сохранить представление');
+      setError(e?.message || tr('Не удалось сохранить представление', 'Failed to save view'));
     }
   }
 
@@ -119,7 +122,7 @@ export default function PurchasesPage({
       if (activeViewId === id) setActiveViewId(null);
       await reloadViews();
     } catch (e: any) {
-      setError(e?.message || 'Не удалось удалить представление');
+      setError(e?.message || tr('Не удалось удалить представление', 'Failed to delete view'));
     }
   }
 
@@ -183,12 +186,12 @@ export default function PurchasesPage({
     if (!selected?.id) return;
     try {
       await (window as any).api.addPurchaseShipment(selected.id, shipForm);
-      onNotice('Отправление добавлено');
+      onNotice(tr('Отправление добавлено', 'Shipment added'));
       await openOrder(selected);
       await load();
       onChanged();
     } catch (e: any) {
-      setError(e?.message || 'Не удалось добавить отправление');
+      setError(e?.message || tr('Не удалось добавить отправление', 'Failed to add shipment'));
     }
   }
 
@@ -198,18 +201,18 @@ export default function PurchasesPage({
       if (selected) await openOrder(selected);
       onChanged();
     } catch (e: any) {
-      setError(e?.message || 'Не удалось обновить статус');
+      setError(e?.message || tr('Не удалось обновить статус', 'Failed to update status'));
     }
   }
 
   async function removeShipment(id: number) {
-    if (!window.confirm('Удалить отправление?')) return;
+    if (!window.confirm(tr('Удалить отправление?', 'Delete shipment?'))) return;
     try {
       await (window as any).api.deletePurchaseShipment(id);
       if (selected) await openOrder(selected);
       onChanged();
     } catch (e: any) {
-      setError(e?.message || 'Не удалось удалить отправление');
+      setError(e?.message || tr('Не удалось удалить отправление', 'Failed to delete shipment'));
     }
   }
 
@@ -225,9 +228,9 @@ export default function PurchasesPage({
         setOrders(list || []);
         const order = (list || []).find((o: any) => Number(o.id) === Number(focusOrderId));
         if (order) await openOrder(order);
-        else onNotice(`Заказ #${focusOrderId} не найден`);
+        else onNotice(tr(`Заказ #${focusOrderId} не найден`, `Order #${focusOrderId} not found`));
       } catch (e: any) {
-        onNotice(e?.message || 'Не удалось открыть заказ');
+        onNotice(e?.message || tr('Не удалось открыть заказ', 'Failed to open order'));
       } finally {
         onFocusConsumed?.();
       }
@@ -243,7 +246,7 @@ export default function PurchasesPage({
       setPrintFormId(forms.find((f: any) => f.isDefault)?.id || forms[0]?.id || 'gost-order');
       setPrintOpen(true);
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось загрузить формы');
+      onNotice(e?.message || tr('Не удалось загрузить формы', 'Failed to load print forms'));
     } finally {
       setPrintBusy(false);
     }
@@ -258,12 +261,12 @@ export default function PurchasesPage({
         deviceName: job.deviceName,
         copies: job.copies,
       });
-      if (result?.path) onNotice(`PDF сохранён: ${result.path}`);
-      else if (result === null) onNotice('Печать отменена');
-      else if (result?.destination === 'printer') onNotice(`Отправлено на принтер: ${result.deviceName || ''}`);
+      if (result?.path) onNotice(tr(`PDF сохранён: ${result.path}`, `PDF saved: ${result.path}`));
+      else if (result === null) onNotice(tr('Печать отменена', 'Print cancelled'));
+      else if (result?.destination === 'printer') onNotice(tr(`Отправлено на принтер: ${result.deviceName || ''}`, `Sent to printer: ${result.deviceName || ''}`));
       setPrintOpen(false);
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось напечатать');
+      onNotice(e?.message || tr('Не удалось напечатать', 'Failed to print'));
     } finally {
       setPrintBusy(false);
     }
@@ -304,7 +307,7 @@ export default function PurchasesPage({
       const created = (list || []).find((o: any) => o.id === result.id);
       if (created) await openOrder(created);
       onChanged();
-    } catch (e: any) { setError(e?.message || 'Не удалось создать PO'); }
+    } catch (e: any) { setError(e?.message || tr('Не удалось создать PO', 'Failed to create PO')); }
   }
 
   async function saveHeader() {
@@ -318,10 +321,10 @@ export default function PurchasesPage({
       await openOrder(selected);
       await load();
       onChanged();
-      onNotice('Шапка заказа сохранена');
+      onNotice(tr('Шапка заказа сохранена', 'Order header saved'));
       setError('');
     } catch (e: any) {
-      setError(e?.message || 'Не удалось сохранить шапку');
+      setError(e?.message || tr('Не удалось сохранить шапку', 'Failed to save header'));
     }
   }
 
@@ -332,7 +335,7 @@ export default function PurchasesPage({
       setPickerOpen(false);
       await openOrder(selected);
       onChanged();
-    } catch (e: any) { setError(e?.message || 'Не удалось добавить позицию'); }
+    } catch (e: any) { setError(e?.message || tr('Не удалось добавить позицию', 'Failed to add line')); }
   }
 
   async function saveLine(line: any, patch: { quantity?: number; unit_price?: number | null }) {
@@ -342,17 +345,17 @@ export default function PurchasesPage({
       await openOrder(selected);
       onChanged();
     } catch (e: any) {
-      setError(e?.message || 'Не удалось обновить позицию');
+      setError(e?.message || tr('Не удалось обновить позицию', 'Failed to update line'));
     }
   }
 
   async function fillFromPlan() {
     try {
       const plan = (await (window as any).api.getReplenishmentPlan(14, 7)) || [];
-      if (!plan.length) { onNotice('План пополнения пуст'); return; }
+      if (!plan.length) { onNotice(tr('План пополнения пуст', 'Replenishment plan is empty')); return; }
       const result = await (window as any).api.createPurchaseOrder({
         supplier_id: poForm.supplier_id ? Number(poForm.supplier_id) : null,
-        note: 'Заполнен из умного пополнения',
+        note: tr('Заполнен из умного пополнения', 'Filled from smart replenishment'),
       });
       for (const row of plan.slice(0, 40)) {
         await (window as any).api.addPurchaseItem(result.id, row.id, row.suggested_quantity, row.cost_price ?? null);
@@ -361,16 +364,16 @@ export default function PurchasesPage({
       const list = await (window as any).api.getPurchaseOrders();
       const created = (list || []).find((o: any) => o.id === result.id);
       if (created) await openOrder(created);
-      onNotice(`PO заполнен: ${Math.min(40, plan.length)} позиций из плана`);
+      onNotice(tr(`PO заполнен: ${Math.min(40, plan.length)} позиций из плана`, `PO filled: ${Math.min(40, plan.length)} lines from plan`));
       onChanged();
     } catch (e: any) {
-      setError(e?.message || 'Не удалось заполнить из плана');
+      setError(e?.message || tr('Не удалось заполнить из плана', 'Failed to fill from plan'));
     }
   }
 
   async function receivePo() {
     if (!selected) return;
-    if (!receiveLocationId) { setError('Выберите ячейку приёмки'); return; }
+    if (!receiveLocationId) { setError(tr('Выберите ячейку приёмки', 'Select receiving bin')); return; }
     const payload = {
       location_id: Number(receiveLocationId),
       actual_received_at: actualReceivedAt || null,
@@ -396,15 +399,15 @@ export default function PurchasesPage({
     for (const row of payload.lines) {
       const line = lines.find((l) => l.item_id === row.item_id);
       if (line?.track_serials && !(row.serials && row.serials.length)) {
-        setError(`Укажите серийные номера для «${line.item_name}»`);
+        setError(tr(`Укажите серийные номера для «${line.item_name}»`, `Enter serial numbers for «${line.item_name}»`));
         return;
       }
       if (line?.track_serials && row.serials && row.serials.length !== row.quantity) {
-        setError(`Для «${line.item_name}» кол-во (${row.quantity}) ≠ числу серий (${row.serials.length})`);
+        setError(tr(`Для «${line.item_name}» кол-во (${row.quantity}) ≠ числу серий (${row.serials.length})`, `For «${line.item_name}» qty (${row.quantity}) ≠ serial count (${row.serials.length})`));
         return;
       }
     }
-    if (!payload.lines.length) { setError('Укажите количество хотя бы по одной позиции'); return; }
+    if (!payload.lines.length) { setError(tr('Укажите количество хотя бы по одной позиции', 'Enter qty for at least one line')); return; }
     try {
       const result = await (window as any).api.receivePurchaseOrder(selected.id, payload);
       await openOrder(selected);
@@ -412,27 +415,27 @@ export default function PurchasesPage({
       onChanged();
       onNotice(
         result.unpackedPieces > 0
-          ? `Принято ${result.receivedUnits} уп. → ${result.unpackedPieces} шт · ${PO_STATUS[result.status] || result.status}`
-          : `Принято ${result.receivedUnits} ед. · статус: ${PO_STATUS[result.status] || result.status}`,
+          ? tr(`Принято ${result.receivedUnits} уп. → ${result.unpackedPieces} шт · ${PO_STATUS[result.status] || result.status}`, `Received ${result.receivedUnits} pack(s) → ${result.unpackedPieces} pc · ${PO_STATUS[result.status] || result.status}`)
+          : tr(`Принято ${result.receivedUnits} ед. · статус: ${PO_STATUS[result.status] || result.status}`, `Received ${result.receivedUnits} units · status: ${PO_STATUS[result.status] || result.status}`),
       );
       setError('');
     } catch (e: any) {
-      setError(e?.message || 'Не удалось провести приёмку');
+      setError(e?.message || tr('Не удалось провести приёмку', 'Failed to post receipt'));
     }
   }
 
   async function unreceivePo() {
     if (!selected) return;
-    if (!window.confirm(`Отменить проведение приёмки ${selected.order_no}? Остатки будут сторнированы.`)) return;
+    if (!window.confirm(tr(`Отменить проведение приёмки ${selected.order_no}? Остатки будут сторнированы.`, `Reverse receipt ${selected.order_no}? Stock will be reversed.`))) return;
     try {
       const result = await (window as any).api.unreceivePurchaseOrder(selected.id);
       await openOrder(selected);
       await load();
       onChanged();
-      onNotice(`Отменено движений: ${result.reversed}`);
+      onNotice(tr(`Отменено движений: ${result.reversed}`, `Movements reversed: ${result.reversed}`));
       setError('');
     } catch (e: any) {
-      setError(e?.message || 'Не удалось отменить проведение');
+      setError(e?.message || tr('Не удалось отменить проведение', 'Failed to reverse receipt'));
     }
   }
 
@@ -440,16 +443,16 @@ export default function PurchasesPage({
     <>
       <div className="page-header">
         <div>
-          <div className="section-label">Снабжение</div>
-          <h1>Закупки</h1>
-          <p>Заказы поставщикам: плановые и фактические цены/даты, частичная приёмка. Печать — с выбором формы (заказ / накладная / краткая).</p>
+          <div className="section-label">{tr('Снабжение', 'Procurement')}</div>
+          <h1>{tr('Закупки', 'Purchases')}</h1>
+          <p>{tr('Заказы поставщикам: плановые и фактические цены/даты, частичная приёмка. Печать — с выбором формы (заказ / накладная / краткая).', 'Supplier orders: planned and actual prices/dates, partial receipt. Print with form choice (order / delivery note / brief).')}</p>
         </div>
         <div className="table-actions">
-          <button className={`filter-chip ${tab === 'orders' ? 'active' : ''}`} onClick={() => setTab('orders')}>Заказы PO</button>
-          <button className={`filter-chip ${tab === 'suppliers' ? 'active' : ''}`} onClick={() => setTab('suppliers')}>Поставщики</button>
+          <button className={`filter-chip ${tab === 'orders' ? 'active' : ''}`} onClick={() => setTab('orders')}>{tr('Заказы PO', 'PO orders')}</button>
+          <button className={`filter-chip ${tab === 'suppliers' ? 'active' : ''}`} onClick={() => setTab('suppliers')}>{tr('Поставщики', 'Suppliers')}</button>
           {tab === 'orders' && (
             <button className="btn btn-secondary" onClick={fillFromPlan} disabled={!planHint}>
-              Из плана ({planHint})
+              {tr('Из плана', 'From plan')} ({planHint})
             </button>
           )}
         </div>
@@ -458,13 +461,13 @@ export default function PurchasesPage({
 
       {tab === 'orders' && (
         <div className="dashboard-grid reorder-summary" style={{ marginBottom: 16 }}>
-          <div className="stat-card"><div className="stat-label">Всего PO</div><div className="stat-value">{orders.length}</div></div>
-          <div className="stat-card"><div className="stat-label">К поставке</div><div className="stat-value">{openValue}</div><div className="stat-hint">ед. остаток по открытым</div></div>
-          <div className="stat-card"><div className="stat-label">План пополнения</div><div className="stat-value">{planHint}</div><div className="stat-hint">позиций к заказу</div></div>
+          <div className="stat-card"><div className="stat-label">{tr('Всего PO', 'Total POs')}</div><div className="stat-value">{orders.length}</div></div>
+          <div className="stat-card"><div className="stat-label">{tr('К поставке', 'To receive')}</div><div className="stat-value">{openValue}</div><div className="stat-hint">{tr('ед. остаток по открытым', 'units remaining on open POs')}</div></div>
+          <div className="stat-card"><div className="stat-label">{tr('План пополнения', 'Replenishment plan')}</div><div className="stat-value">{planHint}</div><div className="stat-hint">{tr('позиций к заказу', 'lines to order')}</div></div>
           <div className="stat-card">
-            <div className="stat-label">Сумма выбранного</div>
-            <div className="stat-value">{Math.round(planTotal).toLocaleString('ru-RU')}</div>
-            <div className="stat-hint">план {symbol}{factTotal > 0 ? ` · факт ${Math.round(factTotal).toLocaleString('ru-RU')}` : ''}</div>
+            <div className="stat-label">{tr('Сумма выбранного', 'Selected total')}</div>
+            <div className="stat-value">{Math.round(planTotal).toLocaleString(numberLocale)}</div>
+            <div className="stat-hint">{tr('план', 'plan')} {symbol}{factTotal > 0 ? ` · ${tr('факт', 'actual')} ${Math.round(factTotal).toLocaleString(numberLocale)}` : ''}</div>
           </div>
         </div>
       )}
@@ -480,38 +483,38 @@ export default function PurchasesPage({
       {tab === 'orders' && (
         <div className="project-layout">
           <section className="card project-list">
-            <div className="table-header"><h2>Заказы на закупку</h2><span className="table-caption">{filteredOrders.length}</span></div>
+            <div className="table-header"><h2>{tr('Заказы на закупку', 'Purchase orders')}</h2><span className="table-caption">{filteredOrders.length}</span></div>
             <form className="project-create" onSubmit={createPo}>
               <select value={poForm.supplier_id} onChange={(e) => setPoForm({ ...poForm, supplier_id: e.target.value })}>
-                <option value="">Поставщик</option>
+                <option value="">{tr('Поставщик', 'Supplier')}</option>
                 {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
-              <DateField label="Ожидаемая дата" value={poForm.expected_at} onChange={(expected_at) => setPoForm({ ...poForm, expected_at })} />
-              <input placeholder="Комментарий" value={poForm.note} onChange={(e) => setPoForm({ ...poForm, note: e.target.value })} />
-              <button className="btn btn-primary">Создать заказ</button>
+              <DateField label={tr('Ожидаемая дата', 'Expected date')} value={poForm.expected_at} onChange={(expected_at) => setPoForm({ ...poForm, expected_at })} />
+              <input placeholder={tr('Комментарий', 'Comment')} value={poForm.note} onChange={(e) => setPoForm({ ...poForm, note: e.target.value })} />
+              <button className="btn btn-primary">{tr('Создать заказ', 'Create order')}</button>
             </form>
             <div className="project-list-tools">
-              <input placeholder="Поиск заказа / поставщика" value={search} onChange={(e) => { setSearch(e.target.value); setActiveViewId(null); }} />
+              <input placeholder={tr('Поиск заказа / поставщика', 'Search order / supplier')} value={search} onChange={(e) => { setSearch(e.target.value); setActiveViewId(null); }} />
               <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setActiveViewId(null); }}>
-                <option value="all">Все статусы</option>
+                <option value="all">{tr('Все статусы', 'All statuses')}</option>
                 {Object.entries(PO_STATUS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </div>
             <div className="filter-row" style={{ margin: '8px 0 12px', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-              <span className="subtext">Представления</span>
+              <span className="subtext">{tr('Представления', 'Views')}</span>
               <input
                 className="search-input"
                 style={{ maxWidth: 180 }}
                 value={viewName}
                 onChange={(e) => setViewName(e.target.value)}
-                placeholder="Название среза…"
+                placeholder={tr('Название среза…', 'View name…')}
                 onKeyDown={(e) => { if (e.key === 'Enter') void saveCurrentView(); }}
               />
-              <button type="button" className="btn btn-secondary" onClick={() => void saveCurrentView()}>Сохранить</button>
+              <button type="button" className="btn btn-secondary" onClick={() => void saveCurrentView()}>{tr('Сохранить', 'Save')}</button>
               {savedViews.map((row) => (
                 <span key={row.id} className={`filter-chip ${activeViewId === row.id ? 'active' : ''}`} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
                   <button type="button" className="btn btn-text" style={{ padding: 0 }} onClick={() => applyView(row)}>{row.name}</button>
-                  <button type="button" className="btn btn-text" style={{ padding: 0 }} title="Удалить" onClick={() => void removeView(row.id)}>×</button>
+                  <button type="button" className="btn btn-text" style={{ padding: 0 }} title={tr('Удалить', 'Delete')} onClick={() => void removeView(row.id)}>×</button>
                 </span>
               ))}
             </div>
@@ -521,13 +524,13 @@ export default function PurchasesPage({
                   <span>
                     <strong>{order.order_no}</strong>
                     <small>
-                      {PO_STATUS[order.status] || order.status} · {order.supplier_name || 'Без поставщика'} · {order.line_count} поз.
+                      {PO_STATUS[order.status] || order.status} · {order.supplier_name || tr('Без поставщика', 'No supplier')} · {order.line_count} {tr('поз.', 'lines')}
                       · {order.received_qty || 0}/{order.total_qty || 0}
-                      {order.expected_at ? ` · ожид. ${order.expected_at}` : ''}
-                      {order.actual_received_at ? ` · факт ${order.actual_received_at}` : ''}
-                      {Number(order.remaining_qty) > 0 ? ` · остаток ${order.remaining_qty}` : ''}
-                      {Number(order.shipment_count) > 0 ? ` · отпр. ${order.shipment_count}` : ''}
-                      {order.active_tracking ? ` · трек ${order.active_tracking}` : ''}
+                      {order.expected_at ? ` · ${tr('ожид.', 'exp.')} ${order.expected_at}` : ''}
+                      {order.actual_received_at ? ` · ${tr('факт', 'actual')} ${order.actual_received_at}` : ''}
+                      {Number(order.remaining_qty) > 0 ? ` · ${tr('остаток', 'remaining')} ${order.remaining_qty}` : ''}
+                      {Number(order.shipment_count) > 0 ? ` · ${tr('отпр.', 'ship.')} ${order.shipment_count}` : ''}
+                      {order.active_tracking ? ` · ${tr('трек', 'track')} ${order.active_tracking}` : ''}
                     </small>
                   </span>
                 </button>
@@ -536,19 +539,19 @@ export default function PurchasesPage({
                     type="button"
                     className="btn btn-danger"
                     onClick={async () => {
-                      if (!window.confirm(`Удалить заказ ${order.order_no}?`)) return;
+                      if (!window.confirm(tr(`Удалить заказ ${order.order_no}?`, `Delete order ${order.order_no}?`))) return;
                       try {
                         await (window as any).api.deletePurchaseOrder(order.id);
                         if (selected?.id === order.id) { setSelected(null); setLines([]); setShipments([]); }
                         await load();
                         onChanged();
-                        onNotice(`Удалён ${order.order_no}`);
+                        onNotice(tr(`Удалён ${order.order_no}`, `Deleted ${order.order_no}`));
                       } catch (e: any) {
-                        setError(e?.message || 'Не удалось удалить заказ');
+                        setError(e?.message || tr('Не удалось удалить заказ', 'Failed to delete order'));
                       }
                     }}
                   >
-                    Удалить
+                    {tr('Удалить', 'Delete')}
                   </button>
                 </div>
               </div>
@@ -559,116 +562,116 @@ export default function PurchasesPage({
               <>
                 <div className="table-header">
                   <div>
-                    <div className="section-label">Заказ на закупку</div>
+                    <div className="section-label">{tr('Заказ на закупку', 'Purchase order')}</div>
                     <h2>{selected.order_no}</h2>
                     <div className="subtext">
-                      {PO_STATUS[selected.status]} · {selected.supplier_name || 'Без поставщика'}
-                      {selected.expected_at ? ` · план поставки ${selected.expected_at}` : ''}
-                      {selected.actual_received_at ? ` · факт поставки ${selected.actual_received_at}` : ''}
-                      {selected.receive_location_name ? ` · приёмка: ${selected.receive_location_name}` : ''}
-                      {selected.posted_by ? ` · провёл ${selected.posted_by}` : ''}
+                      {PO_STATUS[selected.status]} · {selected.supplier_name || tr('Без поставщика', 'No supplier')}
+                      {selected.expected_at ? ` · ${tr('план поставки', 'planned delivery')} ${selected.expected_at}` : ''}
+                      {selected.actual_received_at ? ` · ${tr('факт поставки', 'actual delivery')} ${selected.actual_received_at}` : ''}
+                      {selected.receive_location_name ? ` · ${tr('приёмка', 'receipt')}: ${selected.receive_location_name}` : ''}
+                      {selected.posted_by ? ` · ${tr('провёл', 'posted by')} ${selected.posted_by}` : ''}
                     </div>
                   </div>
                   <div className="order-actions">
-                    <button type="button" className="btn btn-secondary" disabled={printBusy} onClick={() => void openPrintPicker()}>Печать</button>
+                    <button type="button" className="btn btn-secondary" disabled={printBusy} onClick={() => void openPrintPicker()}>{tr('Печать', 'Print')}</button>
                     {selected.status === 'draft' && (
                       <button className="btn btn-primary" onClick={async () => {
                         try {
                           await (window as any).api.setPurchaseStatus(selected.id, 'ordered');
                           await openOrder(selected); await load(); onChanged();
-                        } catch (e: any) { setError(e?.message || 'Не удалось сменить статус'); }
-                      }}>Отправить</button>
+                        } catch (e: any) { setError(e?.message || tr('Не удалось сменить статус', 'Failed to change status')); }
+                      }}>{tr('Отправить', 'Submit')}</button>
                     )}
-                    {canEditLines && <button className="btn btn-secondary" onClick={() => setPickerOpen(true)}>Добавить товар</button>}
-                    {canUnreceive && <button className="btn btn-secondary" onClick={unreceivePo}>Отменить проведение</button>}
+                    {canEditLines && <button className="btn btn-secondary" onClick={() => setPickerOpen(true)}>{tr('Добавить товар', 'Add item')}</button>}
+                    {canUnreceive && <button className="btn btn-secondary" onClick={unreceivePo}>{tr('Отменить проведение', 'Reverse receipt')}</button>}
                     {selected.status === 'draft' && (
                       <button className="btn btn-danger" onClick={async () => {
-                        if (!window.confirm('Отменить заказ?')) return;
+                        if (!window.confirm(tr('Отменить заказ?', 'Cancel order?'))) return;
                         try {
                           await (window as any).api.setPurchaseStatus(selected.id, 'cancelled');
                           await openOrder(selected); await load(); onChanged();
-                        } catch (e: any) { setError(e?.message || 'Не удалось отменить'); }
-                      }}>Отменить</button>
+                        } catch (e: any) { setError(e?.message || tr('Не удалось отменить', 'Failed to cancel')); }
+                      }}>{tr('Отменить', 'Cancel')}</button>
                     )}
                     <button className="btn btn-danger" onClick={async () => {
-                      if (!window.confirm(`Удалить заказ ${selected.order_no}?`)) return;
+                      if (!window.confirm(tr(`Удалить заказ ${selected.order_no}?`, `Delete order ${selected.order_no}?`))) return;
                       try {
                         await (window as any).api.deletePurchaseOrder(selected.id);
                         setSelected(null); setLines([]);
-                        await load(); onChanged(); onNotice('Заказ удалён');
-                      } catch (e: any) { setError(e?.message || 'Не удалось удалить'); }
-                    }}>Удалить заказ</button>
+                        await load(); onChanged(); onNotice(tr('Заказ удалён', 'Order deleted'));
+                      } catch (e: any) { setError(e?.message || tr('Не удалось удалить', 'Failed to delete')); }
+                    }}>{tr('Удалить заказ', 'Delete order')}</button>
                   </div>
                 </div>
 
                 {canEditLines && (
                   <div className="project-create" style={{ marginBottom: 12 }}>
                     <select value={headerDraft.supplier_id} onChange={(e) => setHeaderDraft({ ...headerDraft, supplier_id: e.target.value })}>
-                      <option value="">Поставщик</option>
+                      <option value="">{tr('Поставщик', 'Supplier')}</option>
                       {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </select>
                     <DateField
-                      label="Плановая дата поставки"
+                      label={tr('Плановая дата поставки', 'Planned delivery date')}
                       value={headerDraft.expected_at}
                       onChange={(expected_at) => setHeaderDraft({ ...headerDraft, expected_at })}
                     />
                     <input
-                      placeholder="Комментарий"
+                      placeholder={tr('Комментарий', 'Comment')}
                       value={headerDraft.note}
                       onChange={(e) => setHeaderDraft({ ...headerDraft, note: e.target.value })}
                     />
-                    <button type="button" className="btn btn-secondary" onClick={saveHeader}>Сохранить шапку</button>
+                    <button type="button" className="btn btn-secondary" onClick={saveHeader}>{tr('Сохранить шапку', 'Save header')}</button>
                   </div>
                 )}
 
                 {selected.status !== 'cancelled' && (
                   <div className="wizard-stock" style={{ marginBottom: 16 }}>
-                    <div className="section-label">Доставка / трекинг</div>
-                    <p className="subtext">Несколько отправлений по одному заказу: перевозчик, трек-номер, даты.</p>
-                    {shipments.length === 0 && <p className="subtext">Отправлений пока нет.</p>}
+                    <div className="section-label">{tr('Доставка / трекинг', 'Delivery / tracking')}</div>
+                    <p className="subtext">{tr('Несколько отправлений по одному заказу: перевозчик, трек-номер, даты.', 'Multiple shipments per order: carrier, tracking number, dates.')}</p>
+                    {shipments.length === 0 && <p className="subtext">{tr('Отправлений пока нет.', 'No shipments yet.')}</p>}
                     {shipments.map((ship) => (
                       <div className="wizard-stock-row" key={ship.id}>
                         <span>
-                          <strong>{ship.carrier || 'Перевозчик не указан'}</strong>
+                          <strong>{ship.carrier || tr('Перевозчик не указан', 'Carrier not specified')}</strong>
                           <small className="subtext mono">
-                            {ship.tracking_no || 'без трека'}
-                            {ship.shipped_at ? ` · отпр. ${ship.shipped_at}` : ''}
-                            {ship.expected_at ? ` · ожид. ${ship.expected_at}` : ''}
-                            {ship.delivered_at ? ` · достав. ${ship.delivered_at}` : ''}
+                            {ship.tracking_no || tr('без трека', 'no tracking')}
+                            {ship.shipped_at ? ` · ${tr('отпр.', 'ship.')} ${ship.shipped_at}` : ''}
+                            {ship.expected_at ? ` · ${tr('ожид.', 'exp.')} ${ship.expected_at}` : ''}
+                            {ship.delivered_at ? ` · ${tr('достав.', 'deliv.')} ${ship.delivered_at}` : ''}
                             {ship.note ? ` · ${ship.note}` : ''}
                           </small>
                         </span>
                         <strong>{SHIP_STATUS[ship.status] || ship.status}</strong>
                         <div className="row-actions">
                           {ship.status !== 'in_transit' && ship.status !== 'delivered' && (
-                            <button type="button" className="btn btn-text" onClick={() => void setShipmentStatus(ship.id, 'in_transit')}>В пути</button>
+                            <button type="button" className="btn btn-text" onClick={() => void setShipmentStatus(ship.id, 'in_transit')}>{SHIP_STATUS.in_transit}</button>
                           )}
                           {ship.status !== 'delivered' && (
-                            <button type="button" className="btn btn-text" onClick={() => void setShipmentStatus(ship.id, 'delivered')}>Доставлено</button>
+                            <button type="button" className="btn btn-text" onClick={() => void setShipmentStatus(ship.id, 'delivered')}>{SHIP_STATUS.delivered}</button>
                           )}
-                          <button type="button" className="btn btn-text" onClick={() => void removeShipment(ship.id)}>Удалить</button>
+                          <button type="button" className="btn btn-text" onClick={() => void removeShipment(ship.id)}>{tr('Удалить', 'Delete')}</button>
                         </div>
                       </div>
                     ))}
                     {selected.status !== 'received' && (
                       <div className="project-create" style={{ marginTop: 8, flexWrap: 'wrap' }}>
                         <input
-                          placeholder="Перевозчик (СДЭК, DPD…)"
+                          placeholder={tr('Перевозчик (СДЭК, DPD…)', 'Carrier (SDEK, DPD…)')}
                           value={shipForm.carrier}
                           onChange={(e) => setShipForm({ ...shipForm, carrier: e.target.value })}
                         />
                         <input
-                          placeholder="Трек-номер"
+                          placeholder={tr('Трек-номер', 'Tracking number')}
                           value={shipForm.tracking_no}
                           onChange={(e) => setShipForm({ ...shipForm, tracking_no: e.target.value })}
                         />
                         <DateField
-                          label="Отправлено"
+                          label={tr('Отправлено', 'Shipped')}
                           value={shipForm.shipped_at}
                           onChange={(shipped_at) => setShipForm({ ...shipForm, shipped_at })}
                         />
                         <DateField
-                          label="Ожидается"
+                          label={tr('Ожидается', 'Expected')}
                           value={shipForm.expected_at}
                           onChange={(expected_at) => setShipForm({ ...shipForm, expected_at })}
                         />
@@ -678,11 +681,11 @@ export default function PurchasesPage({
                           ))}
                         </select>
                         <input
-                          placeholder="Комментарий"
+                          placeholder={tr('Комментарий', 'Comment')}
                           value={shipForm.note}
                           onChange={(e) => setShipForm({ ...shipForm, note: e.target.value })}
                         />
-                        <button type="button" className="btn btn-secondary" onClick={() => void addShipment()}>Добавить отправление</button>
+                        <button type="button" className="btn btn-secondary" onClick={() => void addShipment()}>{tr('Добавить отправление', 'Add shipment')}</button>
                       </div>
                     )}
                   </div>
@@ -690,25 +693,24 @@ export default function PurchasesPage({
 
                 {canReceive && (
                   <div className="receive-panel" style={{ marginBottom: 16, padding: '12px 0', borderBottom: '1px solid var(--border)' }}>
-                    <div className="section-label">Проведение приёмки</div>
+                    <div className="section-label">{tr('Проведение приёмки', 'Post receipt')}</div>
                     <div className="project-create" style={{ marginTop: 8 }}>
                       <LocationPicker
-                        label="Ячейка приёмки"
+                        label={tr('Ячейка приёмки', 'Receiving bin')}
                         value={receiveLocationId}
                         onChange={setReceiveLocationId}
                         allowEmpty={false}
-                        emptyLabel="Выберите ячейку"
+                        emptyLabel={tr('Выберите ячейку', 'Select bin')}
                       />
                       <DateField
-                        label="Фактическая дата поставки"
+                        label={tr('Фактическая дата поставки', 'Actual delivery date')}
                         value={actualReceivedAt}
                         onChange={setActualReceivedAt}
                       />
-                      <button type="button" className="btn btn-primary" onClick={receivePo}>Провести приход</button>
+                      <button type="button" className="btn btn-primary" onClick={receivePo}>{tr('Провести приход', 'Post receipt')}</button>
                     </div>
                     <p className="subtext" style={{ marginTop: 8 }}>
-                      Укажите количество и фактическую цену. Для «Упаковочной закупки» количество в заказе — в упаковках;
-                      при приёмке галка «Уп.→шт» кладёт на склад штуки (цена остаётся за упаковку).
+                      {tr('Укажите количество и фактическую цену. Для «Упаковочной закупки» количество в заказе — в упаковках; при приёмке галка «Уп.→шт» кладёт на склад штуки (цена остаётся за упаковку).', 'Enter qty and actual price. For pack-based POs, order qty is in packs; when receiving, «Pack→pc» posts pieces to stock (price stays per pack).')}
                     </p>
                   </div>
                 )}
@@ -717,28 +719,28 @@ export default function PurchasesPage({
                   <table>
                     <thead>
                       <tr>
-                        <th>Товар</th>
-                        <th>Заказано</th>
-                        <th>Принято</th>
-                        <th>Остаток</th>
-                        {canReceive && <th>Принять</th>}
-                        {canReceive && <th>Уп.→шт</th>}
-                        {canReceive && <th>Шт в уп.</th>}
-                        {canReceive && <th>Партия</th>}
-                        {canReceive && <th>Годен до</th>}
-                        {canReceive && <th>Серии</th>}
-                        <th>План цена</th>
-                        <th>Факт цена</th>
-                        {canReceive && <th>Цена приёмки</th>}
-                        <th>План сумма</th>
-                        <th>Факт сумма</th>
+                        <th>{tr('Товар', 'Item')}</th>
+                        <th>{tr('Заказано', 'Ordered')}</th>
+                        <th>{tr('Принято', 'Received')}</th>
+                        <th>{tr('Остаток', 'Remaining')}</th>
+                        {canReceive && <th>{tr('Принять', 'Receive')}</th>}
+                        {canReceive && <th>{tr('Уп.→шт', 'Pack→pc')}</th>}
+                        {canReceive && <th>{tr('Шт в уп.', 'Pc/pack')}</th>}
+                        {canReceive && <th>{tr('Партия', 'Lot')}</th>}
+                        {canReceive && <th>{tr('Годен до', 'Expiry')}</th>}
+                        {canReceive && <th>{tr('Серии', 'Serials')}</th>}
+                        <th>{tr('План цена', 'Plan price')}</th>
+                        <th>{tr('Факт цена', 'Actual price')}</th>
+                        {canReceive && <th>{tr('Цена приёмки', 'Receipt price')}</th>}
+                        <th>{tr('План сумма', 'Plan total')}</th>
+                        <th>{tr('Факт сумма', 'Actual total')}</th>
                         <th></th>
                       </tr>
                     </thead>
                     <tbody>
                       {lines.length === 0 && (
                         <tr>
-                          <td colSpan={canReceive ? 15 : 9} style={{ textAlign: 'center', color: 'var(--muted)', padding: 24 }}>Нет позиций</td>
+                          <td colSpan={canReceive ? 15 : 9} style={{ textAlign: 'center', color: 'var(--muted)', padding: 24 }}>{tr('Нет позиций', 'No lines')}</td>
                         </tr>
                       )}
                       {lines.map((line) => {
@@ -751,17 +753,17 @@ export default function PurchasesPage({
                         const unpackOn = receiveUnpack[line.item_id] === true;
                         const contentHint = Number(receiveContentQty[line.item_id] || line.default_content_qty || 0);
                         const recvN = Number(receiveQty[line.item_id] || 0);
-                        const qtyUnit = line.receive_qty_unit || (canExpand ? 'уп.' : 'шт');
+                        const qtyUnit = line.receive_qty_unit || (canExpand ? unitPack : unitPcs);
                         return (
                           <tr key={line.item_id}>
                             <td className="strong">
                               {line.item_name}
                               <div className="subtext">
                                 {line.sku}
-                                {line.expand_packs ? ' · упаковочная закупка' : ''}
+                                {line.expand_packs ? ` · ${tr('упаковочная закупка', 'pack-based PO')}` : ''}
                               </div>
                               {canExpand && unpackOn && contentHint > 0 && recvN > 0 && (
-                                <div className="subtext">→ на склад {recvN * contentHint} шт</div>
+                                <div className="subtext">{tr('→ на склад', '→ to stock')} {recvN * contentHint} {unitPcs}</div>
                               )}
                             </td>
                             <td>
@@ -792,7 +794,7 @@ export default function PurchasesPage({
                                   value={receiveQty[line.item_id] ?? '0'}
                                   disabled={remaining <= 0}
                                   onChange={(e) => setReceiveQty((prev) => ({ ...prev, [line.item_id]: e.target.value }))}
-                                  title={canExpand ? `Принять упаковок (${qtyUnit})` : 'Принять'}
+                                  title={canExpand ? tr(`Принять упаковок (${qtyUnit})`, `Receive packs (${qtyUnit})`) : tr('Принять', 'Receive')}
                                 />
                               </td>
                             )}
@@ -804,8 +806,8 @@ export default function PurchasesPage({
                                     checked={unpackOn}
                                     disabled={remaining <= 0}
                                     title={line.expand_packs
-                                      ? 'Развернуть упаковки в штуки на этой же карточке'
-                                      : 'Оприходовать штуки компонента, цена остаётся за упаковку'}
+                                      ? tr('Развернуть упаковки в штуки на этой же карточке', 'Unpack packs to pieces on this line')
+                                      : tr('Оприходовать штуки компонента, цена остаётся за упаковку', 'Post component pieces; price stays per pack')}
                                     onChange={(e) => setReceiveUnpack((prev) => ({ ...prev, [line.item_id]: e.target.checked }))}
                                   />
                                 ) : <span className="subtext">—</span>}
@@ -821,7 +823,7 @@ export default function PurchasesPage({
                                     value={receiveContentQty[line.item_id] ?? ''}
                                     disabled={remaining <= 0}
                                     placeholder={String(line.default_content_qty || '')}
-                                    title="Сколько штук фактически в одной упаковке"
+                                    title={tr('Сколько штук фактически в одной упаковке', 'How many pieces are actually in one pack')}
                                     onChange={(e) => setReceiveContentQty((prev) => ({ ...prev, [line.item_id]: e.target.value }))}
                                   />
                                 ) : <span className="subtext">—</span>}
@@ -831,11 +833,11 @@ export default function PurchasesPage({
                               <td>
                                 <input
                                   style={{ width: 96 }}
-                                  placeholder="№ партии"
+                                  placeholder={tr('№ партии', 'Lot #')}
                                   value={receiveLot[line.item_id] ?? ''}
                                   disabled={remaining <= 0}
                                   onChange={(e) => setReceiveLot((prev) => ({ ...prev, [line.item_id]: e.target.value }))}
-                                  title={line.track_lots ? 'Обязательно для партионного товара' : 'Необязательно'}
+                                  title={line.track_lots ? tr('Обязательно для партионного товара', 'Required for lot-tracked items') : tr('Необязательно', 'Optional')}
                                 />
                               </td>
                             )}
@@ -858,7 +860,7 @@ export default function PurchasesPage({
                                   placeholder={line.track_serials ? 'S/N *' : 'S/N'}
                                   value={receiveSerials[line.item_id] ?? ''}
                                   disabled={remaining <= 0 || unpackOn}
-                                  title={unpackOn ? 'При разборке серии не используются' : (line.track_serials ? 'Обязательно: по одной серии на единицу' : 'Необязательно')}
+                                  title={unpackOn ? tr('При разборке серии не используются', 'Serials not used when unpacking') : (line.track_serials ? tr('Обязательно: по одной серии на единицу', 'Required: one serial per unit') : tr('Необязательно', 'Optional'))}
                                   onChange={(e) => {
                                     const text = e.target.value;
                                     setReceiveSerials((prev) => ({ ...prev, [line.item_id]: text }));
@@ -899,7 +901,7 @@ export default function PurchasesPage({
                                   value={receivePrice[line.item_id] ?? ''}
                                   disabled={remaining <= 0}
                                   onChange={(e) => setReceivePrice((prev) => ({ ...prev, [line.item_id]: e.target.value }))}
-                                  title={unpackOn ? 'Цена за упаковку (не за штуку)' : 'Фактическая цена при приёмке'}
+                                  title={unpackOn ? tr('Цена за упаковку (не за штуку)', 'Price per pack (not per piece)') : tr('Фактическая цена при приёмке', 'Actual price on receipt')}
                                 />
                               </td>
                             )}
@@ -912,8 +914,8 @@ export default function PurchasesPage({
                                     await (window as any).api.removePurchaseItem(selected.id, line.item_id);
                                     await openOrder(selected);
                                     onChanged();
-                                  } catch (e: any) { setError(e?.message || 'Не удалось убрать позицию'); }
-                                }}>Убрать</button>
+                                  } catch (e: any) { setError(e?.message || tr('Не удалось убрать позицию', 'Failed to remove line')); }
+                                }}>{tr('Убрать', 'Remove')}</button>
                               )}
                             </td>
                           </tr>
@@ -924,15 +926,15 @@ export default function PurchasesPage({
                 </div>
                 {(planTotal > 0 || factTotal > 0) && (
                   <div className="subtext" style={{ marginTop: 10 }}>
-                    Итого план: <strong>{money(planTotal)}</strong>
-                    {factTotal > 0 ? <> · факт: <strong>{money(factTotal)}</strong></> : null}
+                    {tr('Итого план', 'Plan total')}: <strong>{money(planTotal)}</strong>
+                    {factTotal > 0 ? <> · {tr('факт', 'actual')}: <strong>{money(factTotal)}</strong></> : null}
                   </div>
                 )}
               </>
             ) : (
               <div className="empty">
-                <h3>Выберите PO</h3>
-                <p>Создайте заказ вручную или нажмите «Из плана». При приёмке укажите фактическую дату и цену — они попадут в журнал документов.</p>
+                <h3>{tr('Выберите PO', 'Select a PO')}</h3>
+                <p>{tr('Создайте заказ вручную или нажмите «Из плана». При приёмке укажите фактическую дату и цену — они попадут в журнал документов.', 'Create an order manually or click «From plan». On receipt, enter actual date and price — they go to the document log.')}</p>
               </div>
             )}
           </section>
@@ -944,7 +946,7 @@ export default function PurchasesPage({
       {printOpen && selected && (
         <PrintJobDialog
           open
-          title={`Печать · ${selected.order_no}`}
+          title={`${tr('Печать', 'Print')} · ${selected.order_no}`}
           forms={printForms}
           defaultFormId={printFormId}
           busy={printBusy}

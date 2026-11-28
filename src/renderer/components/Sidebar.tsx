@@ -43,7 +43,7 @@ const NAV: NavItem[] = [
 ];
 
 export default function Sidebar({ page, onChange, open = true, onClose, collapsed = false, session }: Props) {
-  const { t } = useI18n();
+  const { t, tr } = useI18n();
   const [navOrder, setNavOrder] = useState<string[]>(NAV.map((x) => x.id));
   const [navHidden, setNavHidden] = useState<string[]>([]);
   const [customLabels, setCustomLabels] = useState<Record<string, string>>({});
@@ -102,7 +102,7 @@ export default function Sidebar({ page, onChange, open = true, onClose, collapse
             <div className="logo-text">{t('appNameShort')}</div>
           </div>
           {onClose && (
-            <button type="button" className="sidebar-close btn btn-text" onClick={onClose} aria-label="Закрыть меню">✕</button>
+            <button type="button" className="sidebar-close btn btn-text" onClick={onClose} aria-label={tr('Закрыть меню', 'Close menu')}>✕</button>
           )}
         </div>
 
