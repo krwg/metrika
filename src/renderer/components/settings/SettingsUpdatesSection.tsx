@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useI18n } from '../../i18n';
 export default function SettingsUpdatesSection(props: {
   locale: any;
@@ -13,6 +14,23 @@ export default function SettingsUpdatesSection(props: {
 }) {
   const { tr } = useI18n();
   const { locale, onNotice, save, setUpdateAutoCheck, setUpdateBusy, setUpdateStatus, t, updateAutoCheck, updateBusy, updateStatus } = props;
+  const [coreStatus, setCoreStatus] = useState<{
+    engine?: string;
+    preferred?: string;
+    available?: boolean;
+    load_error?: string | null;
+  } | null>(null);
+  const refreshCore = async () => {
+    try {
+      const status = await (window as any).api.getCoreStatus();
+      setCoreStatus(status || null);
+    } catch {
+      setCoreStatus(null);
+    }
+  };
+  useEffect(() => {
+    void refreshCore();
+  }, []);
   return (
     <section className="card settings-card">
             <div className="section-label">{t('updates')}</div>
@@ -129,6 +147,44 @@ export default function SettingsUpdatesSection(props: {
             </div>
             <div className="subtext" style={{ marginTop: 12 }}>
               {tr('Источник: GitHub Releases (krwg/metrika). В dev-сборке проверка не качает установщик.', 'Source: GitHub Releases (krwg/metrika). Dev builds do not download the installer.')}
+            </div>
+            <div className="section-label" style={{ marginTop: 22 }}>{tr('Ядро склада', 'Stock core')}</div>
+            <h3 className="strong">{tr('Движок остатков', 'Stock engine')}</h3>
+            <div className="subtext" style={{ marginTop: 6 }}>
+              {tr('Активный', 'Active')}:{' '}
+              <strong className="mono">{String(coreStatus?.engine || '—').toUpperCase()}</strong>
+              {' · '}
+              {coreStatus?.available
+                ? tr('native addon загружен', 'native addon loaded')
+                : tr('native addon недоступен', 'native addon unavailable')}
+            </div>
+            {coreStatus?.load_error && !coreStatus?.available && (
+              <div className="subtext" style={{ marginTop: 6, color: 'var(--danger, #b00020)' }}>
+                {coreStatus.load_error}
+              </div>
+            )}
+            <div className="form-grid" style={{ marginTop: 12 }}>
+              <label>
+                {tr('Предпочтительный движок', 'Preferred engine')}
+                <select
+                  value={coreStatus?.preferred === 'ts' ? 'ts' : 'rust'}
+                  onChange={async (event) => {
+                    const next = event.target.value === 'ts' ? 'ts' : 'rust';
+                    await save(
+                      'core.engine',
+                      next,
+                      tr('Движок склада сохранён', 'Stock engine preference saved'),
+                    );
+                    await refreshCore();
+                  }}
+                >
+                  <option value="rust">{tr('Rust (по умолчанию)', 'Rust (default)')}</option>
+                  <option value="ts">{tr('TypeScript (запасной)', 'TypeScript (fallback)')}</option>
+                </select>
+              </label>
+            </div>
+            <div className="subtext" style={{ marginTop: 8 }}>
+              {tr('Без .node-аддона Metrika всегда работает на TypeScript. Переопределение: METRIKA_CORE_ENGINE.', 'Without the .node addon Metrika always runs on TypeScript. Override: METRIKA_CORE_ENGINE.')}
             </div>
           </section>
   
