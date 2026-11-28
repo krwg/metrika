@@ -24,7 +24,7 @@ Metrika is **GPL-3.0-only**. Linked deps: `napi*` / `rusqlite` / `thiserror` —
 - Multi-step writes should use `metrika_core::with_transaction`.
 - Do not hold a `better-sqlite3` write transaction open across a Rust stock call (and the reverse).
 - WAL + `foreign_keys=ON` + busy_timeout on the Rust connection.
-- Default engine remains **TypeScript** until flip-default issue lands.
+- Default engine is **Rust** when the napi addon loads; override with `METRIKA_CORE_ENGINE=ts` or `core.engine=ts`.
 
 ## Prerequisites (Windows)
 
@@ -40,10 +40,10 @@ npm run build:native:release
 
 ## Runtime
 
-- Default: **TypeScript**
-- Opt-in: `METRIKA_CORE_ENGINE=rust` or setting `core.engine=rust`
+- Default: **Rust** when `metrika-napi` `.node` is present
+- Force TS: `METRIKA_CORE_ENGINE=ts` or setting `core.engine=ts`
 - Missing addon → warn + TS fallback
-- IPC `core:status`; stock helpers route through `nativeCore` when Rust is selected
+- IPC `core:status`; Settings shows active engine; stock helpers use Rust when selected
 
 ## Tests
 
@@ -57,7 +57,7 @@ npm run test:all
 
 CI `Native core (Rust)` job builds the addon and requires golden + stock-rust.
 
-## Phase 2 (opt-in via `core.engine=rust`)
+## Phase 2 (default Rust; force TS via `core.engine=ts`)
 
 - Reserves: `get_reserved_qty`, `purge_stale_reservations`, `auto_release_hung_reserves`
 - Kit: `kit_component_demand_qty` (scrap% × factor)
@@ -67,17 +67,17 @@ CI `Native core (Rust)` job builds the addon and requires golden + stock-rust.
 
 - `apply_count_delta` + `find_or_create_lot` (stocktake foundation; serials via Rust helpers)
 
-## Phase 2c (opt-in via `core.engine=rust`)
+## Phase 2c
 
 - Multi-line `post_transfer_document` (capacity + reserve checks, document + lines, ledger moves)
 - TS `postTransferDocument` keeps ACL/audit and falls back when addon path is unavailable
 
-## Phase 2d (opt-in via `core.engine=rust`)
+## Phase 2d
 
 - `resolve_kit_bom_lines` (scrap%, alternatives, auto-alt by location)
 - Project `reserve_project` / `release_project` / `consume_project` (stock + reservations; TS keeps ACL/doc sync)
 
-## Phase 2e (opt-in via `core.engine=rust`)
+## Phase 2e
 
 - Ledger heal: `compute_ledger_balances`, drift list, `rebuild_inventory_from_ledger`, `heal_ledger_drift_to_inventory`
 - Dashboard hot aggregate: `month_movement_totals` (in/out since start of month)

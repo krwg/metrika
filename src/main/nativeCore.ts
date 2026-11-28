@@ -247,15 +247,21 @@ export function resolveCoreEngine(preferred?: string | null): CoreEngine {
     try {
       const { getDb } = require('./database') as typeof import('./database');
       const row = getDb().prepare("SELECT value FROM schema_meta WHERE key = 'setting:core.engine'").get() as any;
-      raw = String(row?.value || 'ts').trim().toLowerCase();
+      raw = String(row?.value || '').trim().toLowerCase();
     } catch {
-      raw = 'ts';
+      raw = '';
     }
   }
-  if (raw === 'rust') {
-    if (tryLoadAddon()) return 'rust';
-    console.warn('[Metrika] core.engine=rust but native addon missing; falling back to ts:', loadError);
+  if (raw === 'ts' || raw === 'typescript') {
     return 'ts';
+  }
+  if (tryLoadAddon()) {
+    return 'rust';
+  }
+  if (raw === 'rust') {
+    console.warn('[Metrika] core.engine=rust but native addon missing; falling back to ts:', loadError);
+  } else {
+    console.warn('[Metrika] native addon missing; using TypeScript stock engine:', loadError || 'not built');
   }
   return 'ts';
 }
@@ -627,14 +633,15 @@ export function rustMonthMovementTotals(): MonthMovementTotalsJs | null {
 }
 
 export function logNativeCoreStatus() {
+  const engine = resolveCoreEngine();
   const addon = tryLoadAddon();
   if (addon) {
     try {
-      console.log(`[Metrika] native core ready: ping=${addon.ping()} engine=${addon.engineId()}`);
+      console.log(`[Metrika] native core ready: ping=${addon.ping()} addon=${addon.engineId()} active=${engine}`);
     } catch (error) {
       console.warn('[Metrika] native core loaded but ping failed:', error);
     }
   } else {
-    console.log('[Metrika] native core not loaded (optional):', loadError || 'not built');
+    console.log(`[Metrika] native core not loaded; active=${engine}:`, loadError || 'not built');
   }
 }
