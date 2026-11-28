@@ -28,11 +28,20 @@ CREATE TABLE units (id INTEGER PRIMARY KEY, decimal_places INTEGER NOT NULL DEFA
 CREATE TABLE items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
+  barcode TEXT,
+  sku TEXT,
+  category TEXT,
   unit_id INTEGER,
   track_lots INTEGER NOT NULL DEFAULT 0,
   lot_policy TEXT NOT NULL DEFAULT 'fifo',
   track_serials INTEGER NOT NULL DEFAULT 0,
-  item_type TEXT NOT NULL DEFAULT 'product'
+  item_type TEXT NOT NULL DEFAULT 'product',
+  min_stock REAL NOT NULL DEFAULT 0,
+  package_qty REAL,
+  moq REAL,
+  pack_multiple REAL,
+  lead_time_days REAL,
+  cost_price REAL NOT NULL DEFAULT 0
 );
 CREATE TABLE locations (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, capacity_qty REAL);
 CREATE TABLE lots (
@@ -180,8 +189,19 @@ CREATE TABLE work_order_scans (
   item_id INTEGER NOT NULL,
   quantity REAL NOT NULL DEFAULT 0
 );
-INSERT INTO items (name, track_lots, lot_policy) VALUES ('Widget', 1, 'fifo');
-INSERT INTO items (name) VALUES ('Bolt');
+CREATE TABLE purchase_orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  status TEXT NOT NULL DEFAULT 'draft'
+);
+CREATE TABLE purchase_order_items (
+  purchase_order_id INTEGER NOT NULL,
+  item_id INTEGER NOT NULL,
+  quantity REAL NOT NULL DEFAULT 0
+);
+INSERT INTO items (name, barcode, category, track_lots, lot_policy, min_stock, cost_price)
+VALUES ('Widget', 'W1', 'parts', 1, 'fifo', 0, 10);
+INSERT INTO items (name, barcode, category, min_stock, package_qty, moq, cost_price)
+VALUES ('Bolt', 'B1', 'parts', 20, 10, 10, 1.5);
 INSERT INTO items (name, item_type) VALUES ('Kit', 'kit');
 INSERT INTO locations (name, capacity_qty) VALUES ('A', NULL);
 INSERT INTO locations (name, capacity_qty) VALUES ('B', 12);
@@ -381,6 +401,40 @@ if (typeof rust.computeLedgerBalances === 'function' && typeof rust.healLedgerDr
   ledgerHeal = true;
 }
 
+let analyticsAbc = false;
+let analyticsReplenishment = false;
+if (typeof rust.abcByDays === 'function') {
+  const seed = new DatabaseSync(dbPath);
+  seed.prepare(
+    `INSERT INTO transactions (item_id, location_id, type, quantity, timestamp, reversed_at)
+     VALUES (1, 1, 'out', 80, datetime('now', '-5 days'), NULL)`,
+  ).run();
+  seed.prepare(
+    `INSERT INTO transactions (item_id, location_id, type, quantity, timestamp, reversed_at)
+     VALUES (2, 1, 'out', 15, datetime('now', '-3 days'), NULL)`,
+  ).run();
+  seed.close();
+  const abc = rust.abcByDays(dbPath, 90);
+  assert(Array.isArray(abc) && abc.length >= 2, `abc rows ${JSON.stringify(abc)}`);
+  const top = abc[0];
+  assert(Number(top.id) === 1 && String(top.abc_class) === 'A', `abc top ${JSON.stringify(top)}`);
+  assert(Number(top.used_qty) === 80, `abc used ${top.used_qty}`);
+  analyticsAbc = true;
+}
+
+if (typeof rust.replenishmentSuggestions === 'function') {
+  const seed = new DatabaseSync(dbPath);
+  seed.prepare('UPDATE items SET min_stock = 50 WHERE id = 2').run();
+  seed.prepare('DELETE FROM inventory WHERE item_id = 2').run();
+  seed.prepare('INSERT INTO inventory (item_id, location_id, lot_id, quantity) VALUES (2, 1, 0, 5)').run();
+  seed.close();
+  const rows = rust.replenishmentSuggestions(dbPath, 14, 7);
+  assert(Array.isArray(rows), `repl ${JSON.stringify(rows)}`);
+  const bolt = rows.find((r) => Number(r.id) === 2);
+  assert(bolt && Number(bolt.suggested_quantity) > 0, `bolt suggest ${JSON.stringify(bolt)}`);
+  analyticsReplenishment = true;
+}
+
 if (typeof rust.closeOrgDb === 'function') rust.closeOrgDb();
 console.log(JSON.stringify({
   ok: true,
@@ -392,4 +446,6 @@ console.log(JSON.stringify({
   kitBom,
   projectFlow,
   ledgerHeal,
+  analyticsAbc,
+  analyticsReplenishment,
 }));

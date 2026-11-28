@@ -24,7 +24,7 @@ Done on `main` (see closed issues):
 
 Still open (priority order):
 
-- Optional: analytics phase / further renderer thinning
+- Optional: further renderer thinning after ABC/replenishment Rust paths (#60)
 - Dependency hygiene (safe bumps; Electron major stays opt-in)
 
 ## Later (on demand)

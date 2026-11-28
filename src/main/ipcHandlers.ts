@@ -158,10 +158,12 @@ import * as assetsHub from './assets';
 import * as partiesHub from './parties';
 import { syncCategoryTaxonomy } from './categoryTaxonomy';
 import {
+  rustAbcByDays,
   rustConsumeProject,
   rustMonthMovementTotals,
   rustPostTransferDocument,
   rustReleaseProject,
+  rustReplenishmentSuggestions,
   rustReserveProject,
 } from './nativeCore';
 import {
@@ -1460,6 +1462,8 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
     }
     dayParam = `-${days} days`;
     divisor = days;
+    const rustAbc = rustAbcByDays(days);
+    if (rustAbc) return rustAbc;
     return db.prepare(`WITH usage AS ( SELECT i.id, i.name, i.barcode, i.category, COALESCE((SELECT SUM(t.quantity) FROM transactions t WHERE t.item_id = i.id AND t.type = 'out' AND t.reversed_at IS NULL AND t.timestamp >= datetime('now', ?)), 0) AS used_qty, COALESCE((SELECT SUM(inv.quantity) FROM inventory inv WHERE inv.item_id = i.id), 0) AS total_stock, (SELECT MAX(t.timestamp) FROM transactions t WHERE t.item_id = i.id AND t.type = 'out' AND t.reversed_at IS NULL) AS last_out FROM items i ), totals AS (SELECT SUM(used_qty) AS total FROM usage), ranked AS (SELECT usage.*, SUM(used_qty) OVER (ORDER BY used_qty DESC, name ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running FROM usage) SELECT ranked.*, ROUND(used_qty * 1.0 / ?, 2) AS average_daily, CASE WHEN used_qty > 0 THEN ROUND(total_stock * ? * 1.0 / used_qty, 1) ELSE NULL END AS coverage_days, CASE WHEN COALESCE(totals.total, 0) = 0 THEN 0 ELSE ROUND(running * 100.0 / totals.total, 1) END AS cumulative_share, CASE WHEN COALESCE(totals.total, 0) = 0 THEN 'C' WHEN running * 1.0 / totals.total <= 0.8 THEN 'A' WHEN running * 1.0 / totals.total <= 0.95 THEN 'B' ELSE 'C' END AS abc_class FROM ranked, totals ORDER BY used_qty DESC, name`).all(dayParam, divisor, divisor);
   });
 
@@ -1531,6 +1535,8 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
   ipcMain.handle('analytics:replenishment', (_e, leadTime = 14, safetyDays = 7) => {
     const lead = Math.min(90, Math.max(1, Number(leadTime) || 14));
     const buffer = Math.min(60, Math.max(0, Number(safetyDays) || 0));
+    const rustRep = rustReplenishmentSuggestions(lead, buffer);
+    if (rustRep) return rustRep;
     const db = getDb();
     const orderedMap = new Map<number, number>();
     for (const row of db.prepare(`SELECT poi.item_id, SUM(poi.quantity) AS ordered_qty FROM purchase_order_items poi JOIN purchase_orders po ON po.id = poi.purchase_order_id WHERE po.status IN ('ordered','partial') GROUP BY poi.item_id`).all() as any[]) {
