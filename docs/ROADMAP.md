@@ -20,11 +20,12 @@ Done on `main` (see closed issues):
 - MIAPI default bind `127.0.0.1`, opt-in LAN, tighter CORS
 - Hardened `db:run` (ledger tables blocked; `security.allowRawSql` escape hatch)
 - Location scope enforced on batch stock paths
+- Rust stock core deepened (epic #45): owned DB, count delta, multi-line transfer, kit reserve/consume, ledger heal; default `core.engine=rust` with TS fallback (#51 / PR #58)
 
 Still open (priority order):
 
-- Deepen Rust core — epic #45 (owned DB, stocktake/docs); default engine flipped to Rust (#51)
 - Optional: analytics phase / further renderer thinning
+- Dependency hygiene (safe bumps; Electron major stays opt-in)
 
 ## Later (on demand)
 
