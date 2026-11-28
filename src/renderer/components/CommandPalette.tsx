@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PAGE_TITLES, type Page } from './WorkspaceChrome';
+import { PAGE_TITLES, resolvePageTitle, type Page } from './WorkspaceChrome';
 import { canOpenPage } from '../permissions';
 import { unifiedSearch, type ProcedureHit } from '../procedureCatalog';
 import { APP_COMMANDS, type AppCommand } from '../commandCatalog';
+import { useI18n } from '../i18n';
 
 type Props = {
   open: boolean;
@@ -19,34 +20,34 @@ type PaletteHit =
   | { kind: 'page'; page: Page; label: string };
 
 const PAGE_ALIASES: Partial<Record<Page, string[]>> = {
-  dashboard: ['главная', 'обзор', 'home'],
-  items: ['товары', 'каталог', 'номенклатура'],
-  categories: ['категории'],
-  units: ['единицы', 'ед'],
-  replenishment: ['пополнение'],
-  purchases: ['закупки', 'po'],
-  locations: ['хранение', 'ячейки', 'склады'],
-  inventory: ['ревизия', 'склад'],
-  projects: ['проекты', 'сборка'],
-  reserves: ['резервы'],
-  tsd: ['тсд', 'терминал'],
-  abc: ['аналитика', 'abc'],
-  templates: ['шаблоны'],
-  history: ['история', 'ledger'],
-  info: ['справка', 'помощь'],
-  settings: ['настройки'],
-  quality: ['качество', 'health'],
-  organizations: ['организация'],
-  documents: ['документы', 'журнал'],
-  audit: ['аудит', 'журнал действий'],
+  dashboard: ['главная', 'обзор', 'home', 'overview'],
+  items: ['товары', 'каталог', 'номенклатура', 'items', 'catalog', 'sku'],
+  categories: ['категории', 'categories'],
+  units: ['единицы', 'ед', 'units'],
+  replenishment: ['пополнение', 'replenishment'],
+  purchases: ['закупки', 'po', 'purchases'],
+  locations: ['хранение', 'ячейки', 'склады', 'storage', 'bins', 'warehouse'],
+  inventory: ['ревизия', 'склад', 'stocktake', 'inventory'],
+  projects: ['проекты', 'сборка', 'projects', 'bom', 'assembly'],
+  reserves: ['резервы', 'reserves'],
+  tsd: ['тсд', 'терминал', 'terminal', 'handheld'],
+  abc: ['аналитика', 'abc', 'analytics'],
+  templates: ['шаблоны', 'templates'],
+  history: ['история', 'ledger', 'history'],
+  info: ['справка', 'помощь', 'help', 'info'],
+  settings: ['настройки', 'settings'],
+  quality: ['качество', 'health', 'quality'],
+  organizations: ['организация', 'organization'],
+  documents: ['документы', 'журнал', 'documents', 'journal'],
+  audit: ['аудит', 'журнал действий', 'audit', 'activity'],
 };
 
-function pageHits(query: string, session: any, limit = 6): PaletteHit[] {
+function pageHits(query: string, session: any, labelOf: (page: Page) => string, limit = 6): PaletteHit[] {
   const q = query.trim().toLocaleLowerCase();
   const pages = (Object.keys(PAGE_TITLES) as Page[]).filter((page) => page !== 'console' && page !== 'config');
   const scored = pages.map((page) => {
     if (session && !canOpenPage(session, page)) return null;
-    const label = PAGE_TITLES[page];
+    const label = labelOf(page);
     const hay = [label, page, ...(PAGE_ALIASES[page] || [])].join(' ').toLocaleLowerCase();
     let score = 0;
     if (!q) score = 1;
@@ -59,7 +60,7 @@ function pageHits(query: string, session: any, limit = 6): PaletteHit[] {
     if (b.score !== a.score) return b.score - a.score;
     const la = a.hit.kind === 'page' ? a.hit.label : '';
     const lb = b.hit.kind === 'page' ? b.hit.label : '';
-    return la.localeCompare(lb, 'ru');
+    return la.localeCompare(lb, 'en');
   });
   return scored.slice(0, limit).map((row) => row.hit);
 }
@@ -69,7 +70,9 @@ function commandToProcedure(cmd: AppCommand): ProcedureHit {
     kind: 'procedure',
     id: cmd.id,
     name: cmd.label,
+    nameEn: cmd.labelEn,
     hint: cmd.hint,
+    hintEn: cmd.hintEn,
     aliases: cmd.aliases,
     page: cmd.page,
     inventoryTab: cmd.inventoryTab,
@@ -78,17 +81,19 @@ function commandToProcedure(cmd: AppCommand): ProcedureHit {
 }
 
 export default function CommandPalette({ open, session, onClose, onRunProcedure, onOpenItem, onOpenPage }: Props) {
+  const { t, tr, locale } = useI18n();
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<PaletteHit[]>([]);
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const labelOf = useMemo(() => (page: Page) => resolvePageTitle(page, undefined, t), [t]);
 
   useEffect(() => {
     if (!open) return;
     setQuery('');
     setActive(0);
-    const t = window.setTimeout(() => inputRef.current?.focus(), 30);
-    return () => window.clearTimeout(t);
+    const timer = window.setTimeout(() => inputRef.current?.focus(), 30);
+    return () => window.clearTimeout(timer);
   }, [open]);
 
   useEffect(() => {
@@ -97,11 +102,11 @@ export default function CommandPalette({ open, session, onClose, onRunProcedure,
     const q = query.trim();
     (async () => {
       if (!q) {
-        const pages = pageHits('', session, 10);
+        const pages = pageHits('', session, labelOf, 10);
         if (!cancelled) setHits(pages);
         return;
       }
-      const fromSearch = await unifiedSearch(q);
+      const fromSearch = await unifiedSearch(q, locale);
       const fromCmds = APP_COMMANDS
         .filter((cmd) => {
           if (session && !canOpenPage(session, cmd.page)) return false;
@@ -125,7 +130,7 @@ export default function CommandPalette({ open, session, onClose, onRunProcedure,
         seenProc.add(row.proc.id);
         mapped.push(row);
       }
-      for (const page of pageHits(q, session, 5)) {
+      for (const page of pageHits(q, session, labelOf, 5)) {
         if (mapped.some((h) => h.kind === 'page' && h.page === (page as any).page)) continue;
         mapped.push(page);
       }
@@ -135,18 +140,18 @@ export default function CommandPalette({ open, session, onClose, onRunProcedure,
       }
     })().catch(() => { if (!cancelled) setHits([]); });
     return () => { cancelled = true; };
-  }, [open, query, session]);
+  }, [open, query, session, labelOf]);
 
   const labelFor = useMemo(() => (hit: PaletteHit) => {
     if (hit.kind === 'item') return hit.name;
     if (hit.kind === 'page') return hit.label;
-    return hit.proc.name;
-  }, []);
+    return tr(hit.proc.name, hit.proc.nameEn);
+  }, [tr]);
 
   const hintFor = (hit: PaletteHit) => {
     if (hit.kind === 'item') return hit.hint;
-    if (hit.kind === 'page') return 'Раздел';
-    return hit.proc.hint;
+    if (hit.kind === 'page') return tr('Раздел', 'Section');
+    return tr(hit.proc.hint, hit.proc.hintEn);
   };
 
   function run(hit: PaletteHit) {
@@ -172,16 +177,16 @@ export default function CommandPalette({ open, session, onClose, onRunProcedure,
 
   return (
     <div className="command-palette-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="command-palette" role="dialog" aria-label="Командная палитра">
+      <div className="command-palette" role="dialog" aria-label={tr('Командная палитра', 'Command palette')}>
         <input
           ref={inputRef}
           className="command-palette-input"
-          placeholder="Команда, раздел или товар… (Ctrl+K)"
+          placeholder={tr('Команда, раздел или товар… (Ctrl+K)', 'Command, section or item… (Ctrl+K)')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
         <div className="command-palette-list">
-          {hits.length === 0 && <div className="command-palette-empty">Ничего не найдено</div>}
+          {hits.length === 0 && <div className="command-palette-empty">{tr('Ничего не найдено', 'Nothing found')}</div>}
           {hits.map((hit, index) => (
             <button
               key={`${hit.kind}-${hit.kind === 'item' ? hit.item.id : hit.kind === 'page' ? hit.page : hit.proc.id}-${index}`}
@@ -191,7 +196,7 @@ export default function CommandPalette({ open, session, onClose, onRunProcedure,
               onClick={() => run(hit)}
             >
               <span className="command-palette-kind">
-                {hit.kind === 'item' ? 'Товар' : hit.kind === 'page' ? 'Раздел' : 'Команда'}
+                {hit.kind === 'item' ? tr('Товар', 'Item') : hit.kind === 'page' ? tr('Раздел', 'Section') : tr('Команда', 'Command')}
               </span>
               <span className="command-palette-main">
                 <strong>{labelFor(hit)}</strong>

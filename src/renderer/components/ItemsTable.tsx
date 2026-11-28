@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { can } from '../permissions';
 import { useCurrency } from '../currency';
+import { useI18n } from '../i18n';
 import FloatingWidget from './FloatingWidget';
 import PrintJobDialog, { type PrintFormChoice, type PrintJobResult } from './PrintJobDialog';
 
@@ -15,7 +16,17 @@ type Props = {
 type Filter = 'all' | 'stock' | 'low' | 'over' | 'empty' | 'new';
 
 export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported, importTrigger = 0, session }: Props) {
+  const { tr, t } = useI18n();
   const { symbol } = useCurrency();
+  const defaultUnit = tr('шт.', 'pcs');
+  const filterLabels: Record<Filter, string> = useMemo(() => ({
+    all: t('all'),
+    stock: tr('В наличии', 'In stock'),
+    low: tr('Заканчиваются', 'Running low'),
+    over: tr('Выше максимума', 'Above maximum'),
+    empty: tr('Нет в ящиках', 'Not in bins'),
+    new: tr('Новые за неделю', 'New this week'),
+  }), [tr, t]);
   const [items, setItems] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [search, setSearch] = useState('');
@@ -125,7 +136,7 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
       setCustomFields(Array.isArray(fieldDefs) ? fieldDefs : []);
       setError('');
     } catch (e: any) {
-      setError(e?.message || 'Не удалось загрузить товары');
+      setError(e?.message || tr('Не удалось загрузить товары', 'Could not load items'));
     }
   }
 
@@ -135,7 +146,7 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
     try {
       await fetchPage(nextOffset, true);
     } catch (e: any) {
-      setError(e?.message || 'Не удалось подгрузить товары');
+      setError(e?.message || tr('Не удалось подгрузить товары', 'Could not load more items'));
     } finally {
       setLoadingMore(false);
     }
@@ -164,14 +175,14 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
       setCfValue(String(params.cfValue || ''));
       setActiveViewId(Number(row.id) || null);
     } catch {
-      setError('Не удалось применить представление');
+      setError(tr('Не удалось применить представление', 'Could not apply view'));
     }
   }
 
   async function saveCurrentView() {
     const name = viewName.trim()
-      || (cfKey ? `Поле: ${cfKey}` : null)
-      || (search.trim() ? `Поиск: ${search.trim()}` : `Фильтр: ${filter}`);
+      || (cfKey ? tr(`Поле: ${cfKey}`, `Field: ${cfKey}`) : null)
+      || (search.trim() ? tr(`Поиск: ${search.trim()}`, `Search: ${search.trim()}`) : tr(`Фильтр: ${filter}`, `Filter: ${filter}`));
     try {
       await (window as any).api.saveListView({
         name,
@@ -180,9 +191,9 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
       });
       setViewName('');
       await reloadViews();
-      onImported(`Представление «${name}» сохранено`);
+      onImported(tr(`Представление «${name}» сохранено`, `View «${name}» saved`));
     } catch (e: any) {
-      setError(e?.message || 'Не удалось сохранить представление');
+      setError(e?.message || tr('Не удалось сохранить представление', 'Could not save view'));
     }
   }
 
@@ -192,7 +203,7 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
       if (activeViewId === id) setActiveViewId(null);
       await reloadViews();
     } catch (e: any) {
-      setError(e?.message || 'Не удалось удалить представление');
+      setError(e?.message || tr('Не удалось удалить представление', 'Could not delete view'));
     }
   }
   useEffect(() => {
@@ -241,7 +252,7 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
   async function saveSearch(event: React.KeyboardEvent<HTMLInputElement>) { if (event.key === 'Enter' && search.trim()) { await (window as any).api.addSearch(search); setHistory(await (window as any).api.getSearchHistory()); } }
   async function openCsvImport() {
     try { setCsvError(''); const result = await (window as any).api.previewItemsCsv(); if (result) setCsvPreview(result); }
-    catch (previewError: any) { setError(previewError?.message || 'Не удалось прочитать CSV'); }
+    catch (previewError: any) { setError(previewError?.message || tr('Не удалось прочитать CSV', 'Could not read CSV')); }
   }
   useEffect(() => {
     if (importTrigger > 0) void openCsvImport();
@@ -252,13 +263,13 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
       const result = await (window as any).api.importItemsCsv(csvPreview.rows);
       setCsvPreview(null);
       await load();
-      onImported(`Импорт CSV: добавлено ${result.imported}, пропущено ${result.skipped}, ошибок ${result.errors.length}`);
+      onImported(tr(`Импорт CSV: добавлено ${result.imported}, пропущено ${result.skipped}, ошибок ${result.errors.length}`, `CSV import: added ${result.imported}, skipped ${result.skipped}, errors ${result.errors.length}`));
       if (result.errors.length) setError(result.errors.slice(0, 4).join(' · '));
-    } catch (importError: any) { setCsvError(importError?.message || 'Не удалось импортировать CSV'); }
+    } catch (importError: any) { setCsvError(importError?.message || tr('Не удалось импортировать CSV', 'Could not import CSV')); }
   }
   async function exportItemsExcel() {
     const file = await (window as any).api.exportExcel(items, 'metrika-items');
-    if (file) onImported(`Excel сохранён: ${file}`);
+    if (file) onImported(tr(`Excel сохранён: ${file}`, `Excel saved: ${file}`));
   }
   async function openStockPrint() {
     setPrintBusy(true);
@@ -272,10 +283,10 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
           hint: t.hint || t.formCode || '',
           isDefault: t.id === 'sys-stock-compact',
         }));
-      setPrintForms(stock.length ? stock : [{ id: 'sys-stock', label: 'Ведомость остатков', isDefault: true }]);
+      setPrintForms(stock.length ? stock : [{ id: 'sys-stock', label: tr('Ведомость остатков', 'Stock listing'), isDefault: true }]);
       setPrintOpen(true);
     } catch (e: any) {
-      setError(e?.message || 'Не удалось загрузить формы печати');
+      setError(e?.message || tr('Не удалось загрузить формы печати', 'Could not load print forms'));
     } finally {
       setPrintBusy(false);
     }
@@ -291,13 +302,13 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
         deviceName: job.deviceName,
         copies: job.copies,
       });
-      if (result === null) onImported('Печать отменена');
-      else if (result?.path) onImported(`PDF сохранён: ${result.path}`);
-      else if (result?.destination === 'printer') onImported(`Отправлено на принтер: ${result.deviceName || ''}`);
-      else onImported('Отчет остатков сформирован');
+      if (result === null) onImported(tr('Печать отменена', 'Print cancelled'));
+      else if (result?.path) onImported(tr(`PDF сохранён: ${result.path}`, `PDF saved: ${result.path}`));
+      else if (result?.destination === 'printer') onImported(tr(`Отправлено на принтер: ${result.deviceName || ''}`, `Sent to printer: ${result.deviceName || ''}`));
+      else onImported(tr('Отчет остатков сформирован', 'Stock report generated'));
       setPrintOpen(false);
     } catch (e: any) {
-      setError(e?.message || 'Не удалось напечатать остатки');
+      setError(e?.message || tr('Не удалось напечатать остатки', 'Could not print stock'));
     } finally {
       setPrintBusy(false);
     }
@@ -306,28 +317,28 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
   return <>
     <section className="table-wrap">
       <div className="table-header">
-        <div><div className="section-label">Каталог</div><h1>Товары</h1></div>
+        <div><div className="section-label">{tr('Каталог', 'Catalog')}</div><h1>{t('items')}</h1></div>
         <div className="table-actions">
-          <input className="search-input" placeholder="#код, @название, !категория, =ячейка, <10, ~поле=знач" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={saveSearch} />
-          <button className="btn btn-secondary" onClick={exportItemsExcel}>Экспорт Excel</button>
-          <button className="btn btn-secondary" onClick={() => void openStockPrint()} disabled={!items.length || printBusy}>Печать остатков</button>
+          <input className="search-input" placeholder={tr('#код, @название, !категория, =ячейка, <10, ~поле=знач', '#code, @name, !category, =bin, <10, ~field=value')} value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={saveSearch} />
+          <button className="btn btn-secondary" onClick={exportItemsExcel}>{t('exportExcel')}</button>
+          <button className="btn btn-secondary" onClick={() => void openStockPrint()} disabled={!items.length || printBusy}>{tr('Печать остатков', 'Print stock')}</button>
           {can(session, 'items_edit') && selectedIds.size > 0 && (
-            <button className="btn btn-secondary" onClick={() => setBulkOpen(true)}>Изменить ({selectedIds.size})</button>
+            <button className="btn btn-secondary" onClick={() => setBulkOpen(true)}>{tr('Изменить', 'Edit')} ({selectedIds.size})</button>
           )}
-          {can(session, 'items_edit') && <button className="btn btn-secondary" onClick={openCsvImport}>Импорт CSV</button>}
-          {can(session, 'items_create') && <button className="btn btn-primary" onClick={onCreate}>Новый товар</button>}
+          {can(session, 'items_edit') && <button className="btn btn-secondary" onClick={openCsvImport}>{t('menuImportCsv')}</button>}
+          {can(session, 'items_create') && <button className="btn btn-primary" onClick={onCreate}>{tr('Новый товар', 'New item')}</button>}
         </div>
       </div>
-      <div className="filter-row">{([['all', 'Все'], ['stock', 'В наличии'], ['low', 'Заканчиваются'], ['over', 'Выше максимума'], ['empty', 'Нет в ящиках'], ['new', 'Новые за неделю']] as [Filter, string][]).map(([value, label]) => <button key={value} className={`filter-chip ${filter === value ? 'active' : ''}`} onClick={() => { setFilter(value); setActiveViewId(null); }}>{label}</button>)}</div>
+      <div className="filter-row">{(Object.keys(filterLabels) as Filter[]).map((value) => <button key={value} className={`filter-chip ${filter === value ? 'active' : ''}`} onClick={() => { setFilter(value); setActiveViewId(null); }}>{filterLabels[value]}</button>)}</div>
       {customFields.length > 0 && (
         <div className="filter-row" style={{ marginTop: 8, flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-          <span className="subtext">Доп. поле</span>
+          <span className="subtext">{tr('Доп. поле', 'Custom field')}</span>
           <select
             value={cfKey}
             onChange={(e) => { setCfKey(e.target.value); setActiveViewId(null); if (!e.target.value) setCfValue(''); }}
             style={{ maxWidth: 180 }}
           >
-            <option value="">Не выбрано</option>
+            <option value="">{tr('Не выбрано', 'Not selected')}</option>
             {customFields.map((field) => (
               <option key={field.id} value={field.field_key}>{field.label}</option>
             ))}
@@ -338,12 +349,12 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
             disabled={!cfKey}
             style={{ maxWidth: 140 }}
           >
-            <option value="eq">равно</option>
-            <option value="contains">содержит</option>
-            <option value="filled">заполнено</option>
-            <option value="empty">пусто</option>
-            <option value="gt">&gt; числа</option>
-            <option value="lt">&lt; числа</option>
+            <option value="eq">{tr('равно', 'equals')}</option>
+            <option value="contains">{tr('содержит', 'contains')}</option>
+            <option value="filled">{tr('заполнено', 'filled')}</option>
+            <option value="empty">{tr('пусто', 'empty')}</option>
+            <option value="gt">{tr('> числа', '> number')}</option>
+            <option value="lt">{tr('< числа', '< number')}</option>
           </select>
           {cfKey && cfMode !== 'filled' && cfMode !== 'empty' && (() => {
             const field = customFields.find((f) => f.field_key === cfKey);
@@ -360,8 +371,8 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
             if (field?.field_type === 'bool') {
               return (
                 <select value={cfValue} onChange={(e) => { setCfValue(e.target.value); setActiveViewId(null); }} style={{ maxWidth: 120 }}>
-                  <option value="1">да</option>
-                  <option value="0">нет</option>
+                  <option value="1">{tr('да', 'yes')}</option>
+                  <option value="0">{tr('нет', 'no')}</option>
                 </select>
               );
             }
@@ -371,7 +382,7 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
                 style={{ maxWidth: 160 }}
                 value={cfValue}
                 onChange={(e) => { setCfValue(e.target.value); setActiveViewId(null); }}
-                placeholder={cfMode === 'gt' || cfMode === 'lt' ? 'число' : 'значение'}
+                placeholder={cfMode === 'gt' || cfMode === 'lt' ? tr('число', 'number') : tr('значение', 'value')}
               />
             );
           })()}
@@ -381,32 +392,32 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
               className="btn btn-text"
               onClick={() => { setCfKey(''); setCfValue(''); setCfMode('eq'); setActiveViewId(null); }}
             >
-              Сбросить поле
+              {tr('Сбросить поле', 'Clear field')}
             </button>
           )}
         </div>
       )}
       <div className="filter-row" style={{ marginTop: 8, flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-        <span className="subtext">Представления</span>
+        <span className="subtext">{tr('Представления', 'Views')}</span>
         <input
           className="search-input"
           style={{ maxWidth: 200 }}
           value={viewName}
           onChange={(e) => setViewName(e.target.value)}
-          placeholder="Название среза…"
+          placeholder={tr('Название среза…', 'View name…')}
           onKeyDown={(e) => { if (e.key === 'Enter') void saveCurrentView(); }}
         />
-        <button type="button" className="btn btn-secondary" onClick={() => void saveCurrentView()}>Сохранить текущий</button>
+        <button type="button" className="btn btn-secondary" onClick={() => void saveCurrentView()}>{tr('Сохранить текущий', 'Save current')}</button>
         {savedViews.map((row) => (
           <span key={row.id} className={`filter-chip ${activeViewId === row.id ? 'active' : ''}`} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
             <button type="button" className="btn btn-text" style={{ padding: 0 }} onClick={() => applyView(row)}>{row.name}</button>
-            <button type="button" className="btn btn-text" style={{ padding: 0 }} title="Удалить" onClick={() => void removeView(row.id)}>×</button>
+            <button type="button" className="btn btn-text" style={{ padding: 0 }} title={t('delete')} onClick={() => void removeView(row.id)}>×</button>
           </span>
         ))}
       </div>
       {(history.length > 0 || search) && (
         <div className="search-history">
-          <span>Последние запросы</span>
+          <span>{tr('Последние запросы', 'Recent searches')}</span>
           {history.map((entry: any) => (
             <button key={entry.query} className="history-chip" onClick={() => setSearch(entry.query)}>{entry.query}</button>
           ))}
@@ -418,20 +429,20 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
                 await (window as any).api.clearSearchHistory();
                 setHistory([]);
                 setSearch('');
-                onImported('История поиска очищена');
+                onImported(tr('История поиска очищена', 'Search history cleared'));
               } catch (clearError: any) {
-                setError(clearError?.message || 'Не удалось очистить историю поиска');
+                setError(clearError?.message || tr('Не удалось очистить историю поиска', 'Could not clear search history'));
               }
             }}
           >
-            Очистить запросы
+            {tr('Очистить запросы', 'Clear searches')}
           </button>
         </div>
       )}
       {error && <div className="form-error page-error">{error}</div>}
-      {items.length === 0 ? <div className="empty"><h3>Товары не найдены</h3><p>Измените фильтр или добавьте товар.</p>{can(session, 'items_create') && <button className="btn btn-primary" onClick={onCreate}>Добавить товар</button>}</div> : <>
+      {items.length === 0 ? <div className="empty"><h3>{tr('Товары не найдены', 'No items found')}</h3><p>{tr('Измените фильтр или добавьте товар.', 'Change the filter or add an item.')}</p>{can(session, 'items_create') && <button className="btn btn-primary" onClick={onCreate}>{tr('Добавить товар', 'Add item')}</button>}</div> : <>
         <div className="subtext" style={{ margin: '8px 0' }}>
-          Показано {items.length}{totalCount ? ` из ${totalCount}` : ''}
+          {tr('Показано', 'Showing')} {items.length}{totalCount ? ` ${tr('из', 'of')} ${totalCount}` : ''}
         </div>
         <div className="items-scroll-top" ref={topScrollRef} onScroll={(event) => syncScroll(event.currentTarget, tableScrollRef.current)} style={{ visibility: tableOverflow ? 'visible' : 'hidden' }}><div style={{ width: tableWidth }} /></div>
         <div className="table-scroll" ref={tableScrollRef} onScroll={(event) => syncScroll(event.currentTarget, topScrollRef.current)}>
@@ -440,7 +451,7 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
               <th style={{ width: 36 }}>
                 <input
                   type="checkbox"
-                  title="Выбрать все на экране"
+                  title={tr('Выбрать все на экране', 'Select all on screen')}
                   checked={items.length > 0 && items.every((i) => selectedIds.has(i.id))}
                   onChange={(e) => {
                     e.stopPropagation();
@@ -450,14 +461,14 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
                 />
               </th>
             )}
-            <th>Штрихкод</th><th>Название</th><th>Артикул</th><th>Категория</th><th>Ед.</th><th>Цена</th><th>Остаток</th><th>Ячейка</th><th>Мин.</th>
+            <th>{tr('Штрихкод', 'Barcode')}</th><th>{tr('Название', 'Name')}</th><th>{t('skuLabel')}</th><th>{t('categories')}</th><th>{tr('Ед.', 'UoM')}</th><th>{tr('Цена', 'Price')}</th><th>{tr('Остаток', 'Stock')}</th><th>{tr('Ячейка', 'Bin')}</th><th>{tr('Мин.', 'Min.')}</th>
           </tr></thead>
             <tbody>{items.map((item: any) => {
               const barcodesList = (item.barcodes || [item.barcode]).filter(Boolean);
               const onHand = Number(item.on_hand ?? item.total_qty ?? 0);
               const reserved = Number(item.reserved || 0);
               const available = Number(item.available ?? Math.max(0, onHand - reserved));
-              const unit = item.unit_symbol || 'шт.';
+              const unit = item.unit_symbol || defaultUnit;
               const thumb = item.photo_url || (item.has_photo ? `metrika-photo://${item.id}` : '');
               const catPath = categoryPath(item.category);
               const catLeaf = categoryLeaf(item.category);
@@ -483,15 +494,15 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
                   <td className="mono item-barcode-cell" title={barcodesList.join(', ')}>
                     {barcodesList.length > 0
                       ? <span>{barcodesList[0]}{barcodesList.length > 1 ? ` +${barcodesList.length - 1}` : ''}</span>
-                      : <span className="item-unknown-status">Нет кода</span>}
+                      : <span className="item-unknown-status">{tr('Нет кода', 'No code')}</span>}
                   </td>
                   <td className="strong item-name-cell" title={item.name}>
                     <span className="item-primary-cell">
-                      {thumb ? <img className="item-photo-thumb" src={thumb} alt="" loading="lazy" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} /> : <span className="item-photo-empty" aria-hidden="true">Фото</span>}
+                      {thumb ? <img className="item-photo-thumb" src={thumb} alt="" loading="lazy" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} /> : <span className="item-photo-empty" aria-hidden="true">{tr('Фото', 'Photo')}</span>}
                       <span>
                         {item.parent_item_id ? <span className="subtext" style={{ marginRight: 6 }}>↳</span> : null}
                         {item.name}
-                        {item.variant_label ? <div className="subtext">вариант: {item.variant_label}</div> : null}
+                        {item.variant_label ? <div className="subtext">{tr('вариант', 'variant')}: {item.variant_label}</div> : null}
                       </span>
                     </span>
                   </td>
@@ -504,13 +515,13 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
                   <td>{unit}</td>
                   <td>{item.sale_price == null ? '—' : (
                     item.price_basis === 'package' && Number(item.package_qty) > 1
-                      ? <span title={`${Number(item.unit_sale_price).toLocaleString('ru-RU', { maximumFractionDigits: 4 })} ${symbol}/${unit}`}>{Number(item.sale_price).toLocaleString('ru-RU')} {symbol}/уп.</span>
+                      ? <span title={`${Number(item.unit_sale_price).toLocaleString('ru-RU', { maximumFractionDigits: 4 })} ${symbol}/${unit}`}>{Number(item.sale_price).toLocaleString('ru-RU')} {symbol}/{tr('уп.', 'pkg')}</span>
                       : `${Number(item.sale_price).toLocaleString('ru-RU')} ${symbol}`
                   )}</td>
                   <td>
                     <span
                       className={`qty-badge ${available <= Number(item.min_stock || 0) ? 'low' : 'ok'}`}
-                      title={reserved > 0 ? `физ. ${onHand} · рез. ${reserved} · в карточке` : undefined}
+                      title={reserved > 0 ? tr(`физ. ${onHand} · рез. ${reserved} · в карточке`, `on hand ${onHand} · res. ${reserved} · in card`) : undefined}
                     >
                       {available} {unit}
                     </span>
@@ -525,26 +536,26 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
         {nextOffset != null && (
           <div style={{ marginTop: 12 }}>
             <button type="button" className="btn btn-secondary" disabled={loadingMore} onClick={() => void loadMore()}>
-              {loadingMore ? 'Загрузка…' : `Ещё (${totalCount - items.length})`}
+              {loadingMore ? tr('Загрузка…', 'Loading…') : tr(`Ещё (${totalCount - items.length})`, `More (${totalCount - items.length})`)}
             </button>
           </div>
         )}
       </>}
     </section>
     {csvPreview && (
-      <FloatingWidget title="Импорт товаров CSV" open onClose={() => setCsvPreview(null)} width={720} zIndex={1740}>
-        <p className="subtext" style={{ marginTop: 0 }}>Совпадающие штрихкоды не изменяются и будут пропущены.</p>
-        <div className="csv-import-summary"><strong>{csvPreview.total} строк</strong><span>Лимит файла: 5000 новых записей за импорт</span></div>
+      <FloatingWidget title={tr('Импорт товаров CSV', 'Import items CSV')} open onClose={() => setCsvPreview(null)} width={720} zIndex={1740}>
+        <p className="subtext" style={{ marginTop: 0 }}>{tr('Совпадающие штрихкоды не изменяются и будут пропущены.', 'Matching barcodes are left unchanged and skipped.')}</p>
+        <div className="csv-import-summary"><strong>{csvPreview.total} {tr('строк', 'rows')}</strong><span>{tr('Лимит файла: 5000 новых записей за импорт', 'File limit: 5000 new records per import')}</span></div>
         {csvPreview.parseErrors?.length > 0 && <div className="form-error">{csvPreview.parseErrors.join(' · ')}</div>}
-        {csvPreview.truncated && <div className="form-error">Файл превышает лимит; обработаны первые 5000 строк.</div>}
-        <div className="table-scroll"><table><thead><tr><th>Штрихкод</th><th>Название</th><th>Артикул</th><th>Категория</th><th>Кол-во</th></tr></thead><tbody>{csvPreview.rows.slice(0, 8).map((row: any, index: number) => <tr key={`${row.barcode}-${index}`}><td>{row.barcode || '—'}</td><td>{row.name}</td><td>{row.sku || '—'}</td><td>{row.category || '—'}</td><td>{row.quantity || 0}</td></tr>)}</tbody></table></div>
+        {csvPreview.truncated && <div className="form-error">{tr('Файл превышает лимит; обработаны первые 5000 строк.', 'File exceeds limit; first 5000 rows processed.')}</div>}
+        <div className="table-scroll"><table><thead><tr><th>{tr('Штрихкод', 'Barcode')}</th><th>{tr('Название', 'Name')}</th><th>{t('skuLabel')}</th><th>{t('categories')}</th><th>{tr('Кол-во', 'Qty')}</th></tr></thead><tbody>{csvPreview.rows.slice(0, 8).map((row: any, index: number) => <tr key={`${row.barcode}-${index}`}><td>{row.barcode || '—'}</td><td>{row.name}</td><td>{row.sku || '—'}</td><td>{row.category || '—'}</td><td>{row.quantity || 0}</td></tr>)}</tbody></table></div>
         {csvError && <div className="form-error">{csvError}</div>}
-        <div className="modal-actions"><button className="btn btn-text" onClick={() => setCsvPreview(null)}>Отмена</button><button className="btn btn-primary" onClick={applyCsvImport} disabled={!csvPreview.rows.length}>Импортировать новые товары</button></div>
+        <div className="modal-actions"><button className="btn btn-text" onClick={() => setCsvPreview(null)}>{t('cancel')}</button><button className="btn btn-primary" onClick={applyCsvImport} disabled={!csvPreview.rows.length}>{tr('Импортировать новые товары', 'Import new items')}</button></div>
       </FloatingWidget>
     )}
     <PrintJobDialog
       open={printOpen}
-      title="Печать остатков"
+      title={tr('Печать остатков', 'Print stock')}
       forms={printForms}
       defaultFormId={printForms.find((f) => f.isDefault)?.id || printForms[0]?.id}
       busy={printBusy}
@@ -552,37 +563,37 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
       onSubmit={confirmStockPrint}
     />
     {bulkOpen && (
-      <FloatingWidget title={`Массовое изменение · ${selectedIds.size} поз.`} open onClose={() => setBulkOpen(false)} width={480} zIndex={1750}>
-        <p className="subtext" style={{ marginTop: 0 }}>Заполните только те поля, которые нужно перезаписать. Пустое поле не меняется (кроме очистки бренда/категории — выберите «— очистить —»).</p>
+      <FloatingWidget title={tr(`Массовое изменение · ${selectedIds.size} поз.`, `Bulk edit · ${selectedIds.size} lines`)} open onClose={() => setBulkOpen(false)} width={480} zIndex={1750}>
+        <p className="subtext" style={{ marginTop: 0 }}>{tr('Заполните только те поля, которые нужно перезаписать. Пустое поле не меняется (кроме очистки бренда/категории — выберите «— очистить —»).', 'Fill only fields to overwrite. Empty fields are skipped (to clear brand/category choose “— clear —”).')}</p>
         <div className="form-grid">
-          <label>Категория
+          <label>{t('categories')}
             <select value={bulkForm.category} onChange={(e) => setBulkForm((f) => ({ ...f, category: e.target.value }))}>
-              <option value="">Не менять</option>
-              <option value="__clear__">— очистить —</option>
+              <option value="">{tr('Не менять', 'Leave unchanged')}</option>
+              <option value="__clear__">{tr('— очистить —', '— clear —')}</option>
               {categories.map((c: any) => (
                 <option key={c.id || c.name} value={c.name}>{c.name}</option>
               ))}
             </select>
           </label>
-          <label>Бренд
+          <label>{tr('Бренд', 'Brand')}
             <input
               value={bulkForm.brand}
               onChange={(e) => setBulkForm((f) => ({ ...f, brand: e.target.value }))}
-              placeholder="Не менять"
+              placeholder={tr('Не менять', 'Leave unchanged')}
             />
           </label>
-          <label>Минимум
-            <input type="number" min={0} value={bulkForm.min_stock} onChange={(e) => setBulkForm((f) => ({ ...f, min_stock: e.target.value }))} placeholder="Не менять" />
+          <label>{tr('Минимум', 'Minimum')}
+            <input type="number" min={0} value={bulkForm.min_stock} onChange={(e) => setBulkForm((f) => ({ ...f, min_stock: e.target.value }))} placeholder={tr('Не менять', 'Leave unchanged')} />
           </label>
-          <label>Максимум
-            <input type="number" min={0} value={bulkForm.max_stock} onChange={(e) => setBulkForm((f) => ({ ...f, max_stock: e.target.value }))} placeholder="Не менять" />
+          <label>{tr('Максимум', 'Maximum')}
+            <input type="number" min={0} value={bulkForm.max_stock} onChange={(e) => setBulkForm((f) => ({ ...f, max_stock: e.target.value }))} placeholder={tr('Не менять', 'Leave unchanged')} />
           </label>
-          <label>Точка заказа
-            <input type="number" min={0} value={bulkForm.reorder_point} onChange={(e) => setBulkForm((f) => ({ ...f, reorder_point: e.target.value }))} placeholder="Не менять" />
+          <label>{tr('Точка заказа', 'Reorder point')}
+            <input type="number" min={0} value={bulkForm.reorder_point} onChange={(e) => setBulkForm((f) => ({ ...f, reorder_point: e.target.value }))} placeholder={tr('Не менять', 'Leave unchanged')} />
           </label>
         </div>
         <div className="modal-actions">
-          <button type="button" className="btn btn-text" onClick={() => setBulkOpen(false)}>Отмена</button>
+          <button type="button" className="btn btn-text" onClick={() => setBulkOpen(false)}>{t('cancel')}</button>
           <button
             type="button"
             className="btn btn-primary"
@@ -597,25 +608,25 @@ export default function ItemsTable({ refreshToken, onCreate, onEdit, onImported,
               if (bulkForm.max_stock !== '') patch.max_stock = bulkForm.max_stock;
               if (bulkForm.reorder_point !== '') patch.reorder_point = bulkForm.reorder_point;
               if (!Object.keys(patch).length) {
-                setError('Укажите хотя бы одно поле');
+                setError(tr('Укажите хотя бы одно поле', 'Specify at least one field'));
                 return;
               }
               setBulkBusy(true);
               try {
                 const result = await (window as any).api.bulkUpdateItems([...selectedIds], patch);
-                onImported(`Изменено позиций: ${result.updated}`);
+                onImported(tr(`Изменено позиций: ${result.updated}`, `Lines updated: ${result.updated}`));
                 setBulkOpen(false);
                 setBulkForm({ category: '', brand: '', min_stock: '', max_stock: '', reorder_point: '' });
                 setSelectedIds(new Set());
                 await load();
               } catch (e: any) {
-                setError(e?.message || 'Не удалось изменить');
+                setError(e?.message || tr('Не удалось изменить', 'Could not apply changes'));
               } finally {
                 setBulkBusy(false);
               }
             }}
           >
-            Применить
+            {tr('Применить', 'Apply')}
           </button>
         </div>
       </FloatingWidget>

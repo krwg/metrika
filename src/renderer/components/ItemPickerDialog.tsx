@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import CategoryPicker from './CategoryPicker';
 import FloatingWidget from './FloatingWidget';
+import { useI18n } from '../i18n';
 
 type Props = {
   items: any[];
@@ -9,6 +10,8 @@ type Props = {
 };
 
 export default function ItemPickerDialog({ items, onPick, onClose }: Props) {
+  const { tr, locale } = useI18n();
+  const numberLocale = locale === 'en' ? 'en-US' : 'ru-RU';
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [stock, setStock] = useState('all');
@@ -44,23 +47,26 @@ export default function ItemPickerDialog({ items, onPick, onClose }: Props) {
   const selected = filtered.find((item) => item.id === selectedId) || null;
 
   return (
-    <FloatingWidget title="Подбор компонента" open onClose={onClose} width={860} zIndex={1820}>
+    <FloatingWidget title={tr('Подбор компонента', 'Pick component')} open onClose={onClose} width={860} zIndex={1820}>
       <p className="subtext" style={{ marginTop: 0 }}>
-        Поиск и фильтрация по {items.length.toLocaleString('ru-RU')} позициям. Показано {filtered.length.toLocaleString('ru-RU')}.
+        {tr(
+          `Поиск и фильтрация по ${items.length.toLocaleString(numberLocale)} позициям. Показано ${filtered.length.toLocaleString(numberLocale)}.`,
+          `Search and filter across ${items.length.toLocaleString(numberLocale)} lines. Showing ${filtered.length.toLocaleString(numberLocale)}.`,
+        )}
       </p>
         <div className="advanced-filters-bar">
-          <input className="advanced-search" placeholder="Название, артикул, штрихкод, категория" value={search} onChange={(event) => setSearch(event.target.value)} autoFocus />
+          <input className="advanced-search" placeholder={tr('Название, артикул, штрихкод, категория', 'Name, SKU, barcode, category')} value={search} onChange={(event) => setSearch(event.target.value)} autoFocus />
           <CategoryPicker
             label=""
             value={category === 'all' ? '' : category}
             onChange={(name) => setCategory(name || 'all')}
-            emptyLabel="Все категории"
+            emptyLabel={tr('Все категории', 'All categories')}
           />
           <select value={stock} onChange={(event) => setStock(event.target.value)}>
-            <option value="all">Любой остаток</option>
-            <option value="available">Есть доступный</option>
-            <option value="low">Ниже минимума</option>
-            <option value="empty">Пустые</option>
+            <option value="all">{tr('Любой остаток', 'Any stock')}</option>
+            <option value="available">{tr('Есть доступный', 'Has available qty')}</option>
+            <option value="low">{tr('Ниже минимума', 'Below minimum')}</option>
+            <option value="empty">{tr('Пустые', 'Empty')}</option>
           </select>
         </div>
 
@@ -68,15 +74,15 @@ export default function ItemPickerDialog({ items, onPick, onClose }: Props) {
           <table>
             <thead>
               <tr>
-                <th>Товар</th>
-                <th>Артикул</th>
-                <th>Категория</th>
-                <th>Доступно</th>
-                <th>Физический</th>
+                <th>{tr('Товар', 'Item')}</th>
+                <th>{tr('Артикул', 'SKU')}</th>
+                <th>{tr('Категория', 'Category')}</th>
+                <th>{tr('Доступно', 'Available')}</th>
+                <th>{tr('Физический', 'On hand')}</th>
               </tr>
             </thead>
             <tbody>
-              {pageItems.length === 0 && <tr><td colSpan={5} style={{ textAlign: 'center', color: 'var(--muted)', padding: 28 }}>Ничего не найдено</td></tr>}
+              {pageItems.length === 0 && <tr><td colSpan={5} style={{ textAlign: 'center', color: 'var(--muted)', padding: 28 }}>{tr('Ничего не найдено', 'Nothing found')}</td></tr>}
               {pageItems.map((item) => (
                 <tr
                   key={item.id}
@@ -84,7 +90,7 @@ export default function ItemPickerDialog({ items, onPick, onClose }: Props) {
                   onClick={() => setSelectedId(item.id)}
                   onDoubleClick={() => onPick(item, Math.max(1, quantity))}
                 >
-                  <td className="strong">{item.name}<div className="subtext mono">{(item.barcodes || [item.barcode]).filter(Boolean)[0] || 'Еще не определен'}</div></td>
+                  <td className="strong">{item.name}<div className="subtext mono">{(item.barcodes || [item.barcode]).filter(Boolean)[0] || tr('Еще не определен', 'Not assigned yet')}</div></td>
                   <td className="mono">{item.sku || '—'}</td>
                   <td>{item.category || '—'}</td>
                   <td>{Number(item.available ?? item.total_qty ?? 0)} {item.unit_symbol || 'шт.'}</td>
@@ -97,18 +103,18 @@ export default function ItemPickerDialog({ items, onPick, onClose }: Props) {
 
         <div className="item-picker-footer">
           <div className="item-picker-pager">
-            <button type="button" className="btn btn-text" disabled={page <= 0} onClick={() => setPage((value) => value - 1)}>Назад</button>
+            <button type="button" className="btn btn-text" disabled={page <= 0} onClick={() => setPage((value) => value - 1)}>{tr('Назад', 'Back')}</button>
             <span>{page + 1} / {totalPages}</span>
-            <button type="button" className="btn btn-text" disabled={page >= totalPages - 1} onClick={() => setPage((value) => value + 1)}>Вперёд</button>
+            <button type="button" className="btn btn-text" disabled={page >= totalPages - 1} onClick={() => setPage((value) => value + 1)}>{tr('Вперёд', 'Next')}</button>
           </div>
-          <label>Кол-во<input type="number" min="1" value={quantity} onChange={(event) => setQuantity(Math.max(1, Number(event.target.value) || 1))} /></label>
+          <label>{tr('Кол-во', 'Qty')}<input type="number" min="1" value={quantity} onChange={(event) => setQuantity(Math.max(1, Number(event.target.value) || 1))} /></label>
           <button
             type="button"
             className="btn btn-primary"
             disabled={!selected}
             onClick={() => selected && onPick(selected, Math.max(1, quantity))}
           >
-            Добавить{selected ? `: ${selected.name}` : ''}
+            {tr('Добавить', 'Add')}{selected ? `: ${selected.name}` : ''}
           </button>
         </div>
     </FloatingWidget>

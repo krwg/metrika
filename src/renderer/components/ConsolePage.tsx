@@ -34,7 +34,7 @@ const HELP_EN = [
 ];
 
 export default function ConsolePage({ refreshToken, onNotice, onOpenPage }: Props) {
-  const { locale, t } = useI18n();
+  const { locale, t, tr } = useI18n();
   const [lines, setLines] = useState<LogLine[]>([]);
   const [input, setInput] = useState('');
   const [history, setHistory] = useState<string[]>([]);
@@ -48,14 +48,12 @@ export default function ConsolePage({ refreshToken, onNotice, onOpenPage }: Prop
       id: idRef.current++,
       level,
       text,
-      at: new Date().toLocaleTimeString(locale === 'ru' ? 'ru-RU' : 'en-US'),
+      at: new Date().toLocaleTimeString(tr('ru-RU', 'en-US')),
     }]);
   }
 
   useEffect(() => {
-    push('info', locale === 'ru'
-      ? `${t('appTitle')} · командная строка готова. Введите help.`
-      : `${t('appTitle')} · command line ready. Type help.`);
+    push('info', tr(`${t('appTitle')} · командная строка готова. Введите help.`, `${t('appTitle')} · command line ready. Type help.`));
   }, []);
 
   useEffect(() => {
@@ -96,14 +94,12 @@ export default function ConsolePage({ refreshToken, onNotice, onOpenPage }: Prop
       }
       if (lower === 'stats') {
         const overview = await (window as any).api.getDashboardAnalytics();
-        push('ok', locale === 'ru'
-          ? `Товаров: ${overview.item_count} · Остаток: ${overview.total_units} · Ячеек: ${overview.cell_count} · Ниже мин.: ${overview.low_stock_count}`
-          : `Items: ${overview.item_count} · Stock: ${overview.total_units} · Cells: ${overview.cell_count} · Low: ${overview.low_stock_count}`);
+        push('ok', tr(`Товаров: ${overview.item_count} · Остаток: ${overview.total_units} · Ячеек: ${overview.cell_count} · Ниже мин.: ${overview.low_stock_count}`, `Items: ${overview.item_count} · Stock: ${overview.total_units} · Cells: ${overview.cell_count} · Low: ${overview.low_stock_count}`));
         return;
       }
       if (lower === 'ports') {
         const ports = await (window as any).api.listScannerPorts();
-        if (!ports?.length) push('warn', locale === 'ru' ? 'Порты не найдены' : 'No ports found');
+        if (!ports?.length) push('warn', tr('Порты не найдены', 'No ports found'));
         else ports.forEach((port: any) => push('info', `${port.path}${port.manufacturer ? ` · ${port.manufacturer}` : ''}`));
         return;
       }
@@ -125,23 +121,23 @@ export default function ConsolePage({ refreshToken, onNotice, onOpenPage }: Prop
       if (lower === 'backup') {
         const file = await (window as any).api.createBackup();
         if (file) { push('ok', file); onNotice(file); }
-        else push('warn', locale === 'ru' ? 'Отменено' : 'Cancelled');
+        else push('warn', tr('Отменено', 'Cancelled'));
         return;
       }
       if (lower === 'errors') {
         setTab('errors');
         const errors = lines.filter((line) => line.level === 'error');
-        if (!errors.length) push('info', locale === 'ru' ? 'Ошибок в сессии нет' : 'No errors in this session');
+        if (!errors.length) push('info', tr('Ошибок в сессии нет', 'No errors in this session'));
         else errors.slice(-20).forEach((line) => push('error', line.text));
         return;
       }
       if (lower === 'open') {
-        if (!arg) { push('warn', locale === 'ru' ? 'Укажите раздел' : 'Specify a page'); return; }
+        if (!arg) { push('warn', tr('Укажите раздел', 'Specify a page')); return; }
         onOpenPage(arg);
-        push('ok', locale === 'ru' ? `Открыт раздел: ${arg}` : `Opened: ${arg}`);
+        push('ok', tr(`Открыт раздел: ${arg}`, `Opened: ${arg}`));
         return;
       }
-      push('error', locale === 'ru' ? `Неизвестная команда: ${verb}` : `Unknown command: ${verb}`);
+      push('error', tr(`Неизвестная команда: ${verb}`, `Unknown command: ${verb}`));
       await (window as any).api.logConsole?.('error', 'console', `Unknown command: ${verb}`);
     } catch (error: any) {
       const message = error?.message || String(error);
@@ -157,21 +153,21 @@ export default function ConsolePage({ refreshToken, onNotice, onOpenPage }: Prop
       <div className="page-header">
         <div>
           <div className="section-label">{t('console')}</div>
-          <h1>{locale === 'ru' ? 'Командная строка' : 'Command line'}</h1>
-          <p>{locale === 'ru' ? 'Консоль, терминал команд и журнал ошибок.' : 'Console, command terminal and error log.'}</p>
+          <h1>{tr('Командная строка', 'Command line')}</h1>
+          <p>{tr('Консоль, терминал команд и журнал ошибок.', 'Console, command terminal and error log.')}</p>
         </div>
       </div>
 
       <section className="card console-shell">
         <div className="console-tabs">
-          <button type="button" className={`filter-chip ${tab === 'console' ? 'active' : ''}`} onClick={() => setTab('console')}>{locale === 'ru' ? 'Консоль' : 'Console'}</button>
-          <button type="button" className={`filter-chip ${tab === 'terminal' ? 'active' : ''}`} onClick={() => setTab('terminal')}>{locale === 'ru' ? 'Терминал' : 'Terminal'}</button>
-          <button type="button" className={`filter-chip ${tab === 'errors' ? 'active' : ''}`} onClick={() => setTab('errors')}>{locale === 'ru' ? 'Ошибки' : 'Errors'}</button>
-          <button type="button" className="btn btn-text" onClick={() => setLines([])}>{locale === 'ru' ? 'Очистить' : 'Clear'}</button>
+          <button type="button" className={`filter-chip ${tab === 'console' ? 'active' : ''}`} onClick={() => setTab('console')}>{tr('Консоль', 'Console')}</button>
+          <button type="button" className={`filter-chip ${tab === 'terminal' ? 'active' : ''}`} onClick={() => setTab('terminal')}>{tr('Терминал', 'Terminal')}</button>
+          <button type="button" className={`filter-chip ${tab === 'errors' ? 'active' : ''}`} onClick={() => setTab('errors')}>{tr('Ошибки', 'Errors')}</button>
+          <button type="button" className="btn btn-text" onClick={() => setLines([])}>{tr('Очистить', 'Clear')}</button>
         </div>
 
         <div className={`console-output ${tab === 'terminal' ? 'terminal-mode' : ''}`}>
-          {visible.length === 0 && <div className="console-empty">{locale === 'ru' ? 'Пусто' : 'Empty'}</div>}
+          {visible.length === 0 && <div className="console-empty">{tr('Пусто', 'Empty')}</div>}
           {visible.map((line) => (
             <div key={line.id} className={`console-line level-${line.level}`}>
               <span className="console-time">{line.at}</span>
@@ -189,7 +185,7 @@ export default function ConsolePage({ refreshToken, onNotice, onOpenPage }: Prop
           <input
             value={input}
             onChange={(event) => setInput(event.target.value)}
-            placeholder={locale === 'ru' ? 'Команда…' : 'Command…'}
+            placeholder={tr('Команда…', 'Command…')}
             autoComplete="off"
             spellCheck={false}
             onKeyDown={(event) => {
@@ -206,7 +202,7 @@ export default function ConsolePage({ refreshToken, onNotice, onOpenPage }: Prop
               }
             }}
           />
-          <button className="btn btn-primary" type="submit">{locale === 'ru' ? 'Выполнить' : 'Run'}</button>
+          <button className="btn btn-primary" type="submit">{tr('Выполнить', 'Run')}</button>
         </form>
       </section>
     </>

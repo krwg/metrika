@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import FloatingWidget from './FloatingWidget';
 
@@ -11,6 +12,7 @@ type Props = {
 type Mode = 'docs' | 'catalog' | 'templates';
 
 export default function EdoPage({ refreshToken, onNotice, onChanged, session }: Props) {
+  const { tr, t, locale } = useI18n();
   const [mode, setMode] = useState<Mode>('catalog');
   const [rows, setRows] = useState<any[]>([]);
   const [forms, setForms] = useState<any[]>([]);
@@ -76,7 +78,7 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
         return merged;
       } catch (e2: any) {
         setEmployees([]);
-        onNotice(e2?.message || e?.message || 'Не удалось загрузить сотрудников');
+        onNotice(e2?.message || e?.message || tr('Не удалось загрузить сотрудников', 'Could not загрузить сотрудников'));
         return [];
       }
     }
@@ -107,7 +109,7 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
       });
       setRows(list || []);
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось загрузить ЭДО');
+      onNotice(e?.message || tr('Не удалось загрузить ЭДО', 'Could not загрузить EDI'));
     }
   }
 
@@ -116,7 +118,7 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
       const list = await (window as any).api.listEdoTemplates({ activeOnly: false });
       setTemplates(list || []);
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось загрузить шаблоны');
+      onNotice(e?.message || tr('Не удалось загрузить шаблоны', 'Could not загрузить шаблоны'));
     }
   }
 
@@ -128,7 +130,7 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
       });
       setCatalog(list || []);
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось загрузить каталог форм');
+      onNotice(e?.message || tr('Не удалось загрузить каталог форм', 'Could not загрузить каталог форм'));
     }
   }
 
@@ -207,7 +209,7 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
     if (!wizard) return;
     for (const f of wizard.fields || []) {
       if (f.required && !String(fieldValues[f.key] || '').trim()) {
-        setError(`Заполните поле «${f.label}»`);
+        setError(tr(`Заполните поле «${f.label}»`, `Заполните поле «${f.label}»`));
         return;
       }
     }
@@ -257,9 +259,9 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
       await load();
       onChanged();
       await refreshPreview(saved.id);
-      onNotice('Черновик сформирован — проверьте предпросмотр PDF');
+      onNotice(tr('Черновик сформирован — проверьте предпросмотр PDF', 'Draft сформирован — проверьте прunitпросмотр PDF'));
     } catch (e: any) {
-      setError(e?.message || 'Не удалось сформировать документ');
+      setError(e?.message || tr('Не удалось сформировать документ', 'Could not сформировать документ'));
     }
   }
 
@@ -272,7 +274,7 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
       if (res?.doc) setEditing(res.doc);
     } catch (e: any) {
       setPreviewHtml('');
-      onNotice(e?.message || 'Нет предпросмотра');
+      onNotice(e?.message || tr('Нет предпросмотра', 'Нет прunitпросмотра'));
     }
   }
 
@@ -296,9 +298,9 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
         title: applied.title || prev.title,
         body: applied.body || prev.body,
       }));
-      onNotice(`Применён шаблон «${applied.template_name}»`);
+      onNotice(tr(`Применён шаблон «${applied.template_name}»`, `Применён шаблон «${applied.template_name}»`));
     } catch (e: any) {
-      setError(e?.message || 'Не удалось применить шаблон');
+      setError(e?.message || tr('Не удалось применить шаблон', 'Could not применить шаблон'));
     }
   }
 
@@ -325,9 +327,9 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
       await load();
       onChanged();
       await refreshPreview(saved.id);
-      onNotice('Документ сохранён');
+      onNotice(tr('Документ сохранён', 'Document сохранён'));
     } catch (e: any) {
-      setError(e?.message || 'Ошибка сохранения');
+      setError(e?.message || tr('Ошибка сохранения', 'Save failed'));
     }
   }
 
@@ -339,22 +341,22 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
       await load();
       onChanged();
       await refreshPreview(sent.id);
-      onNotice(`Отправлено на подписание: ${sent?.to_user_name || ''}`);
+      onNotice(tr(`Отправлено на подписание: ${sent?.to_user_name || ''}`, `Отправлено на подписание: ${sent?.to_user_name || ''}`));
     } catch (e: any) {
-      setError(e?.message || 'Не удалось отправить');
+      setError(e?.message || tr('Не удалось отправить', 'Could not отправить'));
     }
   }
 
   async function removeDoc(id: number) {
-    if (!window.confirm('Удалить документ безвозвратно?')) return;
+    if (!window.confirm(tr('Удалить документ безвозвратно?', 'Delete документ безвозвратно?'))) return;
     try {
       await (window as any).api.deleteEdoDocument(id);
       setEditing(null);
       await load();
       onChanged();
-      onNotice('Документ удалён');
+      onNotice(tr('Документ удалён', 'Document удалён'));
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось удалить');
+      onNotice(e?.message || tr('Не удалось удалить', 'Could not удалить'));
     }
   }
 
@@ -385,9 +387,9 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
       setEditingTpl(null);
       await loadTemplates();
       onChanged();
-      onNotice('Шаблон сохранён');
+      onNotice(tr('Шаблон сохранён', 'Template сохранён'));
     } catch (e: any) {
-      setError(e?.message || 'Ошибка сохранения шаблона');
+      setError(e?.message || tr('Ошибка сохранения шаблона', 'Save failed шаблона'));
     }
   }
 
@@ -398,36 +400,36 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
     <>
       <div className="page-header">
         <div>
-          <div className="section-label">Документооборот</div>
-          <h1>ЭДО</h1>
+          <div className="section-label">{tr('Документооборот', 'Document flow')}</div>
+          <h1>{tr('ЭДО', 'EDI')}</h1>
           <p>
-            Внутренний контур организации: каталог заявлений, шаблоны, журнал статусов.
-            Локальная «Подпись» — штамп Metrika. Юридический контур: кнопка «Пакет оператору» (Диадок/СБИС/файл) и Настройки → Интеграции (КЭП/API).
-          </p>
+            {tr('Внутренний контур организации: каталог заявлений, шаблоны, журнал статусов.', 'In-org workflow: request catalog, templates, status journal.')}
+            {tr('Локальная «Подпись» — штамп Metrika. Юридический контур: кнопка «Пакет оператору» (Диадок/СБИС/файл) и Настройки → Интеграции (КЭП/API).', 'Локальная «Toдпись» — штамп Metrika. Юридический контур: кнопка «Operator package» (Диадок/FromБИFrom/файл) и Settings → Интеграции (КЭП/API).')}
+                      </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className={`btn ${mode === 'catalog' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setMode('catalog')}>Формы</button>
-          <button type="button" className={`btn ${mode === 'docs' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setMode('docs')}>Журнал</button>
-          <button type="button" className={`btn ${mode === 'templates' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setMode('templates')}>Шаблоны</button>
-          {mode === 'docs' && <button type="button" className="btn btn-primary" onClick={() => open()}>Вручную</button>}
+          <button type="button" className={`btn ${mode === 'catalog' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setMode('catalog')}>{tr('Формы', 'Формы')}</button>
+          <button type="button" className={`btn ${mode === 'docs' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setMode('docs')}>{tr('Журнал', 'Журнал')}</button>
+          <button type="button" className={`btn ${mode === 'templates' ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setMode('templates')}>{tr('Шаблоны', 'Templateы')}</button>
+          {mode === 'docs' && <button type="button" className="btn btn-primary" onClick={() => open()}>{tr('Вручную', 'Вручную')}</button>}
         </div>
       </div>
 
       {mode === 'catalog' && (
         <section className="table-wrap">
           <div className="table-header">
-            <h2>Каталог обращений</h2>
+            <h2>{tr('Каталог обращений', 'Каталог обращений')}</h2>
             <span className="table-caption">{catalog.length}</span>
           </div>
           <div style={{ padding: '12px 20px 0', display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <input
-              placeholder="Поиск по формам…"
+              placeholder={tr('Поиск по формам…', 'Search по формам…')}
               value={catalogQ}
               onChange={(e) => setCatalogQ(e.target.value)}
               style={{ maxWidth: 320 }}
             />
-            <select value={catalogCat} onChange={(e) => setCatalogCat(e.target.value)} aria-label="Категория">
-              <option value="">Все категории</option>
+            <select value={catalogCat} onChange={(e) => setCatalogCat(e.target.value)} aria-label={tr('Категория', 'Category')}>
+              <option value="">{tr('Все категории', 'All категории')}</option>
               {categories.map(([id, label]) => (
                 <option key={id} value={id}>{label}</option>
               ))}
@@ -441,14 +443,14 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
                   <span className="section-label" style={{ margin: 0 }}>{item.category_label}</span>
                 </div>
                 <h3>{item.name}</h3>
-                <p className="edo-code-hint mono">поток {item.reg_stream || item.code}</p>
+                <p className="edo-code-hint mono">{tr('поток', 'stream')} {item.reg_stream || item.code}</p>
                 <p>{item.description}</p>
                 <button type="button" className="btn btn-primary" onClick={() => void startWizard(item)}>
-                  Создать
-                </button>
+                  {tr('Создать', 'Create')}
+                                  </button>
               </article>
             ))}
-            {catalog.length === 0 && <div className="muted" style={{ padding: 20 }}>Ничего не найдено</div>}
+            {catalog.length === 0 && <div className="muted" style={{ padding: 20 }}>{tr('Ничего не найдено', 'Ничего не найдено')}</div>}
           </div>
         </section>
       )}
@@ -456,30 +458,30 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
       {mode === 'docs' && (
         <section className="table-wrap">
           <div className="table-header">
-            <h2>Журнал ЭДО</h2>
+            <h2>{tr('Журнал ЭДО', 'Журнал EDI')}</h2>
             <span className="table-caption">{rows.length}</span>
           </div>
           <div style={{ padding: '12px 20px 0', display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <input placeholder="Поиск…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 280 }} />
-            <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Статус">
-              <option value="">Все статусы</option>
-              <option value="draft">Черновик</option>
-              <option value="sent">На подписании</option>
-              <option value="signed">Подписан</option>
-              <option value="rejected">Отклонён</option>
-              <option value="cancelled">Отменён</option>
+            <input placeholder={tr('Поиск…', 'Search…')} value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 280 }} />
+            <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label={tr('Статус', 'Status')}>
+              <option value="">{tr('Все статусы', 'All statuses')}</option>
+              <option value="draft">{tr('Черновик', 'Draft')}</option>
+              <option value="sent">{tr('На подписании', 'На подписании')}</option>
+              <option value="signed">{tr('Подписан', 'Toдписан')}</option>
+              <option value="rejected">{tr('Отклонён', 'Отклонён')}</option>
+              <option value="cancelled">{tr('Отменён', 'Cancelled')}</option>
             </select>
           </div>
           <div className="table-scroll">
             <table>
               <thead>
                 <tr>
-                  <th>Тег</th><th>Рег. №</th><th>Вид</th><th>Заголовок</th><th>Статус</th><th>Автор</th><th>Кому</th><th></th>
+                  <th>{tr('Тег', 'Tag')}</th><th>{tr('Рег. №', 'Reg. #')}</th><th>{tr('Вид', 'Kind')}</th><th>{tr('Заголовок', 'Title')}</th><th>{tr('Статус', 'Status')}</th><th>{tr('Автор', 'Author')}</th><th>{tr('Кому', 'To')}</th><th></th>
                 </tr>
               </thead>
               <tbody>
                 {rows.length === 0 ? (
-                  <tr><td colSpan={8} className="muted">Документов пока нет.</td></tr>
+                  <tr><td colSpan={8} className="muted">{tr('Документов пока нет.', 'Documentов пока нет.')}</td></tr>
                 ) : rows.map((row) => (
                   <tr key={row.id}>
                     <td><span className="edo-doc-tag" title={row.tags_label || row.doc_tag}>{row.doc_tag || '—'}</span></td>
@@ -493,15 +495,15 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
                     <td>{row.author_name}</td>
                     <td>{row.to_user_name || '—'}</td>
                     <td>
-                      <button type="button" className="btn btn-secondary" onClick={() => open(row)}>Открыть</button>{' '}
+                      <button type="button" className="btn btn-secondary" onClick={() => open(row)}>{tr('Открыть', 'Open')}</button>{' '}
                       <button
                         type="button"
                         className="btn btn-secondary"
-                        onClick={() => void (window as any).api.exportEdoPdf(row.id).then((r: any) => onNotice(r?.ok ? `PDF: ${r.path}` : 'Отменено')).catch((e: any) => onNotice(e?.message || 'Ошибка PDF'))}
+                        onClick={() => void (window as any).api.exportEdoPdf(row.id).then((r: any) => onNotice(r?.ok ? `PDF: ${r.path}` : tr('Отменено', 'Cancelled'))).catch((e: any) => onNotice(e?.message || tr('Ошибка PDF', 'Error PDF')))}
                       >
                         PDF
                       </button>{' '}
-                      <button type="button" className="btn btn-secondary" onClick={() => void removeDoc(row.id)}>Удалить</button>
+                      <button type="button" className="btn btn-secondary" onClick={() => void removeDoc(row.id)}>{tr('Удалить', 'Delete')}</button>
                     </td>
                   </tr>
                 ))}
@@ -514,42 +516,42 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
       {mode === 'templates' && (
         <section className="table-wrap">
           <div className="table-header">
-            <h2>Шаблоны документов</h2>
+            <h2>{tr('Шаблоны документов', 'Templateы документов')}</h2>
             <span className="table-caption">{templates.length}</span>
           </div>
           <div style={{ padding: '12px 20px', display: 'flex', gap: 8 }}>
-            <button type="button" className="btn btn-secondary" onClick={() => void (window as any).api.syncEdoCatalog().then((r: any) => { loadTemplates(); loadCatalog(); onNotice(`Синхронизировано форм: ${r?.synced || 0}`); })}>
-              Обновить из каталога
-            </button>
-            <button type="button" className="btn btn-primary" onClick={() => openTpl()}>Новый шаблон</button>
+            <button type="button" className="btn btn-secondary" onClick={() => void (window as any).api.syncEdoCatalog().then((r: any) => { loadTemplates(); loadCatalog(); onNotice(tr(`Синхронизировано форм: ${r?.synced || 0}`, `Fromинхронизировано форм: ${r?.synced || 0}`)); })}>
+              {tr('Обновить из каталога', 'Refresh из каталога')}
+                          </button>
+            <button type="button" className="btn btn-primary" onClick={() => openTpl()}>{tr('Новый шаблон', 'Новый шаблон')}</button>
           </div>
           <div className="table-scroll">
             <table>
               <thead>
                 <tr>
-                  <th>Название</th><th>Код</th><th>Категория</th><th>Форма</th><th>Активен</th><th></th>
+                  <th>{tr('Название', 'Name')}</th><th>{tr('Код', 'Код')}</th><th>{tr('Категория', 'Category')}</th><th>{tr('Форма', 'Form')}</th><th>{tr('Активен', 'Active')}</th><th></th>
                 </tr>
               </thead>
               <tbody>
                 {templates.length === 0 ? (
-                  <tr><td colSpan={6} className="muted">Шаблонов нет.</td></tr>
+                  <tr><td colSpan={6} className="muted">{tr('Шаблонов нет.', 'Templateов нет.')}</td></tr>
                 ) : templates.map((row) => (
                   <tr key={row.id} className={row.is_active ? '' : 'is-muted'}>
                     <td><button type="button" className="linkish" onClick={() => openTpl(row)}>{row.name}</button></td>
                     <td>{row.code || '—'}</td>
                     <td>{row.category || '—'}</td>
                     <td>{row.form_label}</td>
-                    <td>{row.is_active ? 'да' : 'нет'}</td>
+                    <td>{row.is_active ? tr('да', 'да') : tr('нет', 'нет')}</td>
                     <td>
-                      <button type="button" className="btn btn-secondary" onClick={() => openTpl(row)}>Изменить</button>{' '}
+                      <button type="button" className="btn btn-secondary" onClick={() => openTpl(row)}>{tr('Изменить', 'Edit')}</button>{' '}
                       {row.is_active !== 0 && (
                         <button
                           type="button"
                           className="btn btn-secondary"
                           onClick={() => void (window as any).api.deleteEdoTemplate(row.id).then(loadTemplates).then(onChanged)}
                         >
-                          Скрыть
-                        </button>
+                          {tr('Скрыть', 'Hide')}
+                                                  </button>
                       )}
                     </td>
                   </tr>
@@ -561,25 +563,23 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
       )}
 
       {wizard && (
-        <FloatingWidget title={`Новая форма · ${wizard.name}`} open onClose={() => setWizard(null)} width={720}>
+        <FloatingWidget title={tr(`Новая форма · ${wizard.name}`, `Новая форма · ${wizard.name}`)} open onClose={() => setWizard(null)} width={720}>
           <div className="form-grid" style={{ padding: '4px 4px 12px' }}>
             {error && <div className="form-error span-2">{error}</div>}
             <p className="span-2 muted" style={{ margin: 0 }}>{wizard.description}</p>
-            <label>От сотрудника
-              <select value={form.from_employee_id} onChange={(e) => setForm({ ...form, from_employee_id: e.target.value })}>
+            <label>{tr('От сотрудника', 'От сотрудника')}<select value={form.from_employee_id} onChange={(e) => setForm({ ...form, from_employee_id: e.target.value })}>
                 <option value="">—</option>
                 {employees.map((e) => <option key={e.id} value={e.id}>{e.full_name}{e.position ? ` · ${e.position}` : ''}</option>)}
               </select>
             </label>
-            <label>Кому (профиль Метрики)
-              <select
+            <label>{tr('Кому (профиль Метрики)', 'To (профиль Метрики)')}<select
                 value={form.to_user_id}
                 onChange={(e) => {
                   const uid = e.target.value;
                   void linkRecipientFromUser(uid).then(setForm);
                 }}
               >
-                <option value="">— выберите подписанта —</option>
+                <option value="">{tr('— выберите подписанта —', '— choose signatory —')}</option>
                 {users.map((u) => (
                   <option key={u.id} value={u.id}>
                     {[u.last_name, u.first_name || u.display_name].filter(Boolean).join(' ') || u.login} ({u.login})
@@ -587,18 +587,17 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
                 ))}
               </select>
             </label>
-            <label className="span-2">Сотрудник-получатель
-              <select value={form.to_employee_id} onChange={(e) => setForm({ ...form, to_employee_id: e.target.value })}>
+            <label className="span-2">{tr('Сотрудник-получатель', 'Employee-получатель')}<select value={form.to_employee_id} onChange={(e) => setForm({ ...form, to_employee_id: e.target.value })}>
                 <option value="">—</option>
                 {employees.map((e) => (
                   <option key={e.id} value={e.id}>
-                    {e.full_name}{e.position ? ` · ${e.position}` : ''}{e.registry_user_id ? '' : ' · без входа'}
+                    {e.full_name}{e.position ? ` · ${e.position}` : ''}{e.registry_user_id ? '' : tr(' · без входа', ' · без входа')}
                   </option>
                 ))}
               </select>
               <span className="muted" style={{ fontSize: 12 }}>
-                Тот же человек, что и профиль Метрики: при выборе «Кому» карточка создаётся/подставляется автоматически.
-              </span>
+                {tr('Тот же человек, что и профиль Метрики: при выборе «Кому» карточка создаётся/подставляется автоматически.', 'Тот же человек, что и профиль Метрики: при выборе «To» карточка создаётся/подставляется автоматически.')}
+                              </span>
             </label>
             {(wizard.fields || []).map((f: any) => (
               <label key={f.key} className={f.type === 'textarea' ? 'span-2' : undefined}>
@@ -633,17 +632,17 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
             ))}
             {employees.length === 0 && (
               <div className="span-2 muted">
-                Нет карточек сотрудников — будет создана из вашего профиля при сохранении.
-                <button type="button" className="btn btn-secondary" style={{ marginLeft: 8 }} onClick={() => void loadEmployees()}>
-                  Создать карточку
-                </button>
+                {tr('Нет карточек сотрудников — будет создана из вашего профиля при сохранении.', 'Нет карточек сотрудников — будет создана из вашего профиля при сохранении.')}
+                                <button type="button" className="btn btn-secondary" style={{ marginLeft: 8 }} onClick={() => void loadEmployees()}>
+                  {tr('Создать карточку', 'Create карточку')}
+                                  </button>
               </div>
             )}
             <div className="modal-actions span-2">
-              <button type="button" className="btn btn-secondary" onClick={() => setWizard(null)}>Отмена</button>
+              <button type="button" className="btn btn-secondary" onClick={() => setWizard(null)}>{tr('Отмена', 'Cancel')}</button>
               <button type="button" className="btn btn-primary" onClick={() => void buildFromWizard()}>
-                Сформировать и предпросмотр
-              </button>
+                {tr('Сформировать и предпросмотр', 'Fromформировать и прunitпросмотр')}
+                              </button>
             </div>
           </div>
         </FloatingWidget>
@@ -652,8 +651,8 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
       {editing && (
         <FloatingWidget
           title={editing.doc_no
-            ? `${editing.doc_tag || editing.form_tag || 'ЭДО'} · ${editing.doc_no}`
-            : 'Документ ЭДО'}
+            ? tr(`${editing.doc_tag || editing.form_tag || 'ЭДО'} · ${editing.doc_no}`, `${editing.doc_tag || editing.form_tag || 'ЭДО'} · ${editing.doc_no}`)
+            : tr('Документ ЭДО', 'Document EDI')}
           open
           onClose={() => setEditing(null)}
           width={920}
@@ -661,20 +660,18 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
           <form className="form-grid" onSubmit={save} style={{ padding: '4px 4px 12px' }}>
             {error && <div className="form-error span-2">{error}</div>}
             {editing.status_label && (
-              <div className="span-2 muted">Статус: <strong>{editing.status_label}</strong>
-                {editing.signed_by_name ? ` · подписал ${editing.signed_by_name}` : ''}
-                {editing.stamp_key ? ` · ключ ${editing.stamp_key}` : ''}
+              <div className="span-2 muted">{tr('Статус:', 'Status:')}<strong>{editing.status_label}</strong>
+                {editing.signed_by_name ? tr(` · подписал ${editing.signed_by_name}`, ` · подписал ${editing.signed_by_name}`) : ''}
+                {editing.stamp_key ? tr(` · ключ ${editing.stamp_key}`, ` · ключ ${editing.stamp_key}`) : ''}
               </div>
             )}
-            <label>Форма
-              <select value={form.form_type} onChange={(e) => setForm({ ...form, form_type: e.target.value })} disabled={!canEdit}>
-                {(forms.length ? forms : [{ id: 'application', label: 'Заявление' }]).map((f: any) => (
+            <label>{tr('Форма', 'Form')}<select value={form.form_type} onChange={(e) => setForm({ ...form, form_type: e.target.value })} disabled={!canEdit}>
+                {(forms.length ? forms : [{ id: 'application', label: tr('Заявление', 'Заявление') }]).map((f: any) => (
                   <option key={f.id} value={f.id}>{f.label}</option>
                 ))}
               </select>
             </label>
-            <label>Кому (профиль Метрики)
-              <select
+            <label>{tr('Кому (профиль Метрики)', 'To (профиль Метрики)')}<select
                 value={form.to_user_id}
                 onChange={(e) => {
                   const uid = e.target.value;
@@ -682,7 +679,7 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
                 }}
                 disabled={!canEdit}
               >
-                <option value="">— выберите —</option>
+                <option value="">{tr('— выберите —', '— choose —')}</option>
                 {users.map((u) => (
                   <option key={u.id} value={u.id}>
                     {[u.last_name, u.first_name || u.display_name].filter(Boolean).join(' ') || u.login} ({u.login})
@@ -690,14 +687,12 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
                 ))}
               </select>
             </label>
-            <label>От сотрудника
-              <select value={form.from_employee_id} onChange={(e) => setForm({ ...form, from_employee_id: e.target.value })} disabled={!canEdit}>
+            <label>{tr('От сотрудника', 'От сотрудника')}<select value={form.from_employee_id} onChange={(e) => setForm({ ...form, from_employee_id: e.target.value })} disabled={!canEdit}>
                 <option value="">—</option>
                 {employees.map((e) => <option key={e.id} value={e.id}>{e.full_name}{e.position ? ` · ${e.position}` : ''}</option>)}
               </select>
             </label>
-            <label>Сотрудник-получатель
-              <select value={form.to_employee_id} onChange={(e) => setForm({ ...form, to_employee_id: e.target.value })} disabled={!canEdit}>
+            <label>{tr('Сотрудник-получатель', 'Employee-получатель')}<select value={form.to_employee_id} onChange={(e) => setForm({ ...form, to_employee_id: e.target.value })} disabled={!canEdit}>
                 <option value="">—</option>
                 {employees.map((e) => (
                   <option key={e.id} value={e.id}>
@@ -706,12 +701,10 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
                 ))}
               </select>
             </label>
-            <label className="span-2">Заголовок
-              <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required disabled={!canEdit} />
+            <label className="span-2">{tr('Заголовок', 'Title')}<input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required disabled={!canEdit} />
             </label>
             {canEdit && (
-              <label className="span-2">Шаблон (доп.)
-                <select
+              <label className="span-2">{tr('Шаблон (доп.)', 'Template (доп.)')}<select
                   value={form.template_id}
                   onChange={(e) => {
                     const id = e.target.value;
@@ -726,50 +719,49 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
                 </select>
               </label>
             )}
-            <label className="span-2">Текст документа
-              <textarea value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} rows={8} disabled={!canEdit} />
+            <label className="span-2">{tr('Текст документа', 'Текст документа')}<textarea value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} rows={8} disabled={!canEdit} />
             </label>
             <div className="span-2 edo-preview-wrap">
               <div className="table-header" style={{ padding: '0 0 8px' }}>
-                <h2 style={{ margin: 0, fontSize: 15 }}>Предпросмотр PDF</h2>
-                <button type="button" className="btn btn-secondary" onClick={() => void refreshPreview()}>Обновить</button>
+                <h2 style={{ margin: 0, fontSize: 15 }}>{tr('Предпросмотр PDF', 'Прunitпросмотр PDF')}</h2>
+                <button type="button" className="btn btn-secondary" onClick={() => void refreshPreview()}>{tr('Обновить', 'Refresh')}</button>
               </div>
               {previewHtml ? (
-                <iframe title="Предпросмотр ЭДО" className="edo-preview-frame" srcDoc={previewHtml} />
+                <iframe title={tr('Предпросмотр ЭДО', 'EDI preview')} className="edo-preview-frame" srcDoc={previewHtml} />
               ) : (
-                <div className="muted">Сохраните документ, чтобы увидеть бланк</div>
+                <div className="muted">{tr('Сохраните документ, чтобы увидеть бланк', 'Fromохраните документ, чтобы увидеть бланк')}</div>
               )}
             </div>
             <div className="modal-actions span-2">
               {editing.id && (
                 <>
-                  <button type="button" className="btn btn-secondary" onClick={() => void refreshPreview()}>Предпросмотр</button>
-                  <button type="button" className="btn btn-secondary" onClick={() => void (window as any).api.printEdoDocument(editing.id)}>Печать</button>
-                  <button type="button" className="btn btn-secondary" onClick={() => void (window as any).api.exportEdoPdf(editing.id).then((r: any) => onNotice(r?.ok ? `PDF сохранён: ${r.path}` : 'Отменено'))}>PDF</button>
+                  <button type="button" className="btn btn-secondary" onClick={() => void refreshPreview()}>{tr('Предпросмотр', 'Прunitпросмотр')}</button>
+                  <button type="button" className="btn btn-secondary" onClick={() => void (window as any).api.printEdoDocument(editing.id)}>{tr('Печать', 'Print')}</button>
+                  <button type="button" className="btn btn-secondary" onClick={() => void (window as any).api.exportEdoPdf(editing.id).then((r: any) => onNotice(r?.ok ? tr(`PDF сохранён: ${r.path}`, `PDF сохранён: ${r.path}`) : tr('Отменено', 'Cancelled')))}>PDF</button>
                   <button
                     type="button"
                     className="btn btn-secondary"
                     onClick={() => void (window as any).api.buildEdoLegalPackage?.(editing.id)
-                      .then((r: any) => onNotice(r?.note ? `${r.note} ${r.dir || ''}` : `Пакет ${r?.package_id}`))
-                      .catch((e: any) => onNotice(e?.message || 'Ошибка пакета'))}
+                      .then((r: any) => onNotice(r?.note ? `${r.note} ${r.dir || ''}` : tr(`Пакет ${r?.package_id}`, `Пакет ${r?.package_id}`)))
+                      .catch((e: any) => onNotice(e?.message || tr('Ошибка пакета', 'Error пакета')))}
                   >
-                    Пакет оператору
-                  </button>
+                    {tr('Пакет оператору', 'Operator package')}
+                                      </button>
                 </>
               )}
               {canEdit && (
                 <>
-                  <button type="submit" className="btn btn-secondary">Сохранить</button>
-                  {editing.id && <button type="button" className="btn btn-primary" onClick={() => void send()}>Отправить на подпись</button>}
+                  <button type="submit" className="btn btn-secondary">{tr('Сохранить', 'Save')}</button>
+                  {editing.id && <button type="button" className="btn btn-primary" onClick={() => void send()}>{tr('Отправить на подпись', 'Отправить на подпись')}</button>}
                 </>
               )}
               {editing.id && (
-                <button type="button" className="btn btn-secondary" onClick={() => void removeDoc(editing.id)}>Удалить</button>
+                <button type="button" className="btn btn-secondary" onClick={() => void removeDoc(editing.id)}>{tr('Удалить', 'Delete')}</button>
               )}
               {editing.status === 'draft' && editing.id && (
-                <button type="button" className="btn btn-secondary" onClick={() => void (window as any).api.cancelEdoDocument(editing.id).then(() => { setEditing(null); load(); onChanged(); })}>Отменить</button>
+                <button type="button" className="btn btn-secondary" onClick={() => void (window as any).api.cancelEdoDocument(editing.id).then(() => { setEditing(null); load(); onChanged(); })}>{tr('Отменить', 'Отменить')}</button>
               )}
-              <button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>Закрыть</button>
+              <button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>{tr('Закрыть', 'Close')}</button>
             </div>
           </form>
         </FloatingWidget>
@@ -777,38 +769,34 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
 
       {editingTpl && (
         <FloatingWidget
-          title={editingTpl.id ? `Шаблон · ${editingTpl.name || ''}` : 'Новый шаблон ЭДО'}
+          title={editingTpl.id ? tr(`Шаблон · ${editingTpl.name || ''}`, `Template · ${editingTpl.name || ''}`) : tr('Новый шаблон ЭДО', 'Новый шаблон EDI')}
           open
           onClose={() => setEditingTpl(null)}
           width={720}
         >
           <form className="form-grid" onSubmit={saveTpl} style={{ padding: '4px 4px 12px' }}>
             {error && <div className="form-error span-2">{error}</div>}
-            <label>Название<input value={tplForm.name} onChange={(e) => setTplForm({ ...tplForm, name: e.target.value })} required /></label>
-            <label>Код<input value={tplForm.code} onChange={(e) => setTplForm({ ...tplForm, code: e.target.value })} /></label>
-            <label>Форма
-              <select value={tplForm.form_type} onChange={(e) => setTplForm({ ...tplForm, form_type: e.target.value })}>
-                {(forms.length ? forms : [{ id: 'other', label: 'Прочий' }]).map((f: any) => (
+            <label>{tr('Название', 'Name')}<input value={tplForm.name} onChange={(e) => setTplForm({ ...tplForm, name: e.target.value })} required /></label>
+            <label>{tr('Код', 'Код')}<input value={tplForm.code} onChange={(e) => setTplForm({ ...tplForm, code: e.target.value })} /></label>
+            <label>{tr('Форма', 'Form')}<select value={tplForm.form_type} onChange={(e) => setTplForm({ ...tplForm, form_type: e.target.value })}>
+                {(forms.length ? forms : [{ id: 'other', label: tr('Прочий', 'Прочий') }]).map((f: any) => (
                   <option key={f.id} value={f.id}>{f.label}</option>
                 ))}
               </select>
             </label>
             <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <input type="checkbox" checked={tplForm.is_active} onChange={(e) => setTplForm({ ...tplForm, is_active: e.target.checked })} />
-              Активен
+              {tr('Активен', 'Active')}
+                          </label>
+            <label className="span-2">{tr('Шаблон заголовка', 'Template заголовка')}<input value={tplForm.title_template} onChange={(e) => setTplForm({ ...tplForm, title_template: e.target.value })} />
             </label>
-            <label className="span-2">Шаблон заголовка
-              <input value={tplForm.title_template} onChange={(e) => setTplForm({ ...tplForm, title_template: e.target.value })} />
+            <label className="span-2">{tr('Шаблон текста', 'Template текста')}<textarea value={tplForm.body_template} onChange={(e) => setTplForm({ ...tplForm, body_template: e.target.value })} rows={12} />
             </label>
-            <label className="span-2">Шаблон текста
-              <textarea value={tplForm.body_template} onChange={(e) => setTplForm({ ...tplForm, body_template: e.target.value })} rows={12} />
-            </label>
-            <label className="span-2">Описание
-              <input value={tplForm.description} onChange={(e) => setTplForm({ ...tplForm, description: e.target.value })} />
+            <label className="span-2">{tr('Описание', 'Description')}<input value={tplForm.description} onChange={(e) => setTplForm({ ...tplForm, description: e.target.value })} />
             </label>
             <div className="modal-actions span-2">
-              <button type="button" className="btn btn-secondary" onClick={() => setEditingTpl(null)}>Отмена</button>
-              <button type="submit" className="btn btn-primary">Сохранить</button>
+              <button type="button" className="btn btn-secondary" onClick={() => setEditingTpl(null)}>{tr('Отмена', 'Cancel')}</button>
+              <button type="submit" className="btn btn-primary">{tr('Сохранить', 'Save')}</button>
             </div>
           </form>
         </FloatingWidget>

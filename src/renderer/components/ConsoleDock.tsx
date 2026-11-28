@@ -143,10 +143,10 @@ export default function ConsoleDock({
   useEffect(() => {
     if (!open) return;
     if (lines.length === 0) {
-      push('accent', `┌─ ${t('appTitle')} · терминал и отладка ─┐`);
-      push('muted', 'Консоль: команды и полный лог программы ([main] …).');
-      push('muted', 'Вкладка «Ошибки»: тексты из всплывающих уведомлений.');
-      push('muted', 'Справка: команда help · Журнал склада · Аудит · Центр качества.');
+      push('accent', tr(`┌─ ${t('appTitle')} · терминал и отладка ─┐`, `┌─ ${t('appTitle')} · терминал и отладка ─┐`));
+      push('muted', tr('Консоль: команды и полный лог программы ([main] …).', 'Console: команды и полный лог программы ([main] …).'));
+      push('muted', tr('Вкладка «Ошибки»: тексты из всплывающих уведомлений.', 'Вкладка «Errors»: тексты из всплывающих увunitомлений.'));
+      push('muted', tr('Справка: команда help · Журнал склада · Аудит · Центр качества.', 'Fromправка: command help · Журнал склада · Аудит · Центр качества.'));
     }
     window.setTimeout(() => inputRef.current?.focus(), 40);
   }, [open]);
@@ -232,20 +232,20 @@ export default function ConsoleDock({
       if (lower === 'clear' || lower === 'cls') { setLines([]); return; }
       if (lower === 'exit' || lower === 'close') { onClose(); return; }
       if (lower === 'version') { push('ok', `${t('appTitle')} / ${t('appNameShort')} · 0.5`); return; }
-      if (lower === 'reload') { onReload?.(); push('ok', 'GUI обновлён'); return; }
+      if (lower === 'reload') { onReload?.(); push('ok', tr('GUI обновлён', 'GUI обновлён')); return; }
 
       if (lower === 'whoami') {
         const session = await api.getAuthSession();
         push('ok', `${session?.user?.display_name || '—'} (${session?.user?.role || '—'})`);
-        push('info', `Орг: ${session?.organization?.name || '—'}`);
+        push('info', tr(`Орг: ${session?.organization?.name || '—'}`, `Org: ${session?.organization?.name || '—'}`));
         return;
       }
       if (lower === 'org') {
         const session = await api.getAuthSession();
         const o = session?.organization;
-        if (!o) { push('warn', 'Нет активной организации'); return; }
+        if (!o) { push('warn', tr('Нет активной организации', 'Нет активной организации')); return; }
         push('ok', o.name);
-        push('muted', [o.legal_name, o.address || o.legal_address, o.email, o.phone].filter(Boolean).join(' · ') || 'Реквизиты не заполнены');
+        push('muted', [o.legal_name, o.address || o.legal_address, o.email, o.phone].filter(Boolean).join(' · ') || tr('Реквизиты не заполнены', 'Реквизиты не заполнены'));
         return;
       }
       if (lower === 'users') {
@@ -256,79 +256,79 @@ export default function ConsoleDock({
       }
       if (lower === 'stats') {
         const overview = await api.getDashboardAnalytics();
-        push('ok', `Товаров ${overview.item_count} · Остаток ${overview.total_units} · Ячеек ${overview.cell_count}`);
-        push('warn', `Ниже мин.: ${overview.low_stock_count} · Проекты: ${overview.active_projects ?? '—'}`);
+        push('ok', tr(`Товаров ${overview.item_count} · Остаток ${overview.total_units} · Ячеек ${overview.cell_count}`, `Itemов ${overview.item_count} · Остаток ${overview.total_units} · Ячеек ${overview.cell_count}`));
+        push('warn', tr(`Ниже мин.: ${overview.low_stock_count} · Проекты: ${overview.active_projects ?? '—'}`, `Ниже мин.: ${overview.low_stock_count} · Проекты: ${overview.active_projects ?? '—'}`));
         return;
       }
       if (lower === 'value') {
         const value = await api.getStockValue();
         push('ok', typeof value === 'object'
-          ? `Оценка: ${Number(value?.total || value?.value || 0).toLocaleString('ru-RU')} ${symbol}`
-          : `Оценка: ${value}`);
+          ? tr(`Оценка: ${Number(value?.total || value?.value || 0).toLocaleString('ru-RU')} ${symbol}`, `Valuation: ${Number(value?.total || value?.value || 0).toLocaleString('ru-RU')} ${symbol}`)
+          : tr(`Оценка: ${value}`, `Valuation: ${value}`));
         return;
       }
       if (lower === 'lowstock') {
         const plan = await api.getReplenishmentPlan(14, 7);
         const rows = (plan || []).filter((row: any) => Number(row.order_qty || row.to_order || 0) > 0).slice(0, 40);
-        if (!rows.length) { push('ok', 'Критичных позиций нет'); return; }
-        rows.forEach((row: any) => push('warn', `${row.name} · доступно ${row.available ?? row.qty ?? 0} · заказ ${row.order_qty ?? row.to_order}`));
+        if (!rows.length) { push('ok', tr('Критичных позиций нет', 'Критичных позиций нет')); return; }
+        rows.forEach((row: any) => push('warn', tr(`${row.name} · доступно ${row.available ?? row.qty ?? 0} · заказ ${row.order_qty ?? row.to_order}`, `${row.name} · дqtyупно ${row.available ?? row.qty ?? 0} · заказ ${row.order_qty ?? row.to_order}`)));
         return;
       }
       if (lower === 'items') {
         const list = await api.getItems(arg || undefined);
-        push('accent', `Найдено: ${(list || []).length}`);
+        push('accent', tr(`Найдено: ${(list || []).length}`, `Found: ${(list || []).length}`));
         (list || []).slice(0, 40).forEach((item: any) => {
-          push('info', `#${item.id}  ${item.name}  ·  ${item.sku || '—'}  ·  ост. ${item.total_quantity ?? item.quantity ?? 0}`);
+          push('info', tr(`#${item.id}  ${item.name}  ·  ${item.sku || '—'}  ·  ост. ${item.total_quantity ?? item.quantity ?? 0}`, `#${item.id}  ${item.name}  ·  ${item.sku || '—'}  ·  qty. ${item.total_quantity ?? item.quantity ?? 0}`));
         });
-        if ((list || []).length > 40) push('muted', `… ещё ${(list || []).length - 40}`);
+        if ((list || []).length > 40) push('muted', tr(`… ещё ${(list || []).length - 40}`, `… ещё ${(list || []).length - 40}`));
         return;
       }
       if (lower === 'find') {
-        if (!arg) { push('warn', 'find <текст>'); return; }
+        if (!arg) { push('warn', tr('find <текст>', 'find <текст>')); return; }
         const list = await api.getItems(arg);
-        push('ok', `${(list || []).length} совпадений`);
+        push('ok', tr(`${(list || []).length} совпадений`, `${(list || []).length} совпадений`));
         (list || []).slice(0, 25).forEach((item: any) => push('info', `${item.name} [${item.sku || item.barcode || item.id}]`));
         return;
       }
       if (lower === 'item') {
-        if (!arg) { push('warn', 'item <id|sku|штрихкод>'); return; }
+        if (!arg) { push('warn', tr('item <id|sku|штрихкод>', 'item <id|sku|штрихкод>')); return; }
         const item = await resolveItem(arg);
-        if (!item) { push('error', 'Товар не найден'); return; }
+        if (!item) { push('error', tr('Товар не найден', 'Item не найден')); return; }
         const full = await api.getItemById(item.id);
         const row = full || item;
         push('ok', row.name);
-        push('info', `ID ${row.id} · SKU ${row.sku || '—'} · штрихкод ${row.barcode || '—'}`);
-        push('info', `Категория: ${row.category_name || row.category || '—'} · ед. ${row.unit_symbol || '—'}`);
-        push('accent', `Остаток: ${row.total_quantity ?? row.quantity ?? 0} · мин. ${row.min_stock ?? 0}`);
+        push('info', tr(`ID ${row.id} · SKU ${row.sku || '—'} · штрихкод ${row.barcode || '—'}`, `ID ${row.id} · SKU ${row.sku || '—'} · штрихкод ${row.barcode || '—'}`));
+        push('info', tr(`Категория: ${row.category_name || row.category || '—'} · ед. ${row.unit_symbol || '—'}`, `Category: ${row.category_name || row.category || '—'} · unit. ${row.unit_symbol || '—'}`));
+        push('accent', tr(`Остаток: ${row.total_quantity ?? row.quantity ?? 0} · мин. ${row.min_stock ?? 0}`, `Остаток: ${row.total_quantity ?? row.quantity ?? 0} · мин. ${row.min_stock ?? 0}`));
         return;
       }
       if (lower === 'stock') {
         const [code, qtyRaw, locToken] = rest;
-        if (!code || qtyRaw == null) { push('warn', 'stock <код> <±qty> [ячейка]'); return; }
+        if (!code || qtyRaw == null) { push('warn', tr('stock <код> <±qty> [ячейка]', 'stock <код> <±qty> [ячейка]')); return; }
         const item = await resolveItem(code);
-        if (!item) { push('error', 'Товар не найден'); return; }
+        if (!item) { push('error', tr('Товар не найден', 'Item не найден')); return; }
         let locationId: number | undefined;
         if (locToken) {
           const loc = await resolveLocation(locToken);
-          if (!loc) { push('error', 'Ячейка не найдена'); return; }
+          if (!loc) { push('error', tr('Ячейка не найдена', 'Bin не найдена')); return; }
           locationId = loc.id;
         } else {
           const locations = await api.getLocations();
           locationId = locations?.[0]?.id;
         }
-        if (!locationId) { push('error', 'Нет ячеек хранения'); return; }
-        await api.adjustInventory({ item_id: item.id, location_id: locationId, delta: Number(qtyRaw), comment: 'Консоль' });
+        if (!locationId) { push('error', tr('Нет ячеек хранения', 'Нет bins хранения')); return; }
+        await api.adjustInventory({ item_id: item.id, location_id: locationId, delta: Number(qtyRaw), comment: tr('Консоль', 'Console') });
         push('ok', `${item.name}: ${Number(qtyRaw) >= 0 ? '+' : ''}${qtyRaw}`);
         onReload?.();
         return;
       }
       if (lower === 'move') {
         const [code, fromTok, toTok, qtyRaw] = rest;
-        if (!code || !fromTok || !toTok || qtyRaw == null) { push('warn', 'move <код> <из> <в> <qty>'); return; }
+        if (!code || !fromTok || !toTok || qtyRaw == null) { push('warn', tr('move <код> <из> <в> <qty>', 'move <код> <из> <в> <qty>')); return; }
         const item = await resolveItem(code);
         const from = await resolveLocation(fromTok);
         const to = await resolveLocation(toTok);
-        if (!item || !from || !to) { push('error', 'Товар или ячейка не найдены'); return; }
+        if (!item || !from || !to) { push('error', tr('Товар или ячейка не найдены', 'Item или ячейка не найдены')); return; }
         await api.moveInventory({ item_id: item.id, from_location_id: from.id, to_location_id: to.id, quantity: Number(qtyRaw) });
         push('ok', `${item.name}: ${from.name} → ${to.name} × ${qtyRaw}`);
         onReload?.();
@@ -340,18 +340,18 @@ export default function ConsoleDock({
         return;
       }
       if (lower === 'loc') {
-        if (!arg) { push('warn', 'loc <id|штрихкод|имя>'); return; }
+        if (!arg) { push('warn', tr('loc <id|штрихкод|имя>', 'loc <id|штрихкод|имя>')); return; }
         const loc = await resolveLocation(arg);
-        if (!loc) { push('error', 'Ячейка не найдена'); return; }
+        if (!loc) { push('error', tr('Ячейка не найдена', 'Bin не найдена')); return; }
         const contents = await api.getLocationContents(loc.id);
         push('ok', loc.name);
         (contents || []).slice(0, 40).forEach((row: any) => push('info', `${row.name} · ${row.quantity}`));
-        if (!(contents || []).length) push('muted', 'Пусто');
+        if (!(contents || []).length) push('muted', tr('Пусто', 'Empty'));
         return;
       }
       if (lower === 'categories') {
         const list = await api.getCategories();
-        (list || []).forEach((cat: any) => push('info', `${'  '.repeat(cat.parent_id ? 1 : 0)}${cat.name} (#${cat.id}) · товаров ${cat.item_count ?? 0}`));
+        (list || []).forEach((cat: any) => push('info', tr(`${'  '.repeat(cat.parent_id ? 1 : 0)}${cat.name} (#${cat.id}) · товаров ${cat.item_count ?? 0}`, `${'  '.repeat(cat.parent_id ? 1 : 0)}${cat.name} (#${cat.id}) · items ${cat.item_count ?? 0}`)));
         return;
       }
       if (lower === 'units') {
@@ -366,7 +366,7 @@ export default function ConsoleDock({
       }
       if (lower === 'projects') {
         const list = await api.getProjects();
-        (list || []).forEach((p: any) => push('info', `#${p.id} ${p.name} · ${p.status} · компонентов ${p.component_count ?? 0}`));
+        (list || []).forEach((p: any) => push('info', tr(`#${p.id} ${p.name} · ${p.status} · компонентов ${p.component_count ?? 0}`, `#${p.id} ${p.name} · ${p.status} · компонентов ${p.component_count ?? 0}`)));
         return;
       }
       if (lower === 'po') {
@@ -386,34 +386,34 @@ export default function ConsoleDock({
       }
       if (lower === 'ports') {
         const ports = await api.listScannerPorts();
-        if (!ports?.length) push('warn', 'Порты не найдены');
+        if (!ports?.length) push('warn', tr('Порты не найдены', 'Toрты не найдены'));
         else ports.forEach((port: any) => push('info', `${port.path}${port.manufacturer ? ` · ${port.manufacturer}` : ''}`));
         return;
       }
       if (lower === 'backup') {
         const file = await api.createBackup();
         if (file) { push('ok', file); onNotice(file); }
-        else push('warn', 'Отменено');
+        else push('warn', tr('Отменено', 'Cancelled'));
         return;
       }
       if (lower === 'undo') {
         await api.undoLastTransaction();
-        push('ok', 'Последнее движение отменено');
+        push('ok', tr('Последнее движение отменено', 'Toслunitнее движение отменено'));
         onReload?.();
         return;
       }
       if (lower === 'modules' || lower === 'taxonomy' || lower === 'catsync') {
         const result = await api.syncCategoryTaxonomy();
-        push('ok', `Корни: ${(result.roots || []).join(' · ')}`);
-        push('accent', `Перепривязано товаров: ${result.updated}`);
-        onNotice(`Категории: обновлено ${result.updated}`);
+        push('ok', tr(`Корни: ${(result.roots || []).join(' · ')}`, `Корни: ${(result.roots || []).join(' · ')}`));
+        push('accent', tr(`Перепривязано товаров: ${result.updated}`, `Перепривязано items: ${result.updated}`));
+        onNotice(tr(`Категории: обновлено ${result.updated}`, `Категории: обновлено ${result.updated}`));
         onReload?.();
         return;
       }
       if (lower === 'templates') {
         const list = await api.getTemplates();
         (list || []).forEach((row: any) => push('info', `${row.name} · ${row.category || '—'} · ${row.sku_prefix || '—'}`));
-        if (!(list || []).length) push('muted', 'Шаблонов нет');
+        if (!(list || []).length) push('muted', tr('Шаблонов нет', 'Templateов нет'));
         return;
       }
       if (lower === 'history') {
@@ -475,16 +475,16 @@ export default function ConsoleDock({
         await api.setSetting('theme', next);
         document.documentElement.dataset.theme = next;
         window.dispatchEvent(new CustomEvent('metrika:theme', { detail: next }));
-        push('ok', `Тема: ${next}`);
-        onNotice(`Тема: ${next}`);
+        push('ok', tr(`Тема: ${next}`, `Theme: ${next}`));
+        onNotice(tr(`Тема: ${next}`, `Theme: ${next}`));
         return;
       }
       if (lower === 'open') {
-        if (!arg) { push('warn', 'open <раздел>'); return; }
+        if (!arg) { push('warn', tr('open <раздел>', 'open <section>')); return; }
         const page = PAGE_ALIASES[arg.toLowerCase()];
-        if (!page) { push('error', `Неизвестный раздел: ${arg}`); return; }
+        if (!page) { push('error', tr(`Неизвестный раздел: ${arg}`, `Unknown section: ${arg}`)); return; }
         onOpenPage(page);
-        push('ok', `Открыт: ${page}`);
+        push('ok', tr(`Открыт: ${page}`, `Opened: ${page}`));
         return;
       }
       if (lower === 'export') {
@@ -503,12 +503,12 @@ export default function ConsoleDock({
         }
         const file = await api.exportCsv(rows, name);
         if (file) { push('ok', file); onNotice(file); }
-        else push('warn', 'Отменено');
+        else push('warn', tr('Отменено', 'Cancelled'));
         return;
       }
 
-      push('error', `Неизвестная команда: ${verb}`);
-      push('muted', 'help — список команд');
+      push('error', tr(`Неизвестная команда: ${verb}`, `Unknown command: ${verb}`));
+      push('muted', tr('help — список команд', 'help — список команд'));
     } catch (error: any) {
       dumpError(push, error);
     }
@@ -519,15 +519,15 @@ export default function ConsoleDock({
   const visible = tab === 'errors' ? appErrors : lines;
 
   return (
-    <div className="console-dock" style={{ height }} role="complementary" aria-label="Консоль">
+    <div className="console-dock" style={{ height }} role="complementary" aria-label={tr('Консоль', 'Console')}>
       <div
         className="console-dock-resizer"
         onMouseDown={(event) => { dragRef.current = { startY: event.clientY, startH: height }; }}
-        title="Потяните, чтобы изменить высоту"
+        title={tr('Потяните, чтобы изменить высоту', 'Toтяните, чтобы изменить высоту')}
       />
       <div className="console-dock-bar">
         <div className="console-tabs">
-          <button type="button" className={`console-tab ${tab === 'console' ? 'active' : ''}`} onClick={() => setTab('console')}>Консоль</button>
+          <button type="button" className={`console-tab ${tab === 'console' ? 'active' : ''}`} onClick={() => setTab('console')}>{tr('Консоль', 'Console')}</button>
           <button type="button" className={`console-tab ${tab === 'errors' ? 'active' : ''}`} onClick={() => setTab('errors')}>
             Ошибки{errorCount ? ` (${errorCount})` : ''}
           </button>
@@ -536,8 +536,8 @@ export default function ConsoleDock({
           <button type="button" className="btn btn-text" onClick={() => {
             if (tab === 'errors') onClearAppErrors?.();
             else setLines([]);
-          }}>Очистить</button>
-          <button type="button" className="btn btn-text" onClick={onClose}>Скрыть</button>
+          }}>{tr('Очистить', 'Очистить')}</button>
+          <button type="button" className="btn btn-text" onClick={onClose}>{tr('Скрыть', 'Hide')}</button>
         </div>
       </div>
       <div className="console-output terminal-mode console-dock-output">
@@ -545,8 +545,8 @@ export default function ConsoleDock({
           <div className="console-line level-muted">
             <span className="console-text">
               Пока пусто. Сюда попадают тексты всплывающих уведомлений об ошибках.
-              Полный технический лог — во вкладке «Консоль» (строки [main]). Справка: команда help.
-            </span>
+              {tr('Полный технический лог — во вкладке «Консоль» (строки [main]). Справка: команда help.', 'Toлный технический лог — во вкладке «Console» (строки [main]). Fromправка: command help.')}
+                          </span>
           </div>
         )}
         {visible.map((line) => (
@@ -587,7 +587,7 @@ export default function ConsoleDock({
                 onClose();
               }
             }}
-            placeholder={locale === 'ru' ? 'Команда… Enter — выполнить, Shift+Enter — строка' : 'Command…'}
+            placeholder={locale === 'ru' ? tr('Команда… Enter — выполнить, Shift+Enter — строка', 'Command… Enter — выполнить, Shift+Enter — строка') : 'Command…'}
             spellCheck={false}
             autoComplete="off"
           />

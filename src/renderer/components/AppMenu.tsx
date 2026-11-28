@@ -17,7 +17,7 @@ type Props = {
 type MenuId = 'file' | 'edit' | 'info' | 'terminal' | 'help' | null;
 
 export default function AppMenu({ onOpenPage, onNotice, onReload, onNewItem, onUndo, onImportCsv, onAbout, onToggleConsole, onLogout }: Props) {
-  const { t, locale } = useI18n();
+  const { tr, t } = useI18n();
   const [open, setOpen] = useState<MenuId>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
@@ -36,24 +36,24 @@ export default function AppMenu({ onOpenPage, onNotice, onReload, onNewItem, onU
 
   async function backup() {
     const file = await (window as any).api.createBackup();
-    if (file) onNotice(locale === 'ru' ? `Копия сохранена: ${file}` : `Backup saved: ${file}`);
+    if (file) onNotice(tr(`Копия сохранена: ${file}`, `Backup saved: ${file}`));
   }
 
   async function restore() {
     try {
       const safety = await (window as any).api.restoreBackup();
-      if (safety) { onNotice(locale === 'ru' ? 'База восстановлена' : 'Database restored'); onReload(); }
+      if (safety) { onNotice(tr('База восстановлена', 'Database restored')); onReload(); }
     } catch (e: any) {
-      onNotice(e?.message || (locale === 'ru' ? 'Не удалось восстановить' : 'Restore failed'));
+      onNotice(e?.message || (tr('Не удалось восстановить', 'Restore failed')));
     }
   }
 
   async function refreshPorts() {
     try {
       await (window as any).api.listScannerPorts();
-      onNotice(locale === 'ru' ? 'Список портов обновлён' : 'Port list refreshed');
+      onNotice(tr('Список портов обновлён', 'Port list refreshed'));
     } catch {
-      onNotice(locale === 'ru' ? 'Не удалось обновить порты' : 'Failed to refresh ports');
+      onNotice(tr('Не удалось обновить порты', 'Failed to refresh ports'));
     }
   }
 
@@ -67,7 +67,7 @@ export default function AppMenu({ onOpenPage, onNotice, onReload, onNewItem, onU
         { label: t('menuExportPdf'), action: async () => { const f = await (window as any).api.exportPdf(); if (f) onNotice(f); } },
         { label: t('menuBackup'), action: () => { void backup(); } },
         { label: t('menuRestore'), action: () => { void restore(); } },
-        { label: locale === 'ru' ? 'Сменить организацию' : 'Switch organization', action: () => { onLogout?.(); } },
+        { label: tr('Сменить организацию', 'Switch organization'), action: () => { onLogout?.(); } },
         { label: t('menuExit'), action: () => { (window as any).api.quitApp?.(); window.close(); }, danger: true },
       ],
     },

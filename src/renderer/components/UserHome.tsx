@@ -4,6 +4,7 @@ import { getProcedure, PROCEDURES, unifiedSearch, type ProcedureHit, type Search
 import { loadRecentProcedures } from '../procedureRecents';
 import type { Page } from './WorkspaceChrome';
 import { greetingName } from '../userProfile';
+import { useI18n } from '../i18n';
 
 type Props = {
   session: any;
@@ -14,18 +15,6 @@ type Props = {
   onRunProcedure?: (proc: ProcedureHit) => void;
 };
 
-function greetingForHour(hour: number) {
-  if (hour >= 5 && hour < 12) return 'Доброе утро';
-  if (hour >= 12 && hour < 17) return 'Добрый день';
-  if (hour >= 17 && hour < 23) return 'Добрый вечер';
-  return 'Доброй ночи';
-}
-
-const OP_LABEL: Record<string, string> = {
-  in: 'Приход',
-  out: 'Расход',
-  move: 'Перемещение',
-};
 
 type Tile = {
   id: string;
@@ -39,6 +28,20 @@ type Tile = {
 type Group = { id: string; title: string; tiles: Tile[] };
 
 export default function UserHome({ session, refreshToken, onOpenPage, onOpenItem, onNotice, onRunProcedure }: Props) {
+  const { tr, t, locale } = useI18n();
+  const dateLocale = locale === 'ru' ? 'ru-RU' : 'en-US';
+  const OP_LABEL = useMemo(() => ({
+    in: tr('Приход', 'Receipt'),
+    out: tr('Расход', 'Issue'),
+    move: tr('Перемещение', 'Transfer'),
+  }), [tr]);
+  const hello = useMemo(() => {
+    const hour = new Date().getHours();
+    if (hour >= 5 && hour < 12) return tr('Доброе утро', 'Good morning');
+    if (hour >= 12 && hour < 17) return tr('Добрый день', 'Good afternoon');
+    if (hour >= 17 && hour < 23) return tr('Добрый вечер', 'Good evening');
+    return tr('Доброй ночи', 'Good night');
+  }, [tr]);
   const [data, setData] = useState<any | null>(null);
   const [query, setQuery] = useState('');
   const [searchHits, setSearchHits] = useState<SearchHit[]>([]);
@@ -50,9 +53,9 @@ export default function UserHome({ session, refreshToken, onOpenPage, onOpenItem
     let active = true;
     (window as any).api.getDashboardAnalytics()
       .then((result: any) => { if (active) setData(result); })
-      .catch(() => { if (active) onNotice('Не удалось загрузить сводку'); });
+      .catch(() => { if (active) onNotice(tr('Не удалось загрузить сводку', 'Could not load summary')); });
     return () => { active = false; };
-  }, [refreshToken, onNotice]);
+  }, [refreshToken, onNotice, tr]);
 
   useEffect(() => {
     setRecentProcIds(loadRecentProcedures(session?.organization?.id));
@@ -77,8 +80,7 @@ export default function UserHome({ session, refreshToken, onOpenPage, onOpenItem
   }, [query]);
 
   const name = greetingName(session?.user);
-  const org = session?.organization?.name || 'Склад';
-  const hello = useMemo(() => greetingForHour(new Date().getHours()), [refreshToken]);
+  const org = session?.organization?.name || tr('Склад', 'Warehouse');
   const low = (data?.lowStock || []).slice(0, 8);
   const recent = (data?.recent || []).slice(0, 8);
   const cellN = Number(data?.cell_count) || Number(data?.location_count) || 0;
@@ -87,8 +89,8 @@ export default function UserHome({ session, refreshToken, onOpenPage, onOpenItem
     ? Number(data.occupancy_pct)
     : (cellN ? Math.round((occN / cellN) * 100) : 0);
   const fillHint = Number(data?.capacity_total) > 0
-    ? `${Number(data.filled_capacity || 0)} / ${Number(data.capacity_total)} вмест.`
-    : (cellN > 0 ? `${occN} / ${cellN} ячеек` : (occN > 0 ? `${occN} занято` : 'нет ячеек'));
+    ? `${Number(data.filled_capacity || 0)} / ${Number(data.capacity_total)} ${tr('вмест.', 'cap.')}`
+    : (cellN > 0 ? `${occN} / ${cellN} ${tr('ячеек', 'bins')}` : (occN > 0 ? `${occN} ${tr('занято', 'occupied')}` : tr('нет ячеек', 'no bins')));
 
   const groups: Group[] = useMemo(() => {
     const go = (page: Page, procId?: string) => () => {
@@ -101,29 +103,29 @@ export default function UserHome({ session, refreshToken, onOpenPage, onOpenItem
     if (can(session, 'inventory')) {
       list.push({
         id: 'in',
-        title: 'Приёмка и размещение',
+        title: tr('Приёмка и размещение', 'Receiving and putaway'),
         tiles: [
-          { id: 'receipt', label: 'Приход', hint: 'Оприходовать на ячейку', tone: 'teal', icon: '↓', onClick: go('inventory', 'receipt') },
-          { id: 'pair', label: 'Размещение', hint: 'Товар + ячейка', tone: 'sage', icon: '⇄', onClick: go('inventory', 'pair') },
-          { id: 'surplus', label: 'Излишки', hint: 'Акт оприходования', tone: 'amber', icon: '＋', onClick: go('inventory', 'surplus') },
+          { id: 'receipt', label: tr('Приход', 'Receipt'), hint: tr('Оприходовать на ячейку', 'Receive to bin'), tone: 'teal', icon: '↓', onClick: go('inventory', 'receipt') },
+          { id: 'pair', label: tr('Размещение', 'Putaway'), hint: tr('Товар + ячейка', 'Item + bin'), tone: 'sage', icon: '⇄', onClick: go('inventory', 'pair') },
+          { id: 'surplus', label: tr('Излишки', 'Surplus'), hint: tr('Акт оприходования', 'Surplus act'), tone: 'amber', icon: '＋', onClick: go('inventory', 'surplus') },
         ],
       });
       list.push({
         id: 'out',
-        title: 'Отгрузка, расход, перемещение',
+        title: tr('Отгрузка, расход, перемещение', 'Shipping, issue, transfer'),
         tiles: [
-          { id: 'issue', label: 'Расход', hint: 'Списать со склада', tone: 'coral', icon: '↑', onClick: go('inventory', 'issue') },
-          { id: 'writeoff', label: 'Списание', hint: 'Акт с основанием', tone: 'coral', icon: '✕', onClick: go('inventory', 'writeoff') },
-          { id: 'transfer', label: 'Перемещение', hint: 'С ячейки на ячейку', tone: 'slate', icon: '⇢', onClick: go('locations', 'transfer') },
+          { id: 'issue', label: tr('Расход', 'Issue'), hint: tr('Списать со склада', 'Issue from warehouse'), tone: 'coral', icon: '↑', onClick: go('inventory', 'issue') },
+          { id: 'writeoff', label: tr('Списание', 'Write-off'), hint: tr('Акт с основанием', 'Act with basis'), tone: 'coral', icon: '✕', onClick: go('inventory', 'writeoff') },
+          { id: 'transfer', label: tr('Перемещение', 'Transfer'), hint: tr('С ячейки на ячейку', 'Bin to bin'), tone: 'slate', icon: '⇢', onClick: go('locations', 'transfer') },
         ],
       });
       list.push({
         id: 'control',
-        title: 'Контроль',
+        title: tr('Контроль', 'Control'),
         tiles: [
-          { id: 'audit', label: 'Ревизия', hint: 'Пересчёт ячейки', tone: 'slate', icon: '☰', onClick: go('inventory', 'audit') },
-          { id: 'free', label: 'Быстрая ревизия', hint: 'Сканы без адреса', tone: 'amber', icon: '⌁', onClick: go('inventory', 'free-audit') },
-          { id: 'undo', label: 'Отменить движение', hint: 'Сторно последней операции', tone: 'coral', icon: '↶', onClick: () => {
+          { id: 'audit', label: tr('Ревизия', 'Stocktake'), hint: tr('Пересчёт ячейки', 'Recount bin'), tone: 'slate', icon: '☰', onClick: go('inventory', 'audit') },
+          { id: 'free', label: tr('Быстрая ревизия', 'Quick count'), hint: tr('Сканы без адреса', 'Scans without location'), tone: 'amber', icon: '⌁', onClick: go('inventory', 'free-audit') },
+          { id: 'undo', label: tr('Отменить движение', 'Undo movement'), hint: tr('Сторно последней операции', 'Reverse last movement'), tone: 'coral', icon: '↶', onClick: () => {
             const proc = PROCEDURES.find((p) => p.id === 'undo');
             if (proc && onRunProcedure) onRunProcedure(proc);
           } },
@@ -132,20 +134,20 @@ export default function UserHome({ session, refreshToken, onOpenPage, onOpenItem
     }
 
     const more: Tile[] = [];
-    if (can(session, 'items_view')) more.push({ id: 'items', label: 'Товары', hint: 'Каталог', tone: 'amber', icon: '⌕', onClick: () => onOpenPage('items') });
-    if (can(session, 'inventory')) more.push({ id: 'locations', label: 'Ячейки', hint: 'Адреса хранения', tone: 'sage', icon: '▦', onClick: () => onOpenPage('locations') });
+    if (can(session, 'items_view')) more.push({ id: 'items', label: tr('Товары', 'Items'), hint: tr('Каталог', 'Catalog'), tone: 'amber', icon: '⌕', onClick: () => onOpenPage('items') });
+    if (can(session, 'inventory')) more.push({ id: 'locations', label: tr('Ячейки', 'Bins'), hint: tr('Адреса хранения', 'Storage locations'), tone: 'sage', icon: '▦', onClick: () => onOpenPage('locations') });
     if (can(session, 'projects')) {
-      more.push({ id: 'tsd', label: 'ТСД', hint: 'Задания сканера', tone: 'slate', icon: '▣', onClick: () => onOpenPage('tsd') });
-      more.push({ id: 'projects', label: 'Проекты', hint: 'Резервы и сборка', tone: 'teal', icon: '◎', onClick: () => onOpenPage('projects') });
-      more.push({ id: 'reserves', label: 'Резервы', hint: 'Регистр удержаний', tone: 'coral', icon: '▣', onClick: () => onOpenPage('reserves') });
+      more.push({ id: 'tsd', label: tr('ТСД', 'Terminal'), hint: tr('Задания сканера', 'Scanner tasks'), tone: 'slate', icon: '▣', onClick: () => onOpenPage('tsd') });
+      more.push({ id: 'projects', label: tr('Проекты', 'Projects'), hint: tr('Резервы и сборка', 'Reserves and assembly'), tone: 'teal', icon: '◎', onClick: () => onOpenPage('projects') });
+      more.push({ id: 'reserves', label: tr('Резервы', 'Reserves'), hint: tr('Регистр удержаний', 'Hold register'), tone: 'coral', icon: '▣', onClick: () => onOpenPage('reserves') });
     }
-    if (can(session, 'purchases')) more.push({ id: 'po', label: 'Закупки', hint: 'Заказы поставщику', tone: 'amber', icon: '▤', onClick: () => onOpenPage('purchases') });
-    if (can(session, 'replenishment')) more.push({ id: 'repl', label: 'Пополнение', hint: 'Что заказать', tone: 'coral', icon: '↻', onClick: () => onOpenPage('replenishment') });
-    if (can(session, 'documents')) more.push({ id: 'docs', label: 'Документы', hint: 'Журнал', tone: 'sage', icon: '▥', onClick: () => onOpenPage('documents') });
-    if (can(session, 'history_view')) more.push({ id: 'history', label: 'История', hint: 'Движения', tone: 'slate', icon: '☰', onClick: () => onOpenPage('history') });
-    if (more.length) list.push({ id: 'more', title: 'Справочники и контроль', tiles: more.slice(0, 6) });
+    if (can(session, 'purchases')) more.push({ id: 'po', label: tr('Закупки', 'Purchases'), hint: tr('Заказы поставщику', 'Purchase orders'), tone: 'amber', icon: '▤', onClick: () => onOpenPage('purchases') });
+    if (can(session, 'replenishment')) more.push({ id: 'repl', label: tr('Пополнение', 'Replenishment'), hint: tr('Что заказать', 'What to order'), tone: 'coral', icon: '↻', onClick: () => onOpenPage('replenishment') });
+    if (can(session, 'documents')) more.push({ id: 'docs', label: tr('Документы', 'Documents'), hint: tr('Журнал', 'Journal'), tone: 'sage', icon: '▥', onClick: () => onOpenPage('documents') });
+    if (can(session, 'history_view')) more.push({ id: 'history', label: tr('История', 'History'), hint: tr('Движения', 'Movements'), tone: 'slate', icon: '☰', onClick: () => onOpenPage('history') });
+    if (more.length) list.push({ id: 'more', title: tr('Справочники и контроль', 'Reference data and control'), tiles: more.slice(0, 6) });
     return list;
-  }, [session, onOpenPage, onRunProcedure]);
+  }, [session, onOpenPage, onRunProcedure, tr]);
 
   function pickSearchHit(hit: SearchHit) {
     setQuery('');
@@ -153,7 +155,7 @@ export default function UserHome({ session, refreshToken, onOpenPage, onOpenItem
     if (hit.kind === 'procedure') {
       if (onRunProcedure) onRunProcedure(hit);
       else if (hit.page) onOpenPage(hit.page);
-      onNotice(`Процедура: ${hit.name}`);
+      onNotice(tr(`Процедура: ${hit.name}`, `Procedure: ${hit.name}`));
       return;
     }
     onOpenItem(hit.item.barcode || hit.item.barcodes?.[0] || String(hit.item.id));
@@ -162,31 +164,31 @@ export default function UserHome({ session, refreshToken, onOpenPage, onOpenItem
   const kpis = [
     {
       id: 'items',
-      label: 'Товары',
+      label: tr('Товары', 'Items'),
       value: data?.item_count ?? '—',
-      hint: 'в каталоге',
+      hint: tr('в каталоге', 'in catalog'),
       warn: false,
       onClick: () => can(session, 'items_view') && onOpenPage('items'),
     },
     {
       id: 'stock',
-      label: 'Остаток',
+      label: tr('Остаток', 'Stock'),
       value: data?.total_units ?? '—',
-      hint: 'единиц на складе',
+      hint: tr('единиц на складе', 'units in warehouse'),
       warn: false,
       onClick: () => can(session, 'inventory') && onOpenPage('locations'),
     },
     {
       id: 'low',
-      label: 'Ниже мин.',
+      label: tr('Ниже мин.', 'Below min.'),
       value: data?.low_stock_count ?? '—',
-      hint: 'к пополнению',
+      hint: tr('к пополнению', 'to replenish'),
       warn: Number(data?.low_stock_count) > 0,
       onClick: () => onOpenPage(can(session, 'replenishment') ? 'replenishment' : 'items'),
     },
     {
       id: 'fill',
-      label: 'Заполненность',
+      label: tr('Заполненность', 'Utilization'),
       value: `${occupancy}%`,
       hint: fillHint,
       warn: false,
@@ -194,17 +196,17 @@ export default function UserHome({ session, refreshToken, onOpenPage, onOpenItem
     },
     {
       id: 'in',
-      label: 'Приход · мес.',
+      label: tr('Приход · мес.', 'Receipts · mo.'),
       value: data?.month_received ?? '—',
-      hint: 'принято',
+      hint: tr('принято', 'received'),
       warn: false,
       onClick: () => can(session, 'history_view') && onOpenPage('history'),
     },
     {
       id: 'out',
-      label: 'Расход · мес.',
+      label: tr('Расход · мес.', 'Issues · mo.'),
       value: data?.month_issued ?? '—',
-      hint: 'списано',
+      hint: tr('списано', 'issued'),
       warn: false,
       onClick: () => can(session, 'history_view') && onOpenPage('history'),
     },
@@ -214,9 +216,9 @@ export default function UserHome({ session, refreshToken, onOpenPage, onOpenItem
     <div className="arm-home arm-home-fill user-arm">
       <header className="arm-home-top">
         <div className="arm-home-greet">
-          <div className="section-label">Склад · пользователь</div>
+          <div className="section-label">{tr('Склад · пользователь', 'Warehouse · user')}</div>
           <h1>{hello}, {name}</h1>
-          <p>{org} · сводка и операции</p>
+          <p>{org} · {tr('сводка и операции', 'summary and operations')}</p>
         </div>
         <div className="op-pos-search-wrap arm-user-search">
           <span className="op-pos-search-icon" aria-hidden="true">⌕</span>
@@ -225,17 +227,17 @@ export default function UserHome({ session, refreshToken, onOpenPage, onOpenItem
             className="op-pos-search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Товар или процедура: приход, ревизия, ТСД…"
-            aria-label="Поиск товаров и процедур"
+            placeholder={tr('Товар или процедура: приход, ревизия, ТСД…', 'Item or procedure: receipt, stocktake, terminal…')}
+            aria-label={tr('Поиск товаров и процедур', 'Search items and procedures')}
           />
           {(searchHits.length > 0 || query.trim()) && (
             <div className="op-pos-search-menu">
               {searchHits.length === 0 ? (
-                <div className="op-pos-search-item" style={{ cursor: 'default' }}><span>Ничего не найдено</span></div>
+                <div className="op-pos-search-item" style={{ cursor: 'default' }}><span>{tr('Ничего не найдено', 'Nothing found')}</span></div>
               ) : searchHits.map((hit) => (
                 <button key={`${hit.kind}-${hit.id}`} type="button" className="op-pos-search-item" onClick={() => pickSearchHit(hit)}>
                   <strong>
-                    {hit.kind === 'procedure' ? <span className="search-hit-badge">Процедура</span> : null}
+                    {hit.kind === 'procedure' ? <span className="search-hit-badge">{tr('Процедура', 'Procedure')}</span> : null}
                     {hit.name}
                   </strong>
                   <span>{hit.hint}</span>
@@ -246,7 +248,7 @@ export default function UserHome({ session, refreshToken, onOpenPage, onOpenItem
         </div>
       </header>
 
-      <section className="user-kpi-band" aria-label="Сводка склада">
+      <section className="user-kpi-band" aria-label={tr('Сводка склада', 'Warehouse summary')}>
         {kpis.map((kpi) => (
           <button
             key={kpi.id}
@@ -262,7 +264,7 @@ export default function UserHome({ session, refreshToken, onOpenPage, onOpenItem
       </section>
 
       {recentProcIds.length > 0 && (
-        <div className="op-pos-recent" aria-label="Недавние процедуры">
+        <div className="op-pos-recent" aria-label={tr('Недавние процедуры', 'Recent procedures')}>
           {recentProcIds.map((id) => {
             const proc = getProcedure(id);
             if (!proc) return null;
@@ -312,7 +314,7 @@ export default function UserHome({ session, refreshToken, onOpenPage, onOpenItem
               className={sideTab === 'attention' ? 'active' : ''}
               onClick={() => setSideTab('attention')}
             >
-              Внимание
+              {tr('Внимание', 'Attention')}
               {Number(data?.low_stock_count) > 0 ? <b>{data.low_stock_count}</b> : null}
             </button>
             <button
@@ -322,7 +324,7 @@ export default function UserHome({ session, refreshToken, onOpenPage, onOpenItem
               className={sideTab === 'recent' ? 'active' : ''}
               onClick={() => setSideTab('recent')}
             >
-              Движения
+              {tr('Движения', 'Movements')}
             </button>
           </div>
 
@@ -330,7 +332,7 @@ export default function UserHome({ session, refreshToken, onOpenPage, onOpenItem
             <>
               <div className="op-pos-side-list">
                 {low.length === 0 ? (
-                  <div className="op-pos-side-empty"><p>Пополнение не требуется.</p></div>
+                  <div className="op-pos-side-empty"><p>{tr('Пополнение не требуется.', 'No replenishment needed.')}</p></div>
                 ) : low.map((item: any) => (
                   <button
                     key={item.id}
@@ -340,7 +342,7 @@ export default function UserHome({ session, refreshToken, onOpenPage, onOpenItem
                   >
                     <div>
                       <strong>{item.name}</strong>
-                      <span>{item.category || 'Без категории'} · мин. {item.min_stock}</span>
+                      <span>{item.category || tr('Без категории', 'Uncategorized')} · {tr('мин.', 'min.')} {item.min_stock}</span>
                     </div>
                     <b>{item.available ?? item.total_qty}</b>
                   </button>
@@ -348,13 +350,13 @@ export default function UserHome({ session, refreshToken, onOpenPage, onOpenItem
               </div>
               {can(session, 'projects') && Number(data?.active_projects) > 0 && (
                 <button type="button" className="user-side-note" onClick={() => onOpenPage('projects')}>
-                  Активных проектов: <strong>{data.active_projects}</strong>
-                  {Number(data?.overdue_projects) > 0 ? ` · просрочено ${data.overdue_projects}` : ''}
+                  {tr('Активных проектов', 'Active projects')}: <strong>{data.active_projects}</strong>
+                  {Number(data?.overdue_projects) > 0 ? ` · ${tr('просрочено', 'overdue')} ${data.overdue_projects}` : ''}
                 </button>
               )}
               {low.length > 0 && can(session, 'replenishment') && (
                 <button type="button" className="op-pos-cta" onClick={() => onOpenPage('replenishment')}>
-                  Открыть пополнение
+                  {tr('Открыть пополнение', 'Open replenishment')}
                 </button>
               )}
             </>
@@ -362,7 +364,7 @@ export default function UserHome({ session, refreshToken, onOpenPage, onOpenItem
             <>
               <div className="op-pos-side-list">
                 {recent.length === 0 ? (
-                  <div className="op-pos-side-empty"><p>Движений пока нет.</p></div>
+                  <div className="op-pos-side-empty"><p>{tr('Движений пока нет.', 'No movements yet.')}</p></div>
                 ) : recent.map((row: any) => (
                   <button
                     key={row.id}
@@ -385,7 +387,7 @@ export default function UserHome({ session, refreshToken, onOpenPage, onOpenItem
               </div>
               {can(session, 'history_view') && (
                 <button type="button" className="btn btn-text op-pos-clear" onClick={() => onOpenPage('history')}>
-                  Вся история
+                  {tr('Вся история', 'Full history')}
                 </button>
               )}
             </>

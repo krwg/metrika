@@ -1,34 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import AdvancedFilters from './AdvancedFilters';
-
-const TYPE_LABELS: Record<string, string> = {
-  in: 'Приход',
-  out: 'Расход',
-  move: 'Перемещение',
-  adjustment: 'Корректировка',
-  reserve: 'Резерв',
-  release: 'Снятие резерва',
-};
-
-const REASON_LABELS: Record<string, string> = {
-  USAGE: 'Использование',
-  PROJECT: 'Сборка проекта',
-  DEFECT: 'Брак',
-  LOSS: 'Потеря',
-  TRANSFER: 'Передача',
-  INVENTORY: 'Ревизия',
-  MANUAL: 'Вручную',
-  INITIAL_INVENTORY: 'Начальный учёт',
-};
-
-const SOURCE_LABELS: Record<string, string> = {
-  MANUAL: 'Вручную',
-  CSV_IMPORT: 'CSV',
-  SCANNER: 'Сканер',
-  REVISION: 'Ревизия',
-  PROJECT: 'Проект',
-  SYSTEM: 'Система',
-};
+import { useI18n } from '../i18n';
 
 type Props = {
   refreshToken: number;
@@ -39,6 +11,39 @@ type Props = {
 };
 
 export default function HistoryPage({ refreshToken, onOpenItem, onChanged, initialType, onInitialTypeConsumed }: Props) {
+  const { tr, t, locale } = useI18n();
+  const dateLocale = locale === 'ru' ? 'ru-RU' : 'en-US';
+  const defaultUnit = tr('шт.', 'pcs');
+
+  const TYPE_LABELS = useMemo(() => ({
+    in: tr('Приход', 'Receipt'),
+    out: tr('Расход', 'Issue'),
+    move: tr('Перемещение', 'Transfer'),
+    adjustment: tr('Корректировка', 'Adjustment'),
+    reserve: tr('Резерв', 'Reserve'),
+    release: tr('Снятие резерва', 'Reserve release'),
+  }), [tr]);
+
+  const REASON_LABELS = useMemo(() => ({
+    USAGE: tr('Использование', 'Usage'),
+    PROJECT: tr('Сборка проекта', 'Project assembly'),
+    DEFECT: tr('Брак', 'Defect'),
+    LOSS: tr('Потеря', 'Loss'),
+    TRANSFER: tr('Передача', 'Transfer'),
+    INVENTORY: tr('Ревизия', 'Stocktake'),
+    MANUAL: tr('Вручную', 'Manual'),
+    INITIAL_INVENTORY: tr('Начальный учёт', 'Opening balance'),
+  }), [tr]);
+
+  const SOURCE_LABELS = useMemo(() => ({
+    MANUAL: tr('Вручную', 'Manual'),
+    CSV_IMPORT: 'CSV',
+    SCANNER: tr('Сканер', 'Scanner'),
+    REVISION: tr('Ревизия', 'Stocktake'),
+    PROJECT: tr('Проект', 'Project'),
+    SYSTEM: tr('Система', 'System'),
+  }), [tr]);
+
   const [transactions, setTransactions] = useState<any[]>([]);
   const [notice, setNotice] = useState('');
   const [search, setSearch] = useState('');
@@ -70,39 +75,39 @@ export default function HistoryPage({ refreshToken, onOpenItem, onChanged, initi
 
   async function exportCsv() {
     const file = await (window as any).api.exportCsv(visible.map((row) => ({
-      Дата: row.timestamp,
-      Тип: TYPE_LABELS[row.type] || row.type,
-      Причина: REASON_LABELS[row.reason] || row.reason || '',
-      Источник: SOURCE_LABELS[row.source] || row.source || '',
-      Товар: row.item_print_name || row.item_name || '',
-      Штрихкод: row.item_barcode || '',
-      Количество: row.quantity,
-      Ед: row.unit_symbol || 'шт.',
-      Ячейка: row.location_name || '',
-      Откуда: row.from_location_name || '',
-      Куда: row.to_location_name || '',
-      Документ: row.document_ref || '',
-      Проект: row.project_order_no || row.project_name || '',
-      Комментарий: row.comment || '',
-      Оператор: row.user_name || '',
+      [tr('Дата', 'Date')]: row.timestamp,
+      [tr('Тип', 'Type')]: TYPE_LABELS[row.type as keyof typeof TYPE_LABELS] || row.type,
+      [tr('Причина', 'Reason')]: REASON_LABELS[row.reason as keyof typeof REASON_LABELS] || row.reason || '',
+      [tr('Источник', 'Source')]: SOURCE_LABELS[row.source as keyof typeof SOURCE_LABELS] || row.source || '',
+      [tr('Товар', 'Item')]: row.item_print_name || row.item_name || '',
+      [tr('Штрихкод', 'Barcode')]: row.item_barcode || '',
+      [tr('Количество', 'Quantity')]: row.quantity,
+      [tr('Ед', 'UoM')]: row.unit_symbol || defaultUnit,
+      [tr('Ячейка', 'Bin')]: row.location_name || '',
+      [tr('Откуда', 'From')]: row.from_location_name || '',
+      [tr('Куда', 'To')]: row.to_location_name || '',
+      [tr('Документ', 'Document')]: row.document_ref || '',
+      [tr('Проект', 'Project')]: row.project_order_no || row.project_name || '',
+      [tr('Комментарий', 'Comment')]: row.comment || '',
+      [tr('Оператор', 'Operator')]: row.user_name || '',
     })), 'metrika-ledger');
-    if (file) setNotice(`Экспортирован файл: ${file}`);
+    if (file) setNotice(tr(`Экспортирован файл: ${file}`, `Exported file: ${file}`));
   }
 
   async function exportPdf() {
     const file = await (window as any).api.printTransactions(filters.fromDate, filters.toDate);
-    if (file) setNotice(`PDF сохранен: ${file}`);
+    if (file) setNotice(tr(`PDF сохранен: ${file}`, `PDF saved: ${file}`));
   }
 
   async function undo() {
-    if (!window.confirm('Отменить последнее движение склада? Остаток будет скорректирован обратной операцией.')) return;
+    if (!window.confirm(tr('Отменить последнее движение склада? Остаток будет скорректирован обратной операцией.', 'Undo the last warehouse movement? Stock will be adjusted with a reversing entry.'))) return;
     try {
       await (window as any).api.undoLastTransaction();
-      setNotice('Последняя операция отменена');
+      setNotice(tr('Последняя операция отменена', 'Last movement undone'));
       await load();
       onChanged();
     } catch (error: any) {
-      setNotice(error?.message || 'Откат не выполнен');
+      setNotice(error?.message || tr('Откат не выполнен', 'Undo failed'));
     }
   }
 
@@ -134,103 +139,107 @@ export default function HistoryPage({ refreshToken, onOpenItem, onChanged, initi
   return <>
     <div className="page-header">
       <div>
-        <div className="section-label">Отладка склада</div>
-        <h1>Журнал склада</h1>
+        <div className="section-label">{tr('Отладка склада', 'Warehouse trace')}</div>
+        <h1>{t('warehouseJournal')}</h1>
         <p>
-          Здесь видно каждое изменение остатка: приход, расход, перемещение, корректировка.
-          Строки с источником «Система» и комментарием про выравнивание — это Центр качества («Выровнять»).
+          {tr(
+            'Здесь видно каждое изменение остатка: приход, расход, перемещение, корректировка. Строки с источником «Система» и комментарием про выравнивание — это Центр качества («Выровнять»).',
+            'Every stock change appears here: receipt, issue, transfer, adjustment. Rows with source “System” and an alignment comment are from Quality center (“Reconcile”).',
+          )}
         </p>
         <p className="subtext">
-          Ищите по товару, ячейке или документу. «Отменить последнюю» откатывает только самое свежее движение.
-          Ошибки программы смотрите в терминале внизу (вкладка «Ошибки») и в разделе «Аудит».
+          {tr(
+            'Ищите по товару, ячейке или документу. «Отменить последнюю» откатывает только самое свежее движение. Ошибки программы смотрите в терминале внизу (вкладка «Ошибки») и в разделе «Аудит».',
+            'Search by item, bin or document. “Undo last” rolls back only the newest movement. App errors appear in the bottom terminal (Errors tab) and in Audit.',
+          )}
         </p>
       </div>
       <div className="table-actions">
-        <button className="btn btn-danger" onClick={undo}>Отменить последнюю</button>
-        <button className="btn btn-secondary" onClick={exportPdf}>Экспорт PDF</button>
-        <button className="btn btn-primary" onClick={exportCsv}>Экспорт CSV</button>
+        <button className="btn btn-danger" onClick={undo}>{t('menuUndoLast')}</button>
+        <button className="btn btn-secondary" onClick={exportPdf}>{t('exportPdf')}</button>
+        <button className="btn btn-primary" onClick={exportCsv}>{t('exportCsv')}</button>
       </div>
     </div>
     {notice && <div className="history-notice" role="status">{notice}</div>}
     <section className="table-wrap">
       <div className="table-header">
-        <div><h2>Операции</h2></div>
+        <div><h2>{tr('Операции', 'Movements')}</h2></div>
       </div>
       <AdvancedFilters
         search={search}
         onSearch={setSearch}
-        searchPlaceholder="Товар, ячейка, документ, проект, оператор"
+        searchPlaceholder={tr('Товар, ячейка, документ, проект, оператор', 'Item, bin, document, project, operator')}
         values={filters}
         onChange={setFilter}
-        resultLabel={`Показано: ${visible.length} из ${transactions.length}`}
+        resultLabel={tr(`Показано: ${visible.length} из ${transactions.length}`, `Showing: ${visible.length} of ${transactions.length}`)}
         chips={[
           {
             key: 'type',
             value: filters.type,
             options: [
-              { value: 'all', label: 'Все' },
-              { value: 'in', label: 'Приход' },
-              { value: 'out', label: 'Расход' },
-              { value: 'move', label: 'Перем.' },
-              { value: 'adjustment', label: 'Корр.' },
-              { value: 'reserve', label: 'Резерв' },
-              { value: 'release', label: 'Снятие' },
+              { value: 'all', label: t('all') },
+              { value: 'in', label: tr('Приход', 'Receipt') },
+              { value: 'out', label: tr('Расход', 'Issue') },
+              { value: 'move', label: tr('Перем.', 'Xfers') },
+              { value: 'adjustment', label: tr('Корр.', 'Adj.') },
+              { value: 'reserve', label: tr('Резерв', 'Reserve') },
+              { value: 'release', label: tr('Снятие', 'Release') },
             ],
           },
         ]}
         fields={[
-          { key: 'fromDate', label: 'С даты', type: 'date' },
-          { key: 'toDate', label: 'По дату', type: 'date' },
+          { key: 'fromDate', label: tr('С даты', 'From date'), type: 'date' },
+          { key: 'toDate', label: tr('По дату', 'To date'), type: 'date' },
           {
             key: 'reason',
-            label: 'Причина',
+            label: tr('Причина', 'Reason'),
             type: 'select',
             options: [
-              { value: 'all', label: 'Все причины' },
-              { value: 'USAGE', label: 'Использование' },
-              { value: 'PROJECT', label: 'Проект' },
-              { value: 'INVENTORY', label: 'Ревизия' },
-              { value: 'TRANSFER', label: 'Передача' },
-              { value: 'MANUAL', label: 'Вручную' },
-              { value: 'INITIAL_INVENTORY', label: 'Начальный' },
-              { value: 'DEFECT', label: 'Брак' },
-              { value: 'LOSS', label: 'Потеря' },
+              { value: 'all', label: tr('Все причины', 'All reasons') },
+              { value: 'USAGE', label: tr('Использование', 'Usage') },
+              { value: 'PROJECT', label: tr('Проект', 'Project') },
+              { value: 'INVENTORY', label: tr('Ревизия', 'Stocktake') },
+              { value: 'TRANSFER', label: tr('Передача', 'Transfer') },
+              { value: 'MANUAL', label: tr('Вручную', 'Manual') },
+              { value: 'INITIAL_INVENTORY', label: tr('Начальный', 'Opening') },
+              { value: 'DEFECT', label: tr('Брак', 'Defect') },
+              { value: 'LOSS', label: tr('Потеря', 'Loss') },
             ],
           },
           {
             key: 'source',
-            label: 'Источник',
+            label: tr('Источник', 'Source'),
             type: 'select',
             options: [
-              { value: 'all', label: 'Все источники' },
-              { value: 'MANUAL', label: 'Вручную' },
-              { value: 'SCANNER', label: 'Сканер' },
-              { value: 'REVISION', label: 'Ревизия' },
-              { value: 'PROJECT', label: 'Проект' },
+              { value: 'all', label: tr('Все источники', 'All sources') },
+              { value: 'MANUAL', label: tr('Вручную', 'Manual') },
+              { value: 'SCANNER', label: tr('Сканер', 'Scanner') },
+              { value: 'REVISION', label: tr('Ревизия', 'Stocktake') },
+              { value: 'PROJECT', label: tr('Проект', 'Project') },
               { value: 'CSV_IMPORT', label: 'CSV' },
-              { value: 'SYSTEM', label: 'Система' },
+              { value: 'SYSTEM', label: tr('Система', 'System') },
             ],
           },
-          { key: 'operator', label: 'Оператор', type: 'text', placeholder: 'Локальный оператор' },
-          { key: 'document', label: 'Документ / заказ', type: 'text', placeholder: 'REV- · WO-' },
+          { key: 'operator', label: tr('Оператор', 'Operator'), type: 'text', placeholder: tr('Локальный оператор', 'Local operator') },
+          { key: 'document', label: tr('Документ / заказ', 'Document / order'), type: 'text', placeholder: 'REV- · WO-' },
         ]}
       />
       {visible.length === 0 ? (
         <div className="empty">
-          <h3>{transactions.length ? 'Операции не найдены' : 'Операций пока нет'}</h3>
-          <p>{transactions.length ? 'Измените фильтры.' : 'Журнал появится после первого изменения остатка.'}</p>
+          <h3>{transactions.length ? tr('Операции не найдены', 'No movements found') : tr('Операций пока нет', 'No movements yet')}</h3>
+          <p>{transactions.length ? tr('Измените фильтры.', 'Change filters.') : t('journalEmpty')}</p>
         </div>
       ) : (
         <div className="table-scroll">
           <table className="ledger-table">
             <thead>
               <tr>
-                <th>Когда</th>
-                <th>Тип</th>
-                <th>Товар</th>
-                <th>Кол-во</th>
-                <th>Ячейка</th>
-                <th>Заметка</th>
+                <th>{tr('Когда', 'When')}</th>
+                <th>{tr('Тип', 'Type')}</th>
+                <th>{tr('Товар', 'Item')}</th>
+                <th>{tr('Кол-во', 'Qty')}</th>
+                <th>{tr('Ячейка', 'Bin')}</th>
+                <th>{tr('Заметка', 'Note')}</th>
               </tr>
             </thead>
             <tbody>
@@ -239,17 +248,17 @@ export default function HistoryPage({ refreshToken, onOpenItem, onChanged, initi
                   ? [transaction.from_location_name, transaction.to_location_name].filter(Boolean).join(' → ')
                   : (transaction.location_name || transaction.to_location_name || transaction.from_location_name || '—');
                 const noteParts = [
-                  REASON_LABELS[transaction.reason] || transaction.reason,
+                  REASON_LABELS[transaction.reason as keyof typeof REASON_LABELS] || transaction.reason,
                   transaction.comment,
                   transaction.project_order_no || transaction.project_name,
                 ].filter(Boolean);
                 const note = noteParts.join(' · ') || '—';
                 return (
-                  <tr key={transaction.id} className={transaction.item_barcode ? 'clickable-row' : ''} onClick={() => transaction.item_barcode && onOpenItem(transaction.item_barcode)} title={[SOURCE_LABELS[transaction.source], transaction.document_ref, transaction.user_name].filter(Boolean).join(' · ')}>
-                    <td className="mono">{new Date(transaction.timestamp).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
-                    <td><span className={`type-badge ${transaction.type}`}>{TYPE_LABELS[transaction.type] || transaction.type}</span></td>
+                  <tr key={transaction.id} className={transaction.item_barcode ? 'clickable-row' : ''} onClick={() => transaction.item_barcode && onOpenItem(transaction.item_barcode)} title={[SOURCE_LABELS[transaction.source as keyof typeof SOURCE_LABELS], transaction.document_ref, transaction.user_name].filter(Boolean).join(' · ')}>
+                    <td className="mono">{new Date(transaction.timestamp).toLocaleString(dateLocale, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td>
+                    <td><span className={`type-badge ${transaction.type}`}>{TYPE_LABELS[transaction.type as keyof typeof TYPE_LABELS] || transaction.type}</span></td>
                     <td className="strong">{transaction.item_name || '—'}</td>
-                    <td>{transaction.quantity} {transaction.unit_symbol || 'шт.'}</td>
+                    <td>{transaction.quantity} {transaction.unit_symbol || defaultUnit}</td>
                     <td>{place || '—'}</td>
                     <td className="subtext" style={{ maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={note}>{note}</td>
                   </tr>

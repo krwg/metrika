@@ -21,7 +21,7 @@ function ruToIso(ru: string) {
 }
 
 export default function DateField({ value, onChange, label, required }: Props) {
-  const { locale } = useI18n();
+  const { locale, tr } = useI18n();
   const [text, setText] = useState(isoToRu(value));
 
   useEffect(() => {
@@ -44,7 +44,7 @@ export default function DateField({ value, onChange, label, required }: Props) {
         <input
           type="text"
           inputMode="numeric"
-          placeholder="дд.мм.гггг"
+          placeholder={tr('дд.мм.гггг', 'dd.mm.yyyy')}
           value={text}
           required={required}
           onChange={(e) => {
@@ -63,7 +63,7 @@ export default function DateField({ value, onChange, label, required }: Props) {
         <input
           type="date"
           className="date-field-ru-native"
-          title="Календарь"
+          title={tr('Календарь', 'Calendar')}
           lang="ru"
           value={value || ''}
           onChange={(e) => {

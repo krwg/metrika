@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import FloatingWidget from './FloatingWidget';
 import ItemPickerDialog from './ItemPickerDialog';
 import { useCurrency } from '../currency';
+import { useI18n } from '../i18n';
 
 type Props = {
   refreshToken: number;
@@ -23,6 +24,7 @@ const EMPTY_FORM = {
 };
 
 export default function SuppliersPanel({ refreshToken, onChanged, onNotice }: Props) {
+  const { tr } = useI18n();
   const { symbol } = useCurrency();
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [items, setItems] = useState<any[]>([]);
@@ -52,7 +54,7 @@ export default function SuppliersPanel({ refreshToken, onChanged, onNotice }: Pr
     try {
       const row = await (window as any).api.getSupplier?.(id)
         || (await (window as any).api.getSuppliers()).find((s: any) => s.id === id);
-      if (!row) throw new Error('Поставщик не найден');
+      if (!row) throw new Error(tr('Поставщик не найден', 'Supplier not found'));
       setForm({
         name: row.name || '',
         contact: row.contact || '',
@@ -67,7 +69,7 @@ export default function SuppliersPanel({ refreshToken, onChanged, onNotice }: Pr
       });
       setLines((await (window as any).api.getSupplierItems(id)) || []);
     } catch (e: any) {
-      setError(e?.message || 'Не удалось открыть поставщика');
+      setError(e?.message || tr('Не удалось открыть поставщика', 'Failed to open supplier'));
     }
   }
 
@@ -101,7 +103,7 @@ export default function SuppliersPanel({ refreshToken, onChanged, onNotice }: Pr
 
   async function saveSupplier(event: React.FormEvent) {
     event.preventDefault();
-    if (!form.name.trim()) { setError('Укажите название поставщика'); return; }
+    if (!form.name.trim()) { setError(tr('Укажите название поставщика', 'Enter supplier name')); return; }
     const payload = {
       name: form.name.trim(),
       contact: form.contact.trim(),
@@ -117,33 +119,33 @@ export default function SuppliersPanel({ refreshToken, onChanged, onNotice }: Pr
     try {
       if (selectedId) {
         await (window as any).api.updateSupplier(selectedId, payload);
-        onNotice(`Поставщик «${payload.name}» сохранён`);
+        onNotice(tr(`Поставщик «${payload.name}» сохранён`, `Supplier «${payload.name}» saved`));
         await load();
         await openSupplier(selectedId);
       } else {
         const created = await (window as any).api.createSupplier(payload);
-        onNotice(`Поставщик «${payload.name}» создан`);
+        onNotice(tr(`Поставщик «${payload.name}» создан`, `Supplier «${payload.name}» created`));
         await load();
         if (created?.id) await openSupplier(Number(created.id));
       }
       onChanged();
       setError('');
     } catch (e: any) {
-      setError(e?.message || 'Не удалось сохранить поставщика');
+      setError(e?.message || tr('Не удалось сохранить поставщика', 'Failed to save supplier'));
     }
   }
 
   async function removeSupplier() {
     if (!selectedId || !selected) return;
-    if (!window.confirm(`Удалить поставщика «${selected.name}»?`)) return;
+    if (!window.confirm(tr(`Удалить поставщика «${selected.name}»?`, `Delete supplier «${selected.name}»?`))) return;
     try {
       await (window as any).api.deleteSupplier(selectedId);
-      onNotice('Поставщик удалён');
+      onNotice(tr('Поставщик удалён', 'Supplier deleted'));
       startCreate();
       await load();
       onChanged();
     } catch (e: any) {
-      setError(e?.message || 'Не удалось удалить');
+      setError(e?.message || tr('Не удалось удалить', 'Failed to delete'));
     }
   }
 
@@ -164,9 +166,9 @@ export default function SuppliersPanel({ refreshToken, onChanged, onNotice }: Pr
       setLines((await (window as any).api.getSupplierItems(selectedId)) || []);
       await load();
       onChanged();
-      onNotice(`${item.name} добавлен в прайс поставщика`);
+      onNotice(tr(`${item.name} добавлен в прайс поставщика`, `${item.name} added to supplier price list`));
     } catch (e: any) {
-      setError(e?.message || 'Не удалось добавить товар');
+      setError(e?.message || tr('Не удалось добавить товар', 'Failed to add item'));
     }
   }
 
@@ -188,9 +190,9 @@ export default function SuppliersPanel({ refreshToken, onChanged, onNotice }: Pr
       setEditLine(null);
       setLines((await (window as any).api.getSupplierItems(selectedId)) || []);
       onChanged();
-      onNotice('Позиция прайса сохранена');
+      onNotice(tr('Позиция прайса сохранена', 'Price line saved'));
     } catch (e: any) {
-      setError(e?.message || 'Не удалось сохранить позицию');
+      setError(e?.message || tr('Не удалось сохранить позицию', 'Failed to save line'));
     }
   }
 
@@ -199,16 +201,16 @@ export default function SuppliersPanel({ refreshToken, onChanged, onNotice }: Pr
       <section className="card project-list">
         <div className="table-header">
           <div>
-            <div className="section-label">Справочник</div>
-            <h2>Поставщики</h2>
+            <div className="section-label">{tr('Справочник', 'Directory')}</div>
+            <h2>{tr('Поставщики', 'Suppliers')}</h2>
           </div>
-          <button type="button" className="btn btn-primary" onClick={startCreate}>Новый</button>
+          <button type="button" className="btn btn-primary" onClick={startCreate}>{tr('Новый', 'New')}</button>
         </div>
         <div className="project-list-tools">
-          <input placeholder="Поиск: название, контакт, ИНН…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input placeholder={tr('Поиск: название, контакт, ИНН…', 'Search: name, contact, tax ID…')} value={search} onChange={(e) => setSearch(e.target.value)} />
           <label className="smart-check" style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
             <input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} />
-            Активные
+            {tr('Активные', 'Active only')}
           </label>
         </div>
         {filtered.map((s) => (
@@ -221,8 +223,8 @@ export default function SuppliersPanel({ refreshToken, onChanged, onNotice }: Pr
             <span>
               <strong>{s.name}</strong>
               <small>
-                {s.is_active === 0 ? 'неактивен · ' : ''}
-                {s.item_count || 0} поз. · PO открытых: {s.open_po_count || 0}
+                {s.is_active === 0 ? `${tr('неактивен', 'inactive')} · ` : ''}
+                {s.item_count || 0} {tr('поз.', 'lines')} · {tr('PO открытых', 'open POs')}: {s.open_po_count || 0}
                 {s.phone ? ` · ${s.phone}` : s.contact ? ` · ${s.contact}` : ''}
               </small>
             </span>
@@ -230,7 +232,7 @@ export default function SuppliersPanel({ refreshToken, onChanged, onNotice }: Pr
         ))}
         {filtered.length === 0 && (
           <div className="empty" style={{ padding: 24 }}>
-            <p>{suppliers.length ? 'Нет совпадений' : 'Создайте первого поставщика'}</p>
+            <p>{suppliers.length ? tr('Нет совпадений', 'No matches') : tr('Создайте первого поставщика', 'Create your first supplier')}</p>
           </div>
         )}
       </section>
@@ -239,51 +241,51 @@ export default function SuppliersPanel({ refreshToken, onChanged, onNotice }: Pr
         {error && <div className="form-error page-error">{error}</div>}
         <div className="table-header">
           <div>
-            <div className="section-label">{selectedId ? 'Карточка поставщика' : 'Новый поставщик'}</div>
-            <h2>{selectedId ? (form.name || 'Поставщик') : 'Создание'}</h2>
+            <div className="section-label">{selectedId ? tr('Карточка поставщика', 'Supplier card') : tr('Новый поставщик', 'New supplier')}</div>
+            <h2>{selectedId ? (form.name || tr('Поставщик', 'Supplier')) : tr('Создание', 'Create')}</h2>
           </div>
           {selectedId && (
-            <button type="button" className="btn btn-danger" onClick={() => void removeSupplier()}>Удалить</button>
+            <button type="button" className="btn btn-danger" onClick={() => void removeSupplier()}>{tr('Удалить', 'Delete')}</button>
           )}
         </div>
 
         <form className="supplier-form" onSubmit={saveSupplier}>
           <div className="form-grid">
-            <label>Название *
-              <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="ООО Поставщик" required />
+            <label>{tr('Название', 'Name')} *
+              <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={tr('ООО Поставщик', 'Acme Supplier LLC')} required />
             </label>
-            <label>Приоритет
+            <label>{tr('Приоритет', 'Priority')}
               <input type="number" min={1} value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} />
             </label>
-            <label>Контактное лицо
-              <input value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} placeholder="ФИО / отдел" />
+            <label>{tr('Контактное лицо', 'Contact person')}
+              <input value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} placeholder={tr('ФИО / отдел', 'Name / department')} />
             </label>
-            <label>Телефон
+            <label>{tr('Телефон', 'Phone')}
               <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+7…" />
             </label>
             <label>Email
               <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="mail@example.com" />
             </label>
-            <label>ИНН
+            <label>{tr('ИНН', 'Tax ID')}
               <input value={form.inn} onChange={(e) => setForm({ ...form, inn: e.target.value })} />
             </label>
-            <label>Срок поставки, ден.
+            <label>{tr('Срок поставки, ден.', 'Lead time, days')}
               <input type="number" min={0} value={form.default_lead_days} onChange={(e) => setForm({ ...form, default_lead_days: e.target.value })} placeholder="14" />
             </label>
             <label className="smart-check" style={{ alignSelf: 'end' }}>
               <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} />
-              Активен
+              {tr('Активен', 'Active')}
             </label>
-            <label className="span-2">Адрес
+            <label className="span-2">{tr('Адрес', 'Address')}
               <input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} />
             </label>
-            <label className="span-2">Заметка
+            <label className="span-2">{tr('Заметка', 'Note')}
               <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
             </label>
           </div>
           <div className="order-actions" style={{ marginTop: 12 }}>
-            <button type="submit" className="btn btn-primary">{selectedId ? 'Сохранить' : 'Создать'}</button>
-            {selectedId && <button type="button" className="btn btn-secondary" onClick={startCreate}>Сбросить</button>}
+            <button type="submit" className="btn btn-primary">{selectedId ? tr('Сохранить', 'Save') : tr('Создать', 'Create')}</button>
+            {selectedId && <button type="button" className="btn btn-secondary" onClick={startCreate}>{tr('Сбросить', 'Reset')}</button>}
           </div>
         </form>
 
@@ -291,27 +293,27 @@ export default function SuppliersPanel({ refreshToken, onChanged, onNotice }: Pr
           <>
             <div className="table-header" style={{ marginTop: 20 }}>
               <div>
-                <div className="section-label">Прайс</div>
-                <h2>Товары поставщика</h2>
+                <div className="section-label">{tr('Прайс', 'Price list')}</div>
+                <h2>{tr('Товары поставщика', 'Supplier items')}</h2>
               </div>
-              <button type="button" className="btn btn-secondary" onClick={() => setPickerOpen(true)}>Добавить товар</button>
+              <button type="button" className="btn btn-secondary" onClick={() => setPickerOpen(true)}>{tr('Добавить товар', 'Add item')}</button>
             </div>
             <div className="table-scroll">
               <table>
                 <thead>
                   <tr>
-                    <th>Товар</th>
-                    <th>Арт. пост.</th>
-                    <th>Цена</th>
+                    <th>{tr('Товар', 'Item')}</th>
+                    <th>{tr('Арт. пост.', 'Supp. SKU')}</th>
+                    <th>{tr('Цена', 'Price')}</th>
                     <th>Lead</th>
                     <th>MOQ</th>
-                    <th>Кратность</th>
+                    <th>{tr('Кратность', 'Multiple')}</th>
                     <th></th>
                   </tr>
                 </thead>
                 <tbody>
                   {lines.length === 0 && (
-                    <tr><td colSpan={7} style={{ textAlign: 'center', color: 'var(--muted)', padding: 24 }}>Нет позиций — добавьте товары в прайс</td></tr>
+                    <tr><td colSpan={7} style={{ textAlign: 'center', color: 'var(--muted)', padding: 24 }}>{tr('Нет позиций — добавьте товары в прайс', 'No lines — add items to the price list')}</td></tr>
                   )}
                   {lines.map((line) => (
                     <tr key={line.id}>
@@ -323,23 +325,23 @@ export default function SuppliersPanel({ refreshToken, onChanged, onNotice }: Pr
                       <td>{line.pack_multiple ?? '—'}</td>
                       <td>
                         <div className="order-actions">
-                          <button type="button" className="btn btn-text" onClick={() => setEditLine({ ...line })}>Изменить</button>
+                          <button type="button" className="btn btn-text" onClick={() => setEditLine({ ...line })}>{tr('Изменить', 'Edit')}</button>
                           <button
                             type="button"
                             className="btn btn-danger"
                             onClick={async () => {
-                              if (!window.confirm(`Убрать «${line.item_name}» из прайса?`)) return;
+                              if (!window.confirm(tr(`Убрать «${line.item_name}» из прайса?`, `Remove «${line.item_name}» from price list?`))) return;
                               try {
                                 await (window as any).api.deleteSupplierItem(line.id);
                                 setLines((await (window as any).api.getSupplierItems(selectedId)) || []);
                                 await load();
                                 onChanged();
                               } catch (e: any) {
-                                setError(e?.message || 'Не удалось удалить позицию');
+                                setError(e?.message || tr('Не удалось удалить позицию', 'Failed to delete line'));
                               }
                             }}
                           >
-                            Убрать
+                            {tr('Убрать', 'Remove')}
                           </button>
                         </div>
                       </td>
@@ -351,8 +353,8 @@ export default function SuppliersPanel({ refreshToken, onChanged, onNotice }: Pr
           </>
         ) : (
           <div className="empty" style={{ marginTop: 24 }}>
-            <h3>Карточка поставщика</h3>
-            <p>Заполните реквизиты и сохраните. После создания можно привязать товары, цены, MOQ и срок поставки.</p>
+            <h3>{tr('Карточка поставщика', 'Supplier card')}</h3>
+            <p>{tr('Заполните реквизиты и сохраните. После создания можно привязать товары, цены, MOQ и срок поставки.', 'Fill in details and save. After creation you can link items, prices, MOQ, and lead time.')}</p>
           </div>
         )}
       </section>
@@ -362,29 +364,29 @@ export default function SuppliersPanel({ refreshToken, onChanged, onNotice }: Pr
       )}
 
       {editLine && (
-        <FloatingWidget title={`Прайс: ${editLine.item_name}`} open onClose={() => setEditLine(null)} width={520} zIndex={1830}>
+        <FloatingWidget title={`${tr('Прайс', 'Price list')}: ${editLine.item_name}`} open onClose={() => setEditLine(null)} width={520} zIndex={1830}>
             <form className="form-grid" onSubmit={saveLine}>
-              <label>Артикул поставщика
+              <label>{tr('Артикул поставщика', 'Supplier SKU')}
                 <input value={editLine.supplier_sku || ''} onChange={(e) => setEditLine({ ...editLine, supplier_sku: e.target.value })} />
               </label>
-              <label>Цена, {symbol}
+              <label>{tr('Цена', 'Price')}, {symbol}
                 <input type="number" step="0.01" min={0} value={editLine.price ?? ''} onChange={(e) => setEditLine({ ...editLine, price: e.target.value })} />
               </label>
-              <label>Срок поставки, дн.
+              <label>{tr('Срок поставки, дн.', 'Lead time, d')}
                 <input type="number" min={0} value={editLine.lead_time_days ?? ''} onChange={(e) => setEditLine({ ...editLine, lead_time_days: e.target.value })} />
               </label>
               <label>MOQ
                 <input type="number" min={0} value={editLine.moq ?? ''} onChange={(e) => setEditLine({ ...editLine, moq: e.target.value })} />
               </label>
-              <label>Кратность
+              <label>{tr('Кратность', 'Multiple')}
                 <input type="number" min={1} value={editLine.pack_multiple ?? ''} onChange={(e) => setEditLine({ ...editLine, pack_multiple: e.target.value })} />
               </label>
-              <label>Ссылка
+              <label>{tr('Ссылка', 'Link')}
                 <input value={editLine.url || ''} onChange={(e) => setEditLine({ ...editLine, url: e.target.value })} />
               </label>
               <div className="modal-actions span-2">
-                <button type="submit" className="btn btn-primary">Сохранить</button>
-                <button type="button" className="btn btn-secondary" onClick={() => setEditLine(null)}>Отмена</button>
+                <button type="submit" className="btn btn-primary">{tr('Сохранить', 'Save')}</button>
+                <button type="button" className="btn btn-secondary" onClick={() => setEditLine(null)}>{tr('Отмена', 'Cancel')}</button>
               </div>
             </form>
         </FloatingWidget>

@@ -5,55 +5,45 @@
 
   const I18N = {
     ru: {
-      navFeatures: 'Возможности',
-      navHow: 'Как работает',
-      navAbout: 'О продукте',
-      navDemo: 'Открыть демо',
+      navProduct: 'Продукт',
+      navScan: 'Сканер',
+      navSpec: 'Спецификация',
+      navLocal: 'Local',
+      navDemo: 'Демо',
       themeLight: 'Светлая тема',
       themeDark: 'Тёмная тема',
       menu: 'Меню',
-      eyebrow: 'Складской учёт / Metrika',
-      heroTitle: 'Ваш склад. Под контролем.',
-      heroLead: 'Практичная система складского учёта: каталог, штрихкоды, адресные ячейки, операции и аналитика — локально на вашем Windows‑ПК, без обязательного облака.',
+      kicker: 'HOME · WINDOWS · LOCAL SQLITE',
+      heroTitle: 'Складской учёт.\nЛокально. Точно.',
+      heroLead: 'Каталог, штрихкоды, адресные ячейки, сканер, ревизии и сборка — на вашем Windows‑ПК. Offline-first, SQLite, без обязательного облака.',
       ctaDemo: 'Открыть демо',
-      ctaDownload: 'Скачать Metrika',
-      chipOffline: 'Offline-first',
-      chipSqlite: 'SQLite на ПК',
-      chipWin: 'Windows 10/11',
-      chipVer: 'Home [0.5]',
-      showcaseEyebrow: 'Продукт',
-      showcaseTitle: 'Интерфейс реального приложения',
-      showcaseLead: 'Превью рабочих мест в визуальном языке Metrika Home. Это не вымышленный UI — иллюстрации повторяют экраны десктоп-сборки.',
+      ctaDownload: 'Скачать для Windows',
+      fact1k: 'Платформа',
+      fact1v: 'Windows 10 / 11',
+      fact2k: 'Данные',
+      fact2v: 'SQLite на ПК',
+      fact3k: 'Сеть',
+      fact3v: 'Offline-first',
+      fact4k: 'Релиз',
+      heroStageLabel: 'UI · ОБЗОР СКЛАДА',
+      scanTitle: 'Один жест: товар + ячейка',
+      scanLead: 'Сканер COM принимает штрихкод позиции и код ячейки в любом порядке. Размещение без лишних кликов.',
+      scanAt: 'Товар',
+      scanAd: 'Штрихкод или артикул из каталога',
+      scanBt: 'Ячейка',
+      scanBd: 'Адрес на карте хранения',
+      scanCt: '+1 на месте',
+      scanCd: 'Остаток и журнал обновляются сразу',
+      productTitle: 'Интерфейс приложения',
+      productLead: 'Превью рабочих экранов в языке Metrika Home. Не вымышленный UI — композиция повторяет десктоп-сборку.',
       shot1t: 'Обзор склада',
       shot1d: 'KPI, остатки и операционная сводка',
       shot2t: 'Адресное хранение',
       shot2d: 'Склад → подсклад → ячейка и вместимость',
       shot3t: 'Сборка по BOM',
       shot3d: 'Спецификация, резерв и комплектация',
-      problemEyebrow: 'Задача',
-      problemTitle: 'Когда учёт держится на таблицах',
-      problemLead: 'Остатки разъезжаются, поиск занимает минуты, а ячейки существуют только в голове кладовщика.',
-      p1t: 'Разрозненные таблицы',
-      p1d: 'Несколько файлов Excel и чаты вместо единого источника правды.',
-      p2t: 'Неясный остаток',
-      p2d: 'Сложно понять, что реально на полке и что уже зарезервировано.',
-      p3t: 'Сложный поиск',
-      p3d: 'Артикул, штрихкод и название живут в разных местах.',
-      p4t: 'Хаотичное хранение',
-      p4d: 'Нет карты ячеек — перемещения и ревизии превращаются в ручной обход.',
-      solutionEyebrow: 'Решение',
-      solutionTitle: 'Структурированный складской контур',
-      s1t: 'Единый каталог',
-      s1d: 'Товары, коды, категории и доп. поля в одной локальной базе.',
-      s2t: 'Адрес и операции',
-      s2d: 'Приёмка, расход, перемещение и ревизия с журналом движений.',
-      s3t: 'Сканер в работе',
-      s3d: 'Режим «товар + ячейка» ускоряет размещение без лишних кликов.',
-      s4t: 'Контроль запасов',
-      s4d: 'Минимумы, пополнение, ABC/XYZ и сохранённые отчёты.',
-      featuresEyebrow: 'Возможности',
-      featuresTitle: 'То, что уже реализовано в Home [0.5]',
-      featuresLead: 'Только функции из десктоп-приложения — без выдуманных интеграций и «enterprise» обещаний.',
+      specTitle: 'Спецификация Home [0.5]',
+      specLead: 'Только то, что уже есть в десктоп-приложении.',
       f1t: 'Каталог и штрихкоды',
       f1d: 'Несколько кодов на позицию, артикулы, вложенные категории, мин./макс. остатки.',
       f2t: 'Адресное хранение',
@@ -72,28 +62,14 @@
       f8d: 'Code 128, печатные формы и опция ZPL.',
       f9t: 'Аналитика',
       f9d: 'Низкие остатки, ABC/XYZ, покрытие и план пополнения в CSV.',
-      flowEyebrow: 'Процесс',
-      flowTitle: 'Как Metrika встраивается в ежедневную работу',
-      flowLead: 'Ручной, контролируемый контур — приложение не «автоматизирует склад само», а даёт точные инструменты оператору.',
-      w1t: 'Регистрация',
-      w1d: 'Заводите позицию, коды и категорию.',
-      w2t: 'Размещение',
-      w2d: 'Кладите на ячейку сканером или вручную.',
-      w3t: 'Идентификация',
-      w3d: 'Ищите по штрихкоду, SKU, названию, ячейке.',
-      w4t: 'Операции',
-      w4d: 'Приход, расход, перемещение, ревизия.',
-      w5t: 'Контроль',
-      w5d: 'Остатки, резервы, пополнение и отчёты.',
-      localEyebrow: 'Local-first',
-      localTitle: 'Данные остаются на вашем ПК',
-      localLead: 'Metrika Home рассчитана на offline-работу: локальная SQLite-база, без обязательного облачного аккаунта. Расширенный контур (организации, документы, локальный CRM/ЭДО) тоже живёт на этой машине.',
-      local1: 'Реестр и складские данные в %APPDATA%\\metrika\\',
+      localTitle: 'Данные на вашем ПК',
+      localLead: 'Metrika Home рассчитана на offline-работу: локальная SQLite-база, без обязательного облачного аккаунта.',
+      local1: 'Реестр и склад в %APPDATA%\\metrika\\',
       local2: 'Ежедневная работа без постоянного интернета',
       local3: 'Бэкап и восстановление полной базы',
-      local4: 'Открытые локальные API — только под вашим контролем на этом ПК',
-      finalTitle: 'Наведите порядок на складе',
-      finalLead: 'Откройте демо на ПК или установите Metrika Home и начните с пустой организации — первого администратора задаёте вы.',
+      local4: 'Локальные API — только под вашим контролем на этом ПК',
+      finalTitle: 'Начните с пустой организации',
+      finalLead: 'Откройте демо или установите Metrika Home. Первого администратора задаёте вы.',
       footAbout: 'Локальный складской учёт для мастерских, лабораторий и небольших складов.',
       footProduct: 'Продукт',
       footResources: 'Ресурсы',
@@ -107,55 +83,45 @@
       demoUnavailable: 'Демо временно недоступно',
     },
     en: {
-      navFeatures: 'Features',
-      navHow: 'How it works',
-      navAbout: 'About',
-      navDemo: 'Try demo',
+      navProduct: 'Product',
+      navScan: 'Scanner',
+      navSpec: 'Spec',
+      navLocal: 'Local',
+      navDemo: 'Demo',
       themeLight: 'Light theme',
       themeDark: 'Dark theme',
       menu: 'Menu',
-      eyebrow: 'Inventory / Metrika',
-      heroTitle: 'Your inventory. Under control.',
-      heroLead: 'A practical inventory system: catalog, barcodes, bin addresses, operations and analytics — local on your Windows PC, with no mandatory cloud account.',
-      ctaDemo: 'Try the demo',
-      ctaDownload: 'Download Metrika',
-      chipOffline: 'Offline-first',
-      chipSqlite: 'SQLite on device',
-      chipWin: 'Windows 10/11',
-      chipVer: 'Home [0.5]',
-      showcaseEyebrow: 'Product',
-      showcaseTitle: 'The real application interface',
-      showcaseLead: 'Workspace previews in Metrika Home’s visual language. Not a fictional UI — illustrations mirror the desktop build.',
+      kicker: 'HOME · WINDOWS · LOCAL SQLITE',
+      heroTitle: 'Inventory control.\nLocal. Precise.',
+      heroLead: 'Catalog, barcodes, bin addresses, scanner, stocktakes and assembly — on your Windows PC. Offline-first, SQLite, no mandatory cloud.',
+      ctaDemo: 'Open demo',
+      ctaDownload: 'Download for Windows',
+      fact1k: 'Platform',
+      fact1v: 'Windows 10 / 11',
+      fact2k: 'Data',
+      fact2v: 'SQLite on device',
+      fact3k: 'Network',
+      fact3v: 'Offline-first',
+      fact4k: 'Release',
+      heroStageLabel: 'UI · WAREHOUSE OVERVIEW',
+      scanTitle: 'One gesture: item + bin',
+      scanLead: 'A COM scanner accepts an item barcode and a bin code in either order. Putaway without extra clicks.',
+      scanAt: 'Item',
+      scanAd: 'Barcode or SKU from the catalog',
+      scanBt: 'Bin',
+      scanBd: 'Address on the storage map',
+      scanCt: '+1 in place',
+      scanCd: 'Stock and ledger update immediately',
+      productTitle: 'Application interface',
+      productLead: 'Workspace previews in Metrika Home’s visual language. Not a fictional UI — compositions mirror the desktop build.',
       shot1t: 'Warehouse overview',
       shot1d: 'KPIs, stock and operations summary',
       shot2t: 'Address storage',
       shot2d: 'Warehouse → sub-location → bin capacity',
       shot3t: 'BOM assembly',
       shot3d: 'Bill of materials, reserves and kitting',
-      problemEyebrow: 'Problem',
-      problemTitle: 'When inventory lives in spreadsheets',
-      problemLead: 'Quantities drift, search takes minutes, and bin locations exist only in someone’s memory.',
-      p1t: 'Scattered sheets',
-      p1d: 'Multiple Excel files and chat threads instead of one source of truth.',
-      p2t: 'Unclear stock',
-      p2d: 'Hard to know what is on the shelf versus already reserved.',
-      p3t: 'Difficult search',
-      p3d: 'SKU, barcode and name live in different places.',
-      p4t: 'Disorganized storage',
-      p4d: 'No bin map — moves and stocktakes become manual walks.',
-      solutionEyebrow: 'Solution',
-      solutionTitle: 'A structured warehouse workflow',
-      s1t: 'Unified catalog',
-      s1d: 'Items, codes, categories and custom fields in one local database.',
-      s2t: 'Bins and operations',
-      s2d: 'Receive, issue, transfer and stocktake with a movement ledger.',
-      s3t: 'Scanner-ready',
-      s3d: 'Item + bin mode speeds putaway without extra clicks.',
-      s4t: 'Stock control',
-      s4d: 'Minimums, replenishment, ABC/XYZ and saved reports.',
-      featuresEyebrow: 'Features',
-      featuresTitle: 'What Home [0.5] already ships',
-      featuresLead: 'Only capabilities verified in the desktop app — no invented integrations or enterprise claims.',
+      specTitle: 'Home [0.5] specification',
+      specLead: 'Only what already ships in the desktop app.',
       f1t: 'Catalog & barcodes',
       f1d: 'Multiple codes per SKU, nested categories, min/max stock.',
       f2t: 'Address storage',
@@ -174,28 +140,14 @@
       f8d: 'Code 128, print forms and optional ZPL.',
       f9t: 'Analytics',
       f9d: 'Low stock, ABC/XYZ, coverage and replenishment CSV.',
-      flowEyebrow: 'Workflow',
-      flowTitle: 'How Metrika fits everyday operations',
-      flowLead: 'A controlled, manual workflow — the app does not “run the warehouse for you”; it gives operators precise tools.',
-      w1t: 'Register',
-      w1d: 'Create the item, codes and category.',
-      w2t: 'Place',
-      w2d: 'Put away with a scanner or manually.',
-      w3t: 'Identify',
-      w3d: 'Search by barcode, SKU, name or bin.',
-      w4t: 'Operate',
-      w4d: 'Receive, issue, transfer, stocktake.',
-      w5t: 'Control',
-      w5d: 'Stock, reserves, replenishment and reports.',
-      localEyebrow: 'Local-first',
-      localTitle: 'Your data stays on your PC',
-      localLead: 'Metrika Home is built for offline work: a local SQLite database with no mandatory cloud account. Extended modules (organizations, documents, local CRM/EDO) also stay on this machine.',
-      local1: 'Registry and warehouse data in %APPDATA%\\metrika\\',
+      localTitle: 'Data on your PC',
+      localLead: 'Metrika Home is built for offline work: a local SQLite database with no mandatory cloud account.',
+      local1: 'Registry and stock in %APPDATA%\\metrika\\',
       local2: 'Day-to-day work without a permanent internet link',
       local3: 'Full database backup and restore',
       local4: 'Local APIs only under your control on this PC',
-      finalTitle: 'Bring order to your inventory',
-      finalLead: 'Open the desktop demo or install Metrika Home and start from an empty organization — you set the first administrator.',
+      finalTitle: 'Start from an empty organization',
+      finalLead: 'Open the demo or install Metrika Home. You set the first administrator.',
       footAbout: 'Local inventory for workshops, labs and small warehouses.',
       footProduct: 'Product',
       footResources: 'Resources',
@@ -229,16 +181,35 @@
     return (I18N[lang] && I18N[lang][key]) || I18N.ru[key] || key;
   }
 
+  function setThemeColor() {
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#0E1012' : '#F3F2EE');
+  }
+
   function applyTheme(next) {
     theme = next === 'dark' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem(THEME_KEY, theme);
+    setThemeColor();
     const btn = document.getElementById('themeToggle');
     if (btn) {
       btn.setAttribute('aria-pressed', theme === 'dark' ? 'true' : 'false');
       btn.setAttribute('aria-label', theme === 'dark' ? t('themeLight') : t('themeDark'));
       btn.title = theme === 'dark' ? t('themeLight') : t('themeDark');
     }
+  }
+
+  function applyText(el, value) {
+    if (value == null) return;
+    if (value.indexOf('\n') !== -1) {
+      el.textContent = '';
+      value.split('\n').forEach((line, i, arr) => {
+        el.appendChild(document.createTextNode(line));
+        if (i < arr.length - 1) el.appendChild(document.createElement('br'));
+      });
+      return;
+    }
+    el.textContent = value;
   }
 
   function applyLang(next) {
@@ -248,7 +219,7 @@
     localStorage.setItem(LANG_KEY, lang);
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       const key = el.getAttribute('data-i18n');
-      if (key) el.textContent = t(key);
+      if (key) applyText(el, t(key));
     });
     document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
       const key = el.getAttribute('data-i18n-aria');
@@ -318,23 +289,52 @@
     });
   }
 
+  function showAllReveals() {
+    document.querySelectorAll('.reveal').forEach((n) => {
+      n.classList.remove('is-pending');
+      n.classList.add('is-in');
+    });
+  }
+
   function wireReveal() {
     document.documentElement.classList.add('js');
     const nodes = document.querySelectorAll('.reveal');
     if (!nodes.length) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
-      nodes.forEach((n) => n.classList.add('is-in'));
+      showAllReveals();
       return;
     }
+    nodes.forEach((n) => {
+      n.classList.add('is-pending');
+      n.classList.remove('is-in');
+    });
     const io = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         if (entry.isIntersecting) {
+          entry.target.classList.remove('is-pending');
           entry.target.classList.add('is-in');
           io.unobserve(entry.target);
         }
       });
     }, { threshold: 0.08, rootMargin: '0px 0px -4% 0px' });
     nodes.forEach((n) => io.observe(n));
+    // Safety: never leave above-the-fold content invisible
+    requestAnimationFrame(() => {
+      nodes.forEach((n) => {
+        const rect = n.getBoundingClientRect();
+        if (rect.top < window.innerHeight * 0.92) {
+          n.classList.remove('is-pending');
+          n.classList.add('is-in');
+          io.unobserve(n);
+        }
+      });
+    });
+  }
+
+  function wireBfcache() {
+    window.addEventListener('pageshow', (ev) => {
+      if (ev.persisted) showAllReveals();
+    });
   }
 
   try {
@@ -343,9 +343,10 @@
     wireCtas();
     wireNav();
     wireReveal();
+    wireBfcache();
   } catch (err) {
     document.documentElement.classList.add('js');
-    document.querySelectorAll('.reveal').forEach((n) => n.classList.add('is-in'));
+    showAllReveals();
     console.error(err);
   }
 })();
