@@ -79,9 +79,9 @@ export default function App() {
 }
 
 function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
-  const { t, locale } = useI18n();
+  const { t, tr, locale } = useI18n();
   const isDetached = Boolean(detachedPage);
-  const [tabs, setTabs] = useState<WorkspaceTab[]>([makeTab(detachedPage || 'dashboard')]);
+  const [tabs, setTabs] = useState<WorkspaceTab[]>(() => [makeTab(detachedPage || 'dashboard')]);
   const [activeTabId, setActiveTabId] = useState(String(detachedPage || 'dashboard'));
   const page = (tabs.find((tab) => tab.id === activeTabId)?.page || detachedPage || 'dashboard') as Page;
   const openPages = useMemo(() => new Set(tabs.map((tab) => tab.page)), [tabs]);
@@ -179,7 +179,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
           setNotifications((current) => {
             let next = current;
             for (const doc of inbox) {
-              const text = `ЭДО на подпись: ${doc.doc_no} · ${doc.title}`;
+              const text = `${tr('ЭДО на подпись', 'EDI awaiting signature')}: ${doc.doc_no} · ${doc.title}`;
               if (next.some((n) => n.text === text && !n.read)) continue;
               next = pushNotification(next, text, 'warn');
             }
@@ -241,11 +241,11 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
 
   const openPage = useCallback((nextPage: Page, opts?: { historyType?: string; split?: boolean }) => {
     if (nextPage === 'config') {
-      setNotice('Редактор открывается только из лаунчера — отдельное окно');
+      setNotice(tr('Редактор открывается только из лаунчера — отдельное окно', 'Editor opens only from the launcher — separate window'));
       return;
     }
     if (session && !canOpenPage(session, nextPage)) {
-      setNotice('Недостаточно прав для этого раздела');
+      setNotice(tr('Недостаточно прав для этого раздела', 'Insufficient permissions for this section'));
       return;
     }
     if (nextPage === 'history' && opts?.historyType) {
@@ -253,7 +253,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
     }
     if (opts?.split) {
       if (nextPage === page) {
-        setNotice('Выберите другой раздел для второй половины экрана');
+        setNotice(tr('Выберите другой раздел для второй половины экрана', 'Pick a different section for the split pane'));
         return;
       }
       setTabs((current) => {
@@ -277,7 +277,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
       const pageId = String(payload?.page || '') as Page;
       if (pageId && (PAGE_TITLES[pageId] || isCustomFormPage(pageId))) {
         openPage(pageId);
-        setNotice(`Переход: ${resolvePageTitle(pageId)}`);
+        setNotice(`${tr('Переход', 'Open')}: ${resolvePageTitle(pageId, undefined, t)}`);
       }
     });
     return () => { try { unsub?.(); } catch {  } };
@@ -338,10 +338,10 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
     const tab = tabs.find((row) => row.id === tabId);
     if (!tab) return;
     try {
-      await (window as any).api.openDetachedPage?.(tab.page, tab.title || resolvePageTitle(tab.page));
+      await (window as any).api.openDetachedPage?.(tab.page, tab.title || resolvePageTitle(tab.page, undefined, t));
       setNotice(locale === 'en'
         ? `Opened “${tab.title}” in a separate window`
-        : `Раздел «${tab.title}» открыт в отдельном окне`);
+        : `${tr('Раздел', 'Section')} «${tab.title}» ${tr('открыт в отдельном окне', 'opened in a separate window')}`);
       if (!isDetached && tabs.length > 1) {
         if (splitPage === tab.page) setSplitPage(null);
         closeTab(tabId);
@@ -358,22 +358,22 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
           (window as any).api.findItemByBarcode(barcode),
           (window as any).api.findLocationByBarcode(barcode),
         ]);
-        if (!item && !location) { setNotice('Штрихкод не найден среди товаров и адресов'); return; }
+        if (!item && !location) { setNotice(tr('Штрихкод не найден среди товаров и адресов', 'Barcode not found among items or locations')); return; }
         const scanned = item ? { kind: 'item' as const, value: item } : { kind: 'location' as const, value: location };
         const pending = pairPendingRef.current;
         if (!pending || pending.kind === scanned.kind) {
           pairPendingRef.current = scanned;
-          setPairStatus(scanned.kind === 'item' ? `Товар: ${item.name}. Теперь сканируйте ячейку.` : `Ячейка: ${location.name}. Теперь сканируйте товар.`);
+          setPairStatus(scanned.kind === 'item' ? `${tr('Товар', 'Item')}: ${item.name}. ${tr('Теперь сканируйте ячейку.', 'Now scan a bin.')}` : `${tr('Ячейка', 'Bin')}: ${location.name}. ${tr('Теперь сканируйте товар.', 'Now scan an item.')}`);
           return;
         }
         const scannedItem = scanned.kind === 'item' ? scanned.value : pending.value;
         const scannedLocation = scanned.kind === 'location' ? scanned.value : pending.value;
-        await (window as any).api.adjustInventory({ item_id: scannedItem.id, location_id: scannedLocation.id, delta: 1, comment: 'Парное сканирование' });
+        await (window as any).api.adjustInventory({ item_id: scannedItem.id, location_id: scannedLocation.id, delta: 1, comment: tr('Парное сканирование', 'Paired scan') });
         pairPendingRef.current = null;
         setPairStatus('');
-        setNotice(`${scannedItem.name} · +1 шт. · ${scannedLocation.name}`);
+        setNotice(`${scannedItem.name} · +1 ${tr('шт.', 'pcs')} · ${scannedLocation.name}`);
         refresh();
-      }).catch((scanError: any) => setNotice(scanError?.message || 'Не удалось обработать пару сканов'));
+      }).catch((scanError: any) => setNotice(scanError?.message || tr('Не удалось обработать пару сканов', 'Could not process paired scans')));
       return;
     }
     if (mode === 'location') {
@@ -381,63 +381,63 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
       if (location) {
         openPage('locations');
         setLocationContents(location);
-        setNotice(`Найдена ячейка: ${location.name}`);
+        setNotice(`${tr('Найдена ячейка', 'Bin found')}: ${location.name}`);
       } else {
-        setNotice('Ячейка не найдена. Создайте ее в разделе хранения.');
+        setNotice(tr('Ячейка не найдена. Создайте ее в разделе хранения.', 'Bin not found. Create it in Storage.'));
       }
       return;
     }
     if (mode === 'stocktake') {
       const item = await (window as any).api.findItemByBarcode(barcode);
-      if (!item) { setNotice('Товар не найден для быстрой инвентаризации'); return; }
+      if (!item) { setNotice(tr('Товар не найден для быстрой инвентаризации', 'Item not found for quick stocktake')); return; }
       setStocktakeCart((current) => {
         const existing = current.find((entry) => entry.item.id === item.id);
         if (existing) return current.map((entry) => entry.item.id === item.id ? { ...entry, quantity: entry.quantity + 1 } : entry);
         return [...current, { item, quantity: 1 }];
       });
-      setNotice(`${item.name} добавлен в быструю инвентаризацию`);
+      setNotice(`${item.name}${tr(' добавлен в быструю инвентаризацию', ' added to quick stocktake')}`);
       return;
     }
     if (mode === 'tsd') {
-      if (!taskId) { setNotice('Сначала выберите задание терминала сбора'); return; }
+      if (!taskId) { setNotice(tr('Сначала выберите задание терминала сбора', 'Select a data-terminal task first')); return; }
       const item = await (window as any).api.findItemByBarcode(barcode);
-      if (!item) { setNotice('Товар не найден в каталоге'); return; }
+      if (!item) { setNotice(tr('Товар не найден в каталоге', 'Item not found in catalog')); return; }
       try {
         const result = await (window as any).api.tsdScanOrEnqueue?.(taskId, item.id, { barcode })
           ?? await (window as any).api.scanProject(taskId, item.id);
         if (result?.queued) {
-          setNotice(`${item.name}: в очереди ТСД (${result.defer_reason || 'офлайн'})`);
+          setNotice(`${item.name}: ${tr('в очереди ТСД', 'queued on terminal')} (${result.defer_reason || tr('офлайн', 'offline')})`);
         } else {
-          setNotice(`${item.name}: ${result.scanned} из ${result.required}`);
+          setNotice(`${item.name}: ${result.scanned} ${tr('из', 'of')} ${result.required}`);
         }
         refresh();
       } catch (scanError: any) {
-        setNotice(scanError?.message || 'Скан не входит в задание');
+        setNotice(scanError?.message || tr('Скан не входит в задание', 'Scan is not part of the task'));
       }
       return;
     }
     if (mode === 'audit') {
-      if (!inventorySessionId) { setNotice('Сначала создайте акт ревизии и выберите ячейку'); return; }
+      if (!inventorySessionId) { setNotice(tr('Сначала создайте акт ревизии и выберите ячейку', 'Create a stocktake act and select a bin first')); return; }
       const item = await (window as any).api.findItemByBarcode(barcode);
-      if (!item) { setNotice('Товар не найден и не добавлен в ревизию'); return; }
+      if (!item) { setNotice(tr('Товар не найден и не добавлен в ревизию', 'Item not found; not added to stocktake')); return; }
       await (window as any).api.countInventory(inventorySessionId, item.id, 1);
-      setNotice(`${item.name} добавлен в фактический пересчет`);
+      setNotice(`${item.name}${tr(' добавлен в фактический пересчет', ' added to physical count')}`);
       refresh();
       return;
     }
     if (mode === 'batch') {
       const item = await (window as any).api.findItemByBarcode(barcode);
-      if (!item) { setNotice('Товар не найден и не добавлен в корзину операции'); return; }
+      if (!item) { setNotice(tr('Товар не найден и не добавлен в корзину операции', 'Item not found; not added to operation cart')); return; }
       setBatchCart((current) => {
         const existing = current.find((entry) => entry.item.id === item.id);
         if (existing) return current.map((entry) => entry.item.id === item.id ? { ...entry, quantity: entry.quantity + 1 } : entry);
         return [...current, { item, quantity: 1 }];
       });
-      setNotice(`${item.name} добавлен в корзину операции`);
+      setNotice(`${item.name}${tr(' добавлен в корзину операции', ' added to operation cart')}`);
       return;
     }
     const item = await (window as any).api.findItemByBarcode(barcode);
-    setNotice(item ? `Найден товар: ${item.name}` : 'Штрихкод не найден. Добавьте новый товар.');
+    setNotice(item ? `${tr('Найден товар', 'Item found')}: ${item.name}` : tr('Штрихкод не найден. Добавьте новый товар.', 'Barcode not found. Add a new item.'));
     setItemDialog(item ? { item, receipt: mode === 'receipt' } : { barcode, receipt: mode === 'receipt' });
     refresh();
   }, [inventorySessionId, taskId, openPage]);
@@ -523,7 +523,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
       setNotice(t('menuUndoLast') + ' — OK');
       refresh();
     } catch (error: any) {
-      setNotice(error?.message || 'Не удалось отменить движение');
+      setNotice(error?.message || tr('Не удалось отменить движение', 'Could not undo movement'));
     }
   }
 
@@ -535,13 +535,13 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
     }
     if (proc.page) {
       if (session && !canOpenPage(session, proc.page)) {
-        setNotice('Недостаточно прав для этой процедуры');
+        setNotice(tr('Недостаточно прав для этой процедуры', 'Insufficient permissions for this procedure'));
         return;
       }
       if (proc.inventoryTab) setInventoryFocus(proc.inventoryTab);
       if (proc.stockKind) setInventoryStockKind(proc.stockKind);
       openPage(proc.page);
-      setNotice(`Процедура: ${proc.name}`);
+      setNotice(`${tr('Процедура', 'Procedure')}: ${proc.name}`);
     }
   }, [session, openPage, t]);
 
@@ -598,7 +598,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
         if (item) setItemDialog({ item });
       }
     } catch (error: any) {
-      setNotice(error?.message || 'Не удалось открыть товар');
+      setNotice(error?.message || tr('Не удалось открыть товар', 'Could not open item'));
     }
   }
 
@@ -620,7 +620,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
   function clearRecentPages() {
     setRecent([page]);
     (window as any).api.setSetting('workspace.recent', JSON.stringify([page]));
-    setNotice('Недавние очищены');
+    setNotice(tr('Недавние очищены', 'Recent cleared'));
   }
 
   if (!session) {
@@ -691,7 +691,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
           )}
           {operatorCabinet && (
             <div style={{ padding: '0 16px 16px' }}>
-              <button type="button" className="btn btn-secondary" onClick={() => setOperatorCabinet(false)}>← К операциям</button>
+              <button type="button" className="btn btn-secondary" onClick={() => setOperatorCabinet(false)}>{tr('← К операциям', '← Back to operations')}</button>
             </div>
           )}
           {itemDialog && (
@@ -703,7 +703,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
               onClose={() => setItemDialog(null)}
               onNotice={setNotice}
               onChanged={refresh}
-              onSaved={() => { setItemDialog(null); setNotice('Изменения сохранены'); refresh(); }}
+              onSaved={() => { setItemDialog(null); setNotice(tr('Изменения сохранены', 'Changes saved')); refresh(); }}
             />
           )}
         </main>
@@ -715,17 +715,17 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
   return (
     <div className={`app-shell${isUser(session) ? ' user-arm-app' : ''}`}>
       <div className="title-bar">
-        <button type="button" className="nav-toggle" onClick={() => setNavOpen((value) => !value)} aria-label="Меню разделов">☰</button>
+        <button type="button" className="nav-toggle" onClick={() => setNavOpen((value) => !value)} aria-label={tr('Меню разделов', 'Section menu')}>☰</button>
         <div className="title-bar-title">{t('appTitle')}</div>
         <AppMenu
           onOpenPage={openPage}
           onNotice={setNotice}
           onReload={refresh}
-          onNewItem={() => { if (!can(session, 'items_create')) { setNotice('Недостаточно прав: items_create'); return; } setItemDialog({}); }}
+          onNewItem={() => { if (!can(session, 'items_create')) { setNotice(`${tr('Недостаточно прав', 'Insufficient permissions')}: items_create`); return; } setItemDialog({}); }}
           onUndo={() => { void undoLastMovement(); }}
-          onImportCsv={() => { if (!can(session, 'items_edit')) { setNotice('Недостаточно прав: items_edit'); return; } setImportTrigger((value) => value + 1); }}
+          onImportCsv={() => { if (!can(session, 'items_edit')) { setNotice(`${tr('Недостаточно прав', 'Insufficient permissions')}: items_edit`); return; } setImportTrigger((value) => value + 1); }}
           onAbout={() => setAboutOpen(true)}
-          onToggleConsole={() => { if (!can(session, 'console')) { setNotice('Недостаточно прав: console'); return; } setConsoleOpen((value) => !value); }}
+          onToggleConsole={() => { if (!can(session, 'console')) { setNotice(`${tr('Недостаточно прав', 'Insufficient permissions')}: console`); return; } setConsoleOpen((value) => !value); }}
           onLogout={() => { void logoutToLauncher(); }}
         />
         <div className="title-bar-drag"></div>
@@ -743,14 +743,14 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
           onOpenPage={openPage}
           onOpenCrm={() => {
             void (window as any).api.openCrm?.()
-              .then(() => setNotice('Открыто окно CRM'))
-              .catch((e: any) => setNotice(e?.message || 'Не удалось открыть CRM'));
+              .then(() => setNotice(tr('Открыто окно CRM', 'CRM window opened')))
+              .catch((e: any) => setNotice(e?.message || tr('Не удалось открыть CRM', 'Could not open CRM')));
           }}
           canOpenCrm={isAdmin(session) || can(session, 'company')}
           onOpenClientPortal={() => {
             void (window as any).api.openClientPortal?.()
-              .then(() => setNotice('Открыт портал Метрика:Клиент'))
-              .catch((e: any) => setNotice(e?.message || 'Нет привязки к контрагенту'));
+              .then(() => setNotice(tr('Открыт портал Метрика:Клиент', 'Metrika:Client portal opened')))
+              .catch((e: any) => setNotice(e?.message || tr('Нет привязки к контрагенту', 'No counterparty link')));
           }}
           onSwitchAccount={() => { void logoutToLauncher(); }}
           onExit={() => { (window as any).api.quitApp?.(); }}
@@ -789,8 +789,8 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
         onClearSplit={isDetached ? undefined : () => setSplitPage(null)}
         onOpenCrm={() => {
           void (window as any).api.openCrm?.()
-            .then(() => setNotice('Открыто окно CRM'))
-            .catch((e: any) => setNotice(e?.message || 'Не удалось открыть CRM'));
+            .then(() => setNotice(tr('Открыто окно CRM', 'CRM window opened')))
+            .catch((e: any) => setNotice(e?.message || tr('Не удалось открыть CRM', 'Could not open CRM')));
         }}
         canOpenCrm={isAdmin(session) || can(session, 'company')}
       />
@@ -807,7 +807,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
               className="main-split-resizer"
               role="separator"
               aria-orientation="vertical"
-              title="Тяните, чтобы изменить ширину"
+              title={tr('Тяните, чтобы изменить ширину', 'Drag to resize')}
               onMouseDown={(event) => {
                 event.preventDefault();
                 const startX = event.clientX;
@@ -833,9 +833,9 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
             forcedMode={forcedScanMode}
             onScan={handleScan}
             pairStatus={pairStatus}
-            activeHint={page === 'inventory' && !inventorySessionId ? 'Свободное сканирование для быстрой инвентаризации' : page === 'tsd' ? (taskId ? 'Сканируйте компоненты задания' : 'Сначала выберите задание терминала') : ''}
+            activeHint={page === 'inventory' && !inventorySessionId ? tr('Свободное сканирование для быстрой инвентаризации', 'Free scan for quick stocktake') : page === 'tsd' ? (taskId ? tr('Сканируйте компоненты задания', 'Scan task components') : tr('Сначала выберите задание терминала', 'Select a terminal task first')) : ''}
           />
-          {batchCart.length > 0 && <BatchCart items={batchCart} onChange={setBatchCart} onApplied={() => { setBatchCart([]); setNotice('Пакетный расход применен'); refresh(); }} />}
+          {batchCart.length > 0 && <BatchCart items={batchCart} onChange={setBatchCart} onApplied={() => { setBatchCart([]); setNotice(tr('Пакетный расход применен', 'Batch issue applied')); refresh(); }} />}
 
           {openPages.has('dashboard') && (
             <PagePane active={page === 'dashboard' || splitPage === 'dashboard'} splitRole={paneRole('dashboard', page, splitPage)}>
@@ -853,7 +853,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
                   refreshToken={refreshToken}
                   session={session}
                   onCreate={() => {
-                    if (!can(session, 'items_create')) { setNotice('Недостаточно прав: items_create'); return; }
+                    if (!can(session, 'items_create')) { setNotice(`${tr('Недостаточно прав', 'Insufficient permissions')}: items_create`); return; }
                     openPage('items');
                     setItemDialog({});
                   }}
@@ -866,7 +866,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
           )}
           {openPages.has('items') && (
             <PagePane active={page === 'items' || splitPage === 'items'} splitRole={paneRole('items', page, splitPage)}>
-              <ItemsTable refreshToken={refreshToken} importTrigger={importTrigger} session={session} onCreate={() => { if (!can(session, 'items_create')) { setNotice('Недостаточно прав: items_create'); return; } setItemDialog({}); }} onEdit={(item) => openItem({ id: item.id, barcode: item.barcode })} onImported={(message) => { setNotice(message); refresh(); }} />
+              <ItemsTable refreshToken={refreshToken} importTrigger={importTrigger} session={session} onCreate={() => { if (!can(session, 'items_create')) { setNotice(`${tr('Недостаточно прав', 'Insufficient permissions')}: items_create`); return; } setItemDialog({}); }} onEdit={(item) => openItem({ id: item.id, barcode: item.barcode })} onImported={(message) => { setNotice(message); refresh(); }} />
             </PagePane>
           )}
           {openPages.has('categories') && (
@@ -1073,10 +1073,10 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
             <h2 style={{ marginTop: 4 }}>{t('appTitle')}</h2>
             <p>{t('warehouseAccounting')}</p>
             <div className="about-grid">
-              <div><span>Полное имя</span><strong>{t('appTitle')}</strong></div>
-              <div><span>Кратко</span><strong>{t('appNameShort')}</strong></div>
-              <div><span>Версия</span><strong>0.5</strong></div>
-              <div><span>Редакция</span><strong>{locale === 'en' ? 'Home' : 'Домашняя'}</strong></div>
+              <div><span>{tr('Полное имя', 'Full name')}</span><strong>{t('appTitle')}</strong></div>
+              <div><span>{tr('Кратко', 'Short')}</span><strong>{t('appNameShort')}</strong></div>
+              <div><span>{tr('Версия', 'Version')}</span><strong>0.5</strong></div>
+              <div><span>{tr('Редакция', 'Edition')}</span><strong>{locale === 'en' ? 'Home' : 'Домашняя'}</strong></div>
             </div>
             <div className="modal-actions">
               <button type="button" className="btn btn-primary" onClick={() => setAboutOpen(false)}>{t('close')}</button>
@@ -1084,7 +1084,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
           </div>
         </FloatingWidget>
       )}
-      {itemDialog && <ItemDialog item={itemDialog.item} barcode={itemDialog.barcode} receipt={itemDialog.receipt} canEdit={can(session, 'items_edit')} onClose={() => setItemDialog(null)} onNotice={setNotice} onChanged={refresh} onSaved={() => { setItemDialog(null); setNotice('Изменения сохранены'); refresh(); }} />}
+      {itemDialog && <ItemDialog item={itemDialog.item} barcode={itemDialog.barcode} receipt={itemDialog.receipt} canEdit={can(session, 'items_edit')} onClose={() => setItemDialog(null)} onNotice={setNotice} onChanged={refresh} onSaved={() => { setItemDialog(null); setNotice(tr('Изменения сохранены', 'Changes saved')); refresh(); }} />}
       <CommandPalette
         open={paletteOpen && !!session}
         session={session}
@@ -1093,21 +1093,21 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
         onOpenItem={(item) => openItem({ id: item.id, barcode: item.barcode })}
         onOpenPage={openPage}
       />
-      {locationDialog && <LocationDialog location={locationDialog} onClose={() => setLocationDialog(null)} onSaved={() => { setLocationDialog(null); setNotice('Ячейка обновлена'); refresh(); }} />}
+      {locationDialog && <LocationDialog location={locationDialog} onClose={() => setLocationDialog(null)} onSaved={() => { setLocationDialog(null); setNotice(tr('Ячейка обновлена', 'Bin updated')); refresh(); }} />}
       {locationContents && (
         <LocationContentsDialog
           location={locationContents}
           onClose={() => setLocationContents(null)}
-          onCleared={() => { setLocationContents(null); setNotice('Ячейка очищена'); refresh(); }}
+          onCleared={() => { setLocationContents(null); setNotice(tr('Ячейка очищена', 'Bin cleared')); refresh(); }}
           onStartRevision={async () => {
             try {
               const result = await (window as any).api.startInventory(locationContents.id);
               setInventorySessionId(result.id);
               setLocationContents(null);
               openPage('inventory');
-              setNotice(`Ревизия ячейки «${locationContents.name}» начата`);
+              setNotice(`${tr('Ревизия ячейки', 'Bin stocktake')} «${locationContents.name}» ${tr('начата', 'started')}`);
             } catch (startError: any) {
-              setNotice(startError?.message || 'Не удалось начать ревизию');
+              setNotice(startError?.message || tr('Не удалось начать ревизию', 'Could not start stocktake'));
             }
           }}
         />

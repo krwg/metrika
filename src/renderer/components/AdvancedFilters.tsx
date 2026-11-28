@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useI18n } from '../i18n';
 
 export type FilterField =
   | { key: string; label: string; type: 'text'; placeholder?: string }
@@ -19,31 +20,33 @@ type Props = {
 export default function AdvancedFilters({
   search,
   onSearch,
-  searchPlaceholder = 'Поиск',
+  searchPlaceholder,
   values,
   onChange,
   fields,
   chips = [],
   resultLabel,
 }: Props) {
+  const { tr } = useI18n();
   const [open, setOpen] = useState(false);
   const activeCount = useMemo(
     () => Object.entries(values).filter(([key, value]) => value && value !== 'all' && key !== 'q').length,
     [values],
   );
+  const searchPh = searchPlaceholder ?? tr('Поиск', 'Search');
 
   return (
     <div className="advanced-filters">
       <div className="advanced-filters-bar">
         <input
           className="advanced-search"
-          aria-label="Поиск"
-          placeholder={searchPlaceholder}
+          aria-label={tr('Поиск', 'Search')}
+          placeholder={searchPh}
           value={search}
           onChange={(event) => onSearch(event.target.value)}
         />
         <button type="button" className={`btn btn-secondary ${open || activeCount ? 'active' : ''}`} onClick={() => setOpen((value) => !value)}>
-          Фильтры{activeCount ? ` · ${activeCount}` : ''}
+          {tr('Фильтры', 'Filters')}{activeCount ? ` · ${activeCount}` : ''}
         </button>
         {activeCount > 0 && (
           <button
@@ -54,7 +57,7 @@ export default function AdvancedFilters({
               chips.forEach((chip) => onChange(chip.key, 'all'));
             }}
           >
-            Сбросить
+            {tr('Сбросить', 'Reset')}
           </button>
         )}
         {resultLabel && <span className="table-caption advanced-filters-count">{resultLabel}</span>}

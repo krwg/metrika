@@ -2,6 +2,7 @@ import React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import CategoryPicker from './CategoryPicker';
 import FloatingWidget from './FloatingWidget';
+import { useI18n } from '../i18n';
 
 const PALETTE = ['#397c74', '#4f6f9f', '#9b5d65', '#9a7134', '#705c9c', '#497d50', '#397b91', '#a35d37'];
 
@@ -98,6 +99,7 @@ function payloadFromForm(form: ReturnType<typeof emptyForm>) {
 }
 
 export default function CategoriesPage({ refreshToken, onChanged }: { refreshToken: number; onChanged: () => void }) {
+  const { tr, t } = useI18n();
   const [categories, setCategories] = useState<Category[]>([]);
   const [units, setUnits] = useState<any[]>([]);
   const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -116,7 +118,7 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
       setCategories(cats || []);
       setUnits(unitRows || []);
     } catch (loadError: any) {
-      setError(loadError?.message || 'Не удалось загрузить категории');
+      setError(loadError?.message || tr('Не удалось загрузить категории', 'Could not load categories'));
     }
   }
   useEffect(() => { load(); }, [refreshToken]);
@@ -148,7 +150,7 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
   async function save(event: React.FormEvent) {
     event.preventDefault();
     if (!form.name.trim()) {
-      setError('Введите название категории');
+      setError(tr('Введите название категории', 'Enter category name'));
       return;
     }
     try {
@@ -162,7 +164,7 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
       await load();
       onChanged();
     } catch (saveError: any) {
-      setError(saveError?.message || 'Не удалось сохранить категорию');
+      setError(saveError?.message || tr('Не удалось сохранить категорию', 'Could not save category'));
     }
   }
 
@@ -170,12 +172,12 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
     if (!dialog?.category) return;
     const count = dialog.category.item_count || 0;
     if (!count) {
-      window.alert('В категории пока нет товаров');
+      window.alert(tr('В категории пока нет товаров', 'No items in this category yet'));
       return;
     }
     const label = mode === 'all'
-      ? `Перезаписать шаблоном все ${count} товаров категории «${dialog.category.name}»?`
-      : `Заполнить пустые поля у ${count} товаров категории «${dialog.category.name}»?`;
+      ? tr(`Перезаписать шаблоном все ${count} товаров категории «${dialog.category.name}»?`, `Overwrite all ${count} items in «${dialog.category.name}» with template?`)
+      : tr(`Заполнить пустые поля у ${count} товаров категории «${dialog.category.name}»?`, `Fill empty fields for ${count} items in «${dialog.category.name}»?`);
     if (!window.confirm(label)) return;
     setApplyBusy(true);
     try {
@@ -185,22 +187,22 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
       setError('');
       await load();
       onChanged();
-      window.alert(`Готово: обновлено ${result.updated}, пропущено ${result.skipped} из ${result.total}`);
+      window.alert(tr(`Готово: обновлено ${result.updated}, пропущено ${result.skipped} из ${result.total}`, `Done: updated ${result.updated}, skipped ${result.skipped} of ${result.total}`));
     } catch (applyError: any) {
-      setError(applyError?.message || 'Не удалось применить шаблон');
+      setError(applyError?.message || tr('Не удалось применить шаблон', 'Could not apply template'));
     } finally {
       setApplyBusy(false);
     }
   }
 
   async function archive(category: Category) {
-    if (!window.confirm(`Архивировать категорию «${category.name}»? Товары сохранят привязку.`)) return;
+    if (!window.confirm(tr(`Архивировать категорию «${category.name}»? Товары сохранят привязку.`, `Archive category «${category.name}»? Items keep their link.`))) return;
     try {
       await (window as any).api.archiveCategory(category.id);
       await load();
       onChanged();
     } catch (archiveError: any) {
-      setError(archiveError?.message || 'Не удалось архивировать');
+      setError(archiveError?.message || tr('Не удалось архивировать', 'Could not archive'));
     }
   }
 
@@ -213,19 +215,19 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
       await load();
       onChanged();
     } catch (restoreError: any) {
-      setError(restoreError?.message || 'Не удалось восстановить категорию');
+      setError(restoreError?.message || tr('Не удалось восстановить категорию', 'Could not restore category'));
     }
   }
 
   async function remove(category: Category) {
-    if (!window.confirm(`Удалить категорию «${category.name}»?`)) return;
+    if (!window.confirm(tr(`Удалить категорию «${category.name}»?`, `Delete category «${category.name}»?`))) return;
     try {
       await (window as any).api.deleteCategory(category.id);
       setError('');
       await load();
       onChanged();
     } catch (removeError: any) {
-      setError(removeError?.message || 'Не удалось удалить');
+      setError(removeError?.message || tr('Не удалось удалить', 'Could not delete'));
     }
   }
 
@@ -298,8 +300,8 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
             <span className="category-swatch" style={{ backgroundColor: category.color, marginLeft: depth * 20 }} />
             <span className="strong" style={{ marginLeft: 8 }}>{category.name}</span>
             {category.sku_prefix ? <span className="mono" style={{ marginLeft: 8, fontSize: 11, color: 'var(--muted)' }}>{category.sku_prefix}</span> : null}
-            {hasTemplate ? <span className="item-unknown-status" style={{ marginLeft: 8 }} title="Задан шаблон категории">Шаблон</span> : null}
-            {isArchived ? <span className="item-unknown-status" style={{ marginLeft: 8 }}>Архив</span> : null}
+            {hasTemplate ? <span className="item-unknown-status" style={{ marginLeft: 8 }} title={tr('Задан шаблон категории', 'Category template set')}>{tr('Шаблон', 'Template')}</span> : null}
+            {isArchived ? <span className="item-unknown-status" style={{ marginLeft: 8 }}>{tr('Архив', 'Archive')}</span> : null}
           </td>
           <td className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>{path}</td>
           <td>
@@ -307,11 +309,11 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
           </td>
           <td>
             <div className="row-actions">
-              <button className="btn btn-text" onClick={() => openEdit(category)}>Изменить</button>
-              {!isArchived && <button className="btn btn-text" onClick={() => openCreate(category.id)}>Подкатегория</button>}
-              {!isArchived && <button className="btn btn-text" onClick={() => archive(category)}>В архив</button>}
-              {isArchived && <button className="btn btn-text" onClick={() => restore(category)}>Восстановить</button>}
-              <button className="btn btn-danger" onClick={() => remove(category)} disabled={category.item_count > 0 || (category.child_count || 0) > 0}>Удалить</button>
+              <button className="btn btn-text" onClick={() => openEdit(category)}>{tr('Изменить', 'Edit')}</button>
+              {!isArchived && <button className="btn btn-text" onClick={() => openCreate(category.id)}>{tr('Подкатегория', 'Subcategory')}</button>}
+              {!isArchived && <button className="btn btn-text" onClick={() => archive(category)}>{tr('В архив', 'Archive')}</button>}
+              {isArchived && <button className="btn btn-text" onClick={() => restore(category)}>{tr('Восстановить', 'Restore')}</button>}
+              <button className="btn btn-danger" onClick={() => remove(category)} disabled={category.item_count > 0 || (category.child_count || 0) > 0}>{t('delete')}</button>
             </div>
           </td>
         </tr>
@@ -326,13 +328,13 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
   return <>
     <div className="page-header">
       <div>
-        <div className="section-label">Классификация каталога</div>
-        <h1>Категории товаров</h1>
-        <p>Иерархия, префиксы SKU и шаблон свойств для новых товаров категории.</p>
+        <div className="section-label">{tr('Классификация каталога', 'Catalog classification')}</div>
+        <h1>{tr('Категории товаров', 'Product categories')}</h1>
+        <p>{tr('Иерархия, префиксы SKU и шаблон свойств для новых товаров категории.', 'Hierarchy, SKU prefixes and default properties for new items in the category.')}</p>
       </div>
       <div style={{ display: 'flex', gap: 8 }}>
         <button className="btn btn-secondary" onClick={() => setShowArchived(!showArchived)}>
-          {showArchived ? 'Скрыть архив' : 'Показать архив'}
+          {showArchived ? tr('Скрыть архив', 'Hide archive') : tr('Показать архив', 'Show archive')}
         </button>
         <button
           className="btn btn-secondary"
@@ -342,15 +344,15 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
               setError('');
               await load();
               onChanged();
-              window.alert(`Иерархия обновлена.\nКорни: ${(result.roots || []).join(', ')}\nТоваров перепривязано: ${result.updated}`);
+              window.alert(tr(`Иерархия обновлена.\nКорни: ${(result.roots || []).join(', ')}\nТоваров перепривязано: ${result.updated}`, `Hierarchy updated.\nRoots: ${(result.roots || []).join(', ')}\nItems re-linked: ${result.updated}`));
             } catch (e: any) {
-              setError(e?.message || 'Не удалось синхронизировать категории');
+              setError(e?.message || tr('Не удалось синхронизировать категории', 'Could not sync categories'));
             }
           }}
         >
-          Синхронизировать иерархию
+          {tr('Синхронизировать иерархию', 'Sync hierarchy')}
         </button>
-        <button className="btn btn-primary" onClick={() => openCreate()}>Новая категория</button>
+        <button className="btn btn-primary" onClick={() => openCreate()}>{tr('Новая категория', 'New category')}</button>
       </div>
     </div>
 
@@ -358,14 +360,14 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
 
     <section className="table-wrap">
       <div className="table-header">
-        <div><h2>Дерево категорий</h2></div>
-        <span className="table-caption">{visibleCount} из {categories.length}</span>
+        <div><h2>{tr('Дерево категорий', 'Category tree')}</h2></div>
+        <span className="table-caption">{visibleCount} {tr('из', 'of')} {categories.length}</span>
       </div>
 
       <div style={{ padding: '12px 20px 0' }}>
         <input
-          aria-label="Поиск категории"
-          placeholder="Найти по названию или пути"
+          aria-label={tr('Поиск категории', 'Search categories')}
+          placeholder={tr('Найти по названию или пути', 'Find by name or path')}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           style={{ maxWidth: 420 }}
@@ -377,10 +379,10 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
           <table>
             <thead>
               <tr>
-                <th>Категория</th>
-                <th>Полный путь</th>
-                <th style={{ width: 100 }}>Товаров</th>
-                <th style={{ width: 360 }}>Действия</th>
+                <th>{t('categories')}</th>
+                <th>{tr('Полный путь', 'Full path')}</th>
+                <th style={{ width: 100 }}>{tr('Товаров', 'Items')}</th>
+                <th style={{ width: 360 }}>{tr('Действия', 'Actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -390,38 +392,38 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
         </div>
       ) : (
         <div className="empty">
-          <h3>Категорий пока нет</h3>
-          <p>Создайте первую категорию, чтобы строить иерархию каталога.</p>
-          <button className="btn btn-primary" onClick={() => openCreate()}>Создать категорию</button>
+          <h3>{tr('Категорий пока нет', 'No categories yet')}</h3>
+          <p>{tr('Создайте первую категорию, чтобы строить иерархию каталога.', 'Create the first category to build the catalog hierarchy.')}</p>
+          <button className="btn btn-primary" onClick={() => openCreate()}>{tr('Создать категорию', 'Create category')}</button>
         </div>
       )}
     </section>
 
     {dialog && (
       <FloatingWidget
-        title={dialog.mode === 'edit' ? `Категория: ${dialog.category?.name || form.name || '…'}` : 'Новая категория'}
+        title={dialog.mode === 'edit' ? `${t('categories')}: ${dialog.category?.name || form.name || '…'}` : tr('Новая категория', 'New category')}
         open
         onClose={closeDialog}
         width={640}
         zIndex={1750}
       >
         <form onSubmit={save}>
-          <p className="subtext" style={{ marginTop: 0 }}>Цвет и префикс SKU — в каталоге и генераторе артикулов. Шаблон подставляет свойства новым товарам.</p>
+          <p className="subtext" style={{ marginTop: 0 }}>{tr('Цвет и префикс SKU — в каталоге и генераторе артикулов. Шаблон подставляет свойства новым товарам.', 'Color and SKU prefix appear in the catalog and SKU generator. Template fills defaults for new items.')}</p>
           <div className="form-grid">
-            <label>Название
+            <label>{tr('Название', 'Name')}
               <input autoFocus required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
             </label>
             <CategoryPicker
-              label="Родительская категория"
+              label={tr('Родительская категория', 'Parent category')}
               value={form.parent_id}
               valueMode="id"
               onChange={(parent_id) => setForm({ ...form, parent_id })}
-              emptyLabel="Без родителя (корневая)"
+              emptyLabel={tr('Без родителя (корневая)', 'No parent (root)')}
             />
-            <label>Префикс SKU
-              <input value={form.sku_prefix} onChange={(event) => setForm({ ...form, sku_prefix: event.target.value.toUpperCase() })} placeholder="Например, MCU" maxLength={12} />
+            <label>{tr('Префикс SKU', 'SKU prefix')}
+              <input value={form.sku_prefix} onChange={(event) => setForm({ ...form, sku_prefix: event.target.value.toUpperCase() })} placeholder={tr('Например, MCU', 'e.g. MCU')} maxLength={12} />
             </label>
-            <label>Код справочника
+            <label>{tr('Код справочника', 'Reference code')}
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <input value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value })} placeholder="00-000001" maxLength={32} style={{ flex: 1 }} />
                 {dialog?.mode === 'create' && (
@@ -434,15 +436,15 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
                       });
                     }}
                   >
-                    Авто
+                    {tr('Авто', 'Auto')}
                   </button>
                 )}
               </div>
             </label>
-            <label className="field-wide">Описание / правила хранения
-              <textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Назначение категории, условия учёта" />
+            <label className="field-wide">{tr('Описание / правила хранения', 'Description / storage rules')}
+              <textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder={tr('Назначение категории, условия учёта', 'Category purpose, accounting rules')} />
             </label>
-            <label>Цвет категории
+            <label>{tr('Цвет категории', 'Category color')}
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 4 }}>
                 <input type="color" value={form.color} onChange={(event) => setForm({ ...form, color: event.target.value })} style={{ width: 52, height: 42, padding: 4 }} />
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -450,7 +452,7 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
                     <button
                       key={swatch}
                       type="button"
-                      aria-label={`Цвет ${swatch}`}
+                      aria-label={tr(`Цвет ${swatch}`, `Color ${swatch}`)}
                       onClick={() => setForm({ ...form, color: swatch })}
                       style={{
                         width: 28,
@@ -468,72 +470,72 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
           </div>
 
           <div style={{ marginTop: 16 }}>
-            <h3 style={{ margin: '0 0 8px', fontSize: 15 }}>Шаблон категории</h3>
-            <p className="subtext" style={{ marginTop: 0 }}>Пустое поле = не задано. У подкатегории свой шаблон перекрывает родителя; пустые поля берутся с предка.</p>
+            <h3 style={{ margin: '0 0 8px', fontSize: 15 }}>{tr('Шаблон категории', 'Category template')}</h3>
+            <p className="subtext" style={{ marginTop: 0 }}>{tr('Пустое поле = не задано. У подкатегории свой шаблон перекрывает родителя; пустые поля берутся с предка.', 'Empty field = not set. Subcategory template overrides parent; empty fields inherit from ancestor.')}</p>
             <div className="form-grid">
-              <label>Мин. остаток
-                <input type="number" min="0" value={form.default_min_stock} onChange={(event) => setForm({ ...form, default_min_stock: event.target.value })} placeholder="Для новых товаров" />
+              <label>{tr('Мин. остаток', 'Min. stock')}
+                <input type="number" min="0" value={form.default_min_stock} onChange={(event) => setForm({ ...form, default_min_stock: event.target.value })} placeholder={tr('Для новых товаров', 'For new items')} />
               </label>
-              <label>Точка заказа
+              <label>{tr('Точка заказа', 'Reorder point')}
                 <input type="number" min="0" value={form.default_reorder_point} onChange={(event) => setForm({ ...form, default_reorder_point: event.target.value })} />
               </label>
-              <label>Макс. остаток
+              <label>{tr('Макс. остаток', 'Max. stock')}
                 <input type="number" min="0" value={form.default_max_stock} onChange={(event) => setForm({ ...form, default_max_stock: event.target.value })} />
               </label>
-              <label>Бренд
-                <input value={form.default_brand} onChange={(event) => setForm({ ...form, default_brand: event.target.value })} placeholder="Торговая марка" />
+              <label>{tr('Бренд', 'Brand')}
+                <input value={form.default_brand} onChange={(event) => setForm({ ...form, default_brand: event.target.value })} placeholder={tr('Торговая марка', 'Brand name')} />
               </label>
-              <label>Единица измерения
+              <label>{tr('Единица измерения', 'Unit of measure')}
                 <select value={form.default_unit_id} onChange={(event) => setForm({ ...form, default_unit_id: event.target.value })}>
-                  <option value="">Не задана</option>
+                  <option value="">{tr('Не задана', 'Not set')}</option>
                   {units.map((unit) => (
                     <option key={unit.id} value={unit.id}>{unit.name} ({unit.symbol})</option>
                   ))}
                 </select>
               </label>
-              <label>Режим цены
+              <label>{tr('Режим цены', 'Price mode')}
                 <select value={form.default_price_basis} onChange={(event) => setForm({ ...form, default_price_basis: event.target.value })}>
-                  <option value="">Не задан</option>
-                  <option value="unit">За единицу</option>
-                  <option value="package">Упаковочная закупка</option>
+                  <option value="">{tr('Не задан', 'Not set')}</option>
+                  <option value="unit">{tr('За единицу', 'Per unit')}</option>
+                  <option value="package">{tr('Упаковочная закупка', 'Package purchase')}</option>
                 </select>
               </label>
-              <label>Шт в упаковке
-                <input type="number" min="1" value={form.default_package_qty} onChange={(event) => setForm({ ...form, default_package_qty: event.target.value })} placeholder="Напр. 150" />
+              <label>{tr('Шт в упаковке', 'Units per pack')}
+                <input type="number" min="1" value={form.default_package_qty} onChange={(event) => setForm({ ...form, default_package_qty: event.target.value })} placeholder={tr('Напр. 150', 'e.g. 150')} />
               </label>
-              <label>Серийные номера
+              <label>{tr('Серийные номера', 'Serial numbers')}
                 <select value={form.default_track_serials} onChange={(event) => setForm({ ...form, default_track_serials: event.target.value })}>
-                  <option value="">Не задано</option>
-                  <option value="0">Выкл</option>
-                  <option value="1">Вкл</option>
+                  <option value="">{tr('Не задано', 'Not set')}</option>
+                  <option value="0">{tr('Выкл', 'Off')}</option>
+                  <option value="1">{tr('Вкл', 'On')}</option>
                 </select>
               </label>
-              <label>Партии
+              <label>{tr('Партии', 'Lots')}
                 <select value={form.default_track_lots} onChange={(event) => setForm({ ...form, default_track_lots: event.target.value })}>
-                  <option value="">Не задано</option>
-                  <option value="0">Выкл</option>
-                  <option value="1">Вкл</option>
+                  <option value="">{tr('Не задано', 'Not set')}</option>
+                  <option value="0">{tr('Выкл', 'Off')}</option>
+                  <option value="1">{tr('Вкл', 'On')}</option>
                 </select>
               </label>
-              <label>Политика партий
+              <label>{tr('Политика партий', 'Lot policy')}
                 <select value={form.default_lot_policy} onChange={(event) => setForm({ ...form, default_lot_policy: event.target.value })}>
-                  <option value="">Не задана</option>
+                  <option value="">{tr('Не задана', 'Not set')}</option>
                   <option value="fifo">FIFO</option>
                   <option value="fefo">FEFO</option>
-                  <option value="manual">Вручную</option>
+                  <option value="manual">{tr('Вручную', 'Manual')}</option>
                 </select>
               </label>
-              <label className="field-wide">Условия хранения (по умолчанию)
-                <textarea value={form.default_storage_note} onChange={(event) => setForm({ ...form, default_storage_note: event.target.value })} placeholder="Температура, влажность…" />
+              <label className="field-wide">{tr('Условия хранения (по умолчанию)', 'Storage conditions (default)')}
+                <textarea value={form.default_storage_note} onChange={(event) => setForm({ ...form, default_storage_note: event.target.value })} placeholder={tr('Температура, влажность…', 'Temperature, humidity…')} />
               </label>
             </div>
             {dialog.mode === 'edit' && dialog.category && (
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
                 <button type="button" className="btn btn-secondary" disabled={applyBusy} onClick={() => applyTemplate('empty')}>
-                  Применить к пустым полям товаров
+                  {tr('Применить к пустым полям товаров', 'Apply to empty item fields')}
                 </button>
                 <button type="button" className="btn btn-text" disabled={applyBusy} onClick={() => applyTemplate('all')}>
-                  Перезаписать все товары
+                  {tr('Перезаписать все товары', 'Overwrite all items')}
                 </button>
               </div>
             )}
@@ -542,18 +544,18 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
           <div style={{ marginTop: 16, padding: 12, border: '1px solid var(--border)', background: 'var(--surface-muted)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span className="category-swatch" style={{ backgroundColor: form.color }} />
-              <strong>{form.name || 'Название категории'}</strong>
+              <strong>{form.name || tr('Название категории', 'Category name')}</strong>
               {form.sku_prefix ? <span className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>{form.sku_prefix}</span> : null}
             </div>
             <div className="subtext" style={{ marginTop: 6 }}>
-              Путь: {form.parent_id ? `${categoryPath.get(Number(form.parent_id))} / ${form.name || '...'}` : form.name || '...'}
+              {tr('Путь', 'Path')}: {form.parent_id ? `${categoryPath.get(Number(form.parent_id))} / ${form.name || '...'}` : form.name || '...'}
             </div>
           </div>
 
           {error && <div className="form-error">{error}</div>}
           <div className="modal-actions">
-            <button type="button" className="btn btn-text" onClick={closeDialog}>Отмена</button>
-            <button className="btn btn-primary" type="submit">Сохранить</button>
+            <button type="button" className="btn btn-text" onClick={closeDialog}>{t('cancel')}</button>
+            <button className="btn btn-primary" type="submit">{t('save')}</button>
           </div>
         </form>
       </FloatingWidget>

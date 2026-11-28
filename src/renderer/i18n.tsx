@@ -260,12 +260,14 @@ type I18nContextValue = {
   locale: Locale;
   setLocale: (locale: Locale) => void;
   t: (key: string) => string;
+  tr: (ru: string, en: string) => string;
 };
 
 const I18nContext = createContext<I18nContextValue>({
   locale: 'ru',
   setLocale: () => {},
   t: (key) => RU[key] || key,
+  tr: (ru) => ru,
 });
 
 export function I18nProvider({ children }: { children: ReactNode }) {
@@ -286,8 +288,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   useEffect(() => { document.documentElement.lang = locale; }, [locale]);
 
   const t = useCallback((key: string) => DICTS[locale][key] || DICTS.ru[key] || key, [locale]);
+  const tr = useCallback((ru: string, en: string) => (locale === 'en' ? en : ru), [locale]);
 
-  const value = useMemo(() => ({ locale, setLocale, t }), [locale, setLocale, t]);
+  const value = useMemo(() => ({ locale, setLocale, t, tr }), [locale, setLocale, t, tr]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 

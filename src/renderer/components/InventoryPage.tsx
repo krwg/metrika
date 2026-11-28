@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import LocationPicker from './LocationPicker';
 import StockOpsPanel from './StockOpsPanel';
+import { useI18n } from '../i18n';
 
 type Props = {
   refreshToken: number;
@@ -32,6 +33,8 @@ export default function InventoryPage({
   onFocusConsumed,
   accentedOps = false,
 }: Props) {
+  const { tr } = useI18n();
+  const defaultUnit = tr('шт.', 'pcs');
   const [locationId, setLocationId] = useState('');
   const [stocktakeLocationId, setStocktakeLocationId] = useState('');
   const [rows, setRows] = useState<any[]>([]);
@@ -52,12 +55,12 @@ export default function InventoryPage({
   }, [focusTab, launchStockKind, onFocusConsumed]);
 
   async function start() {
-    if (!locationId) { setError('Выберите адрес хранения'); return; }
+    if (!locationId) { setError(tr('Выберите адрес хранения', 'Select a storage location')); return; }
     const result = await (window as any).api.startInventory(Number(locationId));
     onSession(result.id);
     setRows([]);
     setError('');
-    onNotice('Ревизия открыта. Сканер переключён в режим ревизии.');
+    onNotice(tr('Ревизия открыта. Сканер переключён в режим ревизии.', 'Stocktake opened. Scanner switched to stocktake mode.'));
   }
 
   async function compare() {
@@ -68,7 +71,7 @@ export default function InventoryPage({
   }
 
   async function accept() {
-    if (!sessionId || !window.confirm('Применить фактические количества? Партии сохраняются; недостача списывается FIFO/FEFO.')) return;
+    if (!sessionId || !window.confirm(tr('Применить фактические количества? Партии сохраняются; недостача списывается FIFO/FEFO.', 'Apply counted quantities? Lots are preserved; shortage is issued FIFO/FEFO.'))) return;
     try {
       const serialsByItem: Record<string, string> = {};
       for (const row of rows) {
@@ -83,16 +86,16 @@ export default function InventoryPage({
       setRows([]);
       setSerialDrafts({});
       onChanged();
-      onNotice('Ревизия принята: партии сохранены, корректировки в ledger');
+      onNotice(tr('Ревизия принята: партии сохранены, корректировки в ledger', 'Stocktake accepted: lots kept, adjustments posted to ledger'));
     } catch (acceptError: any) {
-      setError(acceptError?.message || 'Не удалось принять ревизию');
+      setError(acceptError?.message || tr('Не удалось принять ревизию', 'Could not accept stocktake'));
     }
   }
 
   async function assignStocktake() {
-    if (!stocktakeLocationId) { setError('Выберите ячейку назначения'); return; }
-    if (!stocktakeCart.length) { setError('Сначала отсканируйте товары'); return; }
-    if (!window.confirm(`Назначить ${stocktakeCart.length} позиций в выбранную ячейку? Партии не схлопываются.`)) return;
+    if (!stocktakeLocationId) { setError(tr('Выберите ячейку назначения', 'Select target bin')); return; }
+    if (!stocktakeCart.length) { setError(tr('Сначала отсканируйте товары', 'Scan items first')); return; }
+    if (!window.confirm(tr(`Назначить ${stocktakeCart.length} позиций в выбранную ячейку? Партии не схлопываются.`, `Assign ${stocktakeCart.length} lines to the selected bin? Lots are not merged.`))) return;
     try {
       await (window as any).api.assignStocktake(
         Number(stocktakeLocationId),
@@ -106,23 +109,25 @@ export default function InventoryPage({
       setStocktakeSerials({});
       setError('');
       onChanged();
-      onNotice('Быстрая инвентаризация записана');
+      onNotice(tr('Быстрая инвентаризация записана', 'Quick count saved'));
     } catch (assignError: any) {
-      setError(assignError?.message || 'Не удалось назначить остатки');
+      setError(assignError?.message || tr('Не удалось назначить остатки', 'Could not assign stock'));
     }
   }
+
+  const pickEmpty = tr('Выберите склад / подсклад / ячейку', 'Select warehouse / sub-warehouse / bin');
 
   return <>
     <div className="page-header">
       <div>
-        <div className="section-label">Контроль фактических остатков</div>
-        <h1>Ревизия</h1>
-        <p>Ревизия, быстрая инвентаризация и складские акты: списание, излишки, пересортица, разукомплектация.</p>
+        <div className="section-label">{tr('Контроль фактических остатков', 'Physical stock control')}</div>
+        <h1>{tr('Ревизия', 'Stocktake')}</h1>
+        <p>{tr('Ревизия, быстрая инвентаризация и складские акты: списание, излишки, пересортица, разукомплектация.', 'Stocktake, quick count and warehouse acts: write-off, surplus, regrade, disassembly.')}</p>
       </div>
       <div className="filter-row">
-        <button className={`filter-chip ${tab === 'cell' ? 'active' : ''}`} onClick={() => setTab('cell')}>Ревизия ячейки</button>
-        <button className={`filter-chip ${tab === 'free' ? 'active' : ''}`} onClick={() => setTab('free')}>Быстрая инвентаризация</button>
-        <button className={`filter-chip ${tab === 'ops' ? 'active' : ''}`} onClick={() => setTab('ops')}>Складские акты</button>
+        <button className={`filter-chip ${tab === 'cell' ? 'active' : ''}`} onClick={() => setTab('cell')}>{tr('Ревизия ячейки', 'Bin stocktake')}</button>
+        <button className={`filter-chip ${tab === 'free' ? 'active' : ''}`} onClick={() => setTab('free')}>{tr('Быстрая инвентаризация', 'Quick count')}</button>
+        <button className={`filter-chip ${tab === 'ops' ? 'active' : ''}`} onClick={() => setTab('ops')}>{tr('Складские акты', 'Warehouse acts')}</button>
       </div>
     </div>
 
@@ -130,27 +135,29 @@ export default function InventoryPage({
       <section className="card audit-panel">
         <div className="scanner-controls inventory-location-controls">
           <LocationPicker
-            label="Адрес ревизии"
+            label={tr('Адрес ревизии', 'Stocktake location')}
             value={locationId}
             onChange={setLocationId}
             disabled={Boolean(sessionId)}
-            emptyLabel="Выберите склад / подсклад / ячейку"
+            emptyLabel={pickEmpty}
           />
           {!sessionId ? (
-            <button className="btn btn-primary" onClick={start}>Начать ревизию</button>
+            <button className="btn btn-primary" onClick={start}>{tr('Начать ревизию', 'Start stocktake')}</button>
           ) : (
             <>
-              <span className="connection-state connected">Акт открыт · сканер в режиме ревизии</span>
-              <button className="btn btn-secondary" onClick={compare}>Показать расхождения</button>
-              <button className="btn btn-danger" onClick={accept}>Принять факт</button>
-              <button className="btn btn-text" onClick={() => onSession(null)}>Закрыть акт</button>
+              <span className="connection-state connected">{tr('Акт открыт · сканер в режиме ревизии', 'Session open · scanner in stocktake mode')}</span>
+              <button className="btn btn-secondary" onClick={compare}>{tr('Показать расхождения', 'Show variances')}</button>
+              <button className="btn btn-danger" onClick={accept}>{tr('Принять факт', 'Accept counts')}</button>
+              <button className="btn btn-text" onClick={() => onSession(null)}>{tr('Закрыть акт', 'Close session')}</button>
             </>
           )}
         </div>
         {sessionId && (
           <p className="audit-hint">
-            Сканируйте товары в выбранной ячейке. Каждый скан +1 к факту.
-            При принятии партии не схлопываются; недостача — FIFO/FEFO; излишек серийных — укажите S/N в таблице.
+            {tr(
+              'Сканируйте товары в выбранной ячейке. Каждый скан +1 к факту. При принятии партии не схлопываются; недостача — FIFO/FEFO; излишек серийных — укажите S/N в таблице.',
+              'Scan items in the selected bin. Each scan adds +1 to count. On accept lots stay separate; shortage uses FIFO/FEFO; for serial surplus enter S/N in the table.',
+            )}
           </p>
         )}
         {error && tab === 'cell' && <div className="form-error">{error}</div>}
@@ -160,15 +167,15 @@ export default function InventoryPage({
     {tab === 'cell' && sessionId && (
       <section className="table-wrap">
         <div className="table-header">
-          <div><div className="section-label">Сверка</div><h2>Расхождения</h2></div>
-          <div className="table-caption">Позиции: {rows.length}</div>
+          <div><div className="section-label">{tr('Сверка', 'Reconciliation')}</div><h2>{tr('Расхождения', 'Variances')}</h2></div>
+          <div className="table-caption">{tr('Позиции', 'Lines')}: {rows.length}</div>
         </div>
         {rows.length === 0 ? (
-          <div className="empty"><h3>Расхождения еще не рассчитаны</h3><p>После сканирования нажмите «Показать расхождения».</p></div>
+          <div className="empty"><h3>{tr('Расхождения еще не рассчитаны', 'Variances not calculated yet')}</h3><p>{tr('После сканирования нажмите «Показать расхождения».', 'After scanning, click “Show variances”.')}</p></div>
         ) : (
           <div className="table-scroll">
             <table>
-              <thead><tr><th>Товар</th><th>Ожидалось</th><th>Факт</th><th>Разница</th><th>Серии (излишек / опц. недостача)</th></tr></thead>
+              <thead><tr><th>{tr('Товар', 'Item')}</th><th>{tr('Ожидалось', 'Expected')}</th><th>{tr('Факт', 'Counted')}</th><th>{tr('Разница', 'Variance')}</th><th>{tr('Серии (излишек / опц. недостача)', 'Serials (surplus / opt. shortage)')}</th></tr></thead>
               <tbody>
                 {rows.map((row) => {
                   const needsSurplusSerials = Number(row.track_serials) && Number(row.difference) > 0;
@@ -177,7 +184,7 @@ export default function InventoryPage({
                     <tr key={row.item_id}>
                       <td className="strong clickable-row" onClick={() => onOpenItem(row.barcode)}>
                         {row.name}
-                        <div className="subtext">{row.barcode}{Number(row.track_lots) ? ' · партии' : ''}{Number(row.track_serials) ? ' · S/N' : ''}</div>
+                        <div className="subtext">{row.barcode}{Number(row.track_lots) ? tr(' · партии', ' · lots') : ''}{Number(row.track_serials) ? ' · S/N' : ''}</div>
                       </td>
                       <td>{row.base_quantity}</td>
                       <td>{row.counted_quantity}</td>
@@ -187,8 +194,8 @@ export default function InventoryPage({
                           <textarea
                             rows={2}
                             placeholder={needsSurplusSerials
-                              ? `Ровно ${row.difference} серий, каждая с новой строки`
-                              : 'Пусто = старейшие на ячейке; или перечислите серии'}
+                              ? tr(`Ровно ${row.difference} серий, каждая с новой строки`, `Exactly ${row.difference} serials, one per line`)
+                              : tr('Пусто = старейшие на ячейке; или перечислите серии', 'Empty = oldest in bin; or list serials')}
                             value={serialDrafts[row.item_id] || ''}
                             onChange={(e) => setSerialDrafts((cur) => ({ ...cur, [row.item_id]: e.target.value }))}
                           />
@@ -219,40 +226,42 @@ export default function InventoryPage({
     {tab === 'free' && (
       <section className="card audit-panel">
         <p className="audit-hint">
-          Сканируйте товары, затем назначьте количества в ячейку. Партии сохраняются (не схлопываются в «без партии»).
-          Для серийных при росте остатка укажите S/N.
+          {tr(
+            'Сканируйте товары, затем назначьте количества в ячейку. Партии сохраняются (не схлопываются в «без партии»). Для серийных при росте остатка укажите S/N.',
+            'Scan items, then assign quantities to a bin. Lots are kept (not merged into “no lot”). For serial-tracked items entering stock, enter S/N.',
+          )}
         </p>
         <div className="scanner-controls inventory-location-controls">
           <LocationPicker
-            label="Адрес назначения"
+            label={tr('Адрес назначения', 'Target location')}
             value={stocktakeLocationId}
             onChange={setStocktakeLocationId}
-            emptyLabel="Выберите склад / подсклад / ячейку"
+            emptyLabel={pickEmpty}
           />
-          <button className="btn btn-primary" onClick={assignStocktake} disabled={!stocktakeCart.length}>Назначить всё в ячейку</button>
-          <button className="btn btn-text" onClick={() => { onStocktakeChange([]); setStocktakeSerials({}); }} disabled={!stocktakeCart.length}>Очистить список</button>
+          <button className="btn btn-primary" onClick={assignStocktake} disabled={!stocktakeCart.length}>{tr('Назначить всё в ячейку', 'Assign all to bin')}</button>
+          <button className="btn btn-text" onClick={() => { onStocktakeChange([]); setStocktakeSerials({}); }} disabled={!stocktakeCart.length}>{tr('Очистить список', 'Clear list')}</button>
         </div>
         {error && tab === 'free' && <div className="form-error">{error}</div>}
         <div className="table-scroll" style={{ marginTop: 16 }}>
           <table>
-            <thead><tr><th>Товар</th><th>Отсканировано</th><th>Серии</th><th></th></tr></thead>
+            <thead><tr><th>{tr('Товар', 'Item')}</th><th>{tr('Отсканировано', 'Scanned')}</th><th>{tr('Серии', 'Serials')}</th><th></th></tr></thead>
             <tbody>
-              {stocktakeCart.length === 0 && <tr><td colSpan={4} style={{ textAlign: 'center', color: 'var(--muted)', padding: 24 }}>Пока пусто — сканируйте штрихкоды</td></tr>}
+              {stocktakeCart.length === 0 && <tr><td colSpan={4} style={{ textAlign: 'center', color: 'var(--muted)', padding: 24 }}>{tr('Пока пусто — сканируйте штрихкоды', 'Empty — scan barcodes')}</td></tr>}
               {stocktakeCart.map((entry) => (
                 <tr key={entry.item.id}>
-                  <td className="strong">{entry.item.name}<div className="subtext">{entry.item.barcode || 'Еще не определен'}{Number(entry.item.track_serials) ? ' · S/N' : ''}</div></td>
-                  <td><strong>{entry.quantity}</strong> {entry.item.unit_symbol || 'шт.'}</td>
+                  <td className="strong">{entry.item.name}<div className="subtext">{entry.item.barcode || tr('Еще не определен', 'Not assigned yet')}{Number(entry.item.track_serials) ? ' · S/N' : ''}</div></td>
+                  <td><strong>{entry.quantity}</strong> {entry.item.unit_symbol || defaultUnit}</td>
                   <td>
                     {Number(entry.item.track_serials) ? (
                       <textarea
                         rows={2}
-                        placeholder="S/N при излишке (по числу шт.)"
+                        placeholder={tr('S/N при излишке (по числу шт.)', 'S/N when adding stock (one per unit)')}
                         value={stocktakeSerials[entry.item.id] || ''}
                         onChange={(e) => setStocktakeSerials((cur) => ({ ...cur, [entry.item.id]: e.target.value }))}
                       />
                     ) : <span className="subtext">—</span>}
                   </td>
-                  <td><button className="btn btn-danger" onClick={() => onStocktakeChange(stocktakeCart.filter((row) => row.item.id !== entry.item.id))}>Убрать</button></td>
+                  <td><button className="btn btn-danger" onClick={() => onStocktakeChange(stocktakeCart.filter((row) => row.item.id !== entry.item.id))}>{tr('Убрать', 'Remove')}</button></td>
                 </tr>
               ))}
             </tbody>

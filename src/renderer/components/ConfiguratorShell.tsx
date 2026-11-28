@@ -1,53 +1,42 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useI18n } from '../i18n';
 import ConfigEditorPage from './ConfigEditorPage';
 
-const NAV_SECTIONS: { id: string; label: string }[] = [
-  { id: 'dashboard', label: 'Обзор' },
-  { id: 'items', label: 'Товары' },
-  { id: 'categories', label: 'Категории' },
-  { id: 'units', label: 'Единицы' },
-  { id: 'replenishment', label: 'Пополнение' },
-  { id: 'purchases', label: 'Закупки' },
-  { id: 'locations', label: 'Хранение' },
-  { id: 'inventory', label: 'Ревизия' },
-  { id: 'projects', label: 'Проекты' },
-  { id: 'reserves', label: 'Резервы' },
-  { id: 'tsd', label: 'ТСД' },
-  { id: 'abc', label: 'Аналитика' },
-  { id: 'templates', label: 'Шаблоны' },
-  { id: 'quality', label: 'Качество' },
-  { id: 'documents', label: 'Документы' },
-  { id: 'edo', label: 'ЭДО' },
-  { id: 'employees', label: 'Сотрудники' },
-  { id: 'company', label: 'Компания' },
-  { id: 'assets', label: 'Оборудование / ОС' },
-  { id: 'organizations', label: 'Организация' },
-  { id: 'cabinet', label: 'Личный кабинет' },
-  { id: 'audit', label: 'Журнал действий' },
-  { id: 'history', label: 'История' },
-  { id: 'info', label: 'Информация' },
-  { id: 'settings', label: 'Настройки' },
-];
+const NAV_IDS = [
+  'dashboard', 'items', 'categories', 'units', 'replenishment', 'purchases', 'locations',
+  'inventory', 'projects', 'reserves', 'tsd', 'abc', 'templates', 'quality', 'documents',
+  'edo', 'employees', 'company', 'assets', 'organizations', 'cabinet', 'audit', 'history', 'info', 'settings',
+] as const;
 
-const ROLE_PRESETS: Record<string, { label: string; hidden: string[] }> = {
-  full: { label: 'Полное меню', hidden: [] },
-  warehouse: {
-    label: 'Складской контур',
-    hidden: ['abc', 'templates', 'organizations', 'audit', 'settings', 'info', 'quality'],
-  },
-  supply: {
-    label: 'Снабжение',
-    hidden: ['tsd', 'templates', 'reserves', 'inventory', 'audit', 'info'],
-  },
-  minimal: {
-    label: 'Минимум',
-    hidden: NAV_SECTIONS.map((s) => s.id).filter((id) => !['dashboard', 'items', 'locations', 'history', 'info'].includes(id)),
-  },
-};
+function navLabelKey(id: string) {
+  if (id === 'dashboard') return 'overview';
+  if (id === 'abc') return 'analytics';
+  return id;
+}
 
 type Tab = 'meta' | 'visual' | 'sections' | 'forms' | 'sandbox';
 
 export default function ConfiguratorShell() {
+  const { tr, t } = useI18n();
+  const NAV_SECTIONS = useMemo(
+    () => NAV_IDS.map((id) => ({ id, label: t(navLabelKey(id)) })),
+    [t],
+  );
+  const ROLE_PRESETS = useMemo(() => ({
+    full: { label: tr('Полное меню', 'Full menu'), hidden: [] as string[] },
+    warehouse: {
+      label: tr('Складской контур', 'Warehouse scope'),
+      hidden: ['abc', 'templates', 'organizations', 'audit', 'settings', 'info', 'quality'],
+    },
+    supply: {
+      label: tr('Снабжение', 'Supply chain'),
+      hidden: ['tsd', 'templates', 'reserves', 'inventory', 'audit', 'info'],
+    },
+    minimal: {
+      label: tr('Минимум', 'Minimal'),
+      hidden: NAV_IDS.filter((id) => !['dashboard', 'items', 'locations', 'history', 'info'].includes(id)),
+    },
+  }), [tr]);
   const [tab, setTab] = useState<Tab>('meta');
   const [session, setSession] = useState<any>(null);
   const [notice, setNotice] = useState('');
@@ -59,9 +48,9 @@ export default function ConfiguratorShell() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    document.title = 'Metrika Home [0.5] — Редактор';
+    document.title = tr('Metrika Home [0.5] — Редактор', 'Metrika Home [0.5] — Editor');
     (window as any).api.setTitleBarTheme?.(theme).catch(() => {});
-  }, [theme]);
+  }, [theme, tr]);
 
   useEffect(() => {
     (async () => {
@@ -91,7 +80,7 @@ export default function ConfiguratorShell() {
       }
       setSections(merged);
     })();
-  }, []);
+  }, [NAV_SECTIONS]);
 
   useEffect(() => {
     const off = (window as any).api.onSettingsChanged?.((payload: { key: string; value: string }) => {
@@ -103,7 +92,7 @@ export default function ConfiguratorShell() {
   async function saveTheme(next: string) {
     setTheme(next);
     await (window as any).api.setSetting('theme', next);
-    setNotice('Тема организации обновлена во всех окнах');
+    setNotice(tr('Тема организации обновлена во всех окнах', 'Organization theme updated in all windows'));
   }
 
   async function saveSections(next: typeof sections) {
@@ -112,7 +101,7 @@ export default function ConfiguratorShell() {
       order: next.map((s) => s.id),
       hidden: next.filter((s) => s.hidden).map((s) => s.id),
     }));
-    setNotice('Разделы меню сохранены — переоткройте клиент или обновите сводку');
+    setNotice(tr('Разделы меню сохранены — переоткройте клиент или обновите сводку', 'Menu sections saved — reopen the client or refresh the summary'));
   }
 
   function applyPreset(key: string) {
@@ -138,30 +127,30 @@ export default function ConfiguratorShell() {
   }
 
   async function seedSandbox() {
-    if (!window.confirm('Добавить демо-данные песочницы (категории, ячейка, 3 товара с остатком)?')) return;
+    if (!window.confirm(tr('Добавить демо-данные песочницы (категории, ячейка, 3 товара с остатком)?', 'Add sandbox demo data (categories, bin, 3 items with stock)?'))) return;
     setSandboxBusy(true);
     try {
       const result = await (window as any).api.configSeedSandbox();
       const c = result?.created || {};
-      setNotice(`Песочница: +${c.categories || 0} кат. · +${c.locations || 0} адр. · +${c.items || 0} тов.`);
+      setNotice(tr(`Песочница: +${c.categories || 0} кат. · +${c.locations || 0} адр. · +${c.items || 0} тов.`, `Sandbox: +${c.categories || 0} cat. · +${c.locations || 0} loc. · +${c.items || 0} items.`));
       setRefreshToken((n) => n + 1);
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось заполнить песочницу');
+      setNotice(e?.message || tr('Не удалось заполнить песочницу', 'Could not seed sandbox'));
     } finally {
       setSandboxBusy(false);
     }
   }
 
   async function clearSandbox() {
-    if (!window.confirm('Удалить только объекты с префиксом «Песочница · …»? Остальные данные не трогаем.')) return;
+    if (!window.confirm(tr('Удалить только объекты с префиксом «Песочница · …»? Остальные данные не трогаем.', 'Delete only objects prefixed “Sandbox · …”? Other data is untouched.'))) return;
     setSandboxBusy(true);
     try {
       const result = await (window as any).api.configClearSandbox();
       const c = result?.cleared || {};
-      setNotice(`Удалено: ${c.items || 0} тов. · ${c.locations || 0} адр. · ${c.categories || 0} кат.`);
+      setNotice(tr(`Удалено: ${c.items || 0} тов. · ${c.locations || 0} адр. · ${c.categories || 0} кат.`, `Removed: ${c.items || 0} items · ${c.locations || 0} loc. · ${c.categories || 0} cat.`));
       setRefreshToken((n) => n + 1);
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось очистить песочницу');
+      setNotice(e?.message || tr('Не удалось очистить песочницу', 'Could not clear sandbox'));
     } finally {
       setSandboxBusy(false);
     }
@@ -171,12 +160,12 @@ export default function ConfiguratorShell() {
     return (
       <div className="app-shell launcher-only">
         <div className="title-bar">
-          <div className="title-bar-title">Метрика — Редактор</div>
+          <div className="title-bar-title">{tr('Метрика — Редактор', 'Metrika — Editor')}</div>
           <div className="title-bar-drag" />
         </div>
         <div className="empty" style={{ padding: 48 }}>
-          <h3>Нет сессии</h3>
-          <p>Откройте редактор из лаунчера кнопкой «Редактор» (вход администратора).</p>
+          <h3>{tr('Нет сессии', 'No session')}</h3>
+          <p>{tr('Откройте редактор из лаунчера кнопкой «Редактор» (вход администратора).', 'Open the editor from the launcher with Editor (admin sign-in).')}</p>
         </div>
       </div>
     );
@@ -186,10 +175,10 @@ export default function ConfiguratorShell() {
     return (
       <div className="app-shell launcher-only">
         <div className="title-bar">
-          <div className="title-bar-title">Metrika Home [0.5] — Редактор</div>
+          <div className="title-bar-title">{tr('Metrika Home [0.5] — Редактор', 'Metrika Home [0.5] — Editor')}</div>
           <div className="title-bar-drag" />
         </div>
-        <div className="form-error page-error">Редактор доступен только администратору</div>
+        <div className="form-error page-error">{tr('Редактор доступен только администратору', 'Editor is available to administrators only')}</div>
       </div>
     );
   }
@@ -197,17 +186,17 @@ export default function ConfiguratorShell() {
   return (
     <div className="app-shell configurator-app">
       <div className="title-bar">
-        <div className="title-bar-title">Metrika Home [0.5] — Редактор</div>
+        <div className="title-bar-title">{tr('Metrika Home [0.5] — Редактор', 'Metrika Home [0.5] — Editor')}</div>
         <div className="title-bar-drag" />
         <div className="title-bar-session">{session.organization?.name || '—'}</div>
       </div>
       <div className="configurator-toolbar">
-        <button type="button" className={`filter-chip ${tab === 'meta' ? 'active' : ''}`} onClick={() => setTab('meta')}>Метаданные</button>
-        <button type="button" className={`filter-chip ${tab === 'forms' ? 'active' : ''}`} onClick={() => setTab('forms')}>Формы</button>
-        <button type="button" className={`filter-chip ${tab === 'visual' ? 'active' : ''}`} onClick={() => setTab('visual')}>Визуал</button>
-        <button type="button" className={`filter-chip ${tab === 'sections' ? 'active' : ''}`} onClick={() => setTab('sections')}>Разделы</button>
-        <button type="button" className={`filter-chip ${tab === 'sandbox' ? 'active' : ''}`} onClick={() => setTab('sandbox')}>Песочница</button>
-        <button type="button" className="btn btn-text" onClick={() => setRefreshToken((n) => n + 1)}>Обновить</button>
+        <button type="button" className={`filter-chip ${tab === 'meta' ? 'active' : ''}`} onClick={() => setTab('meta')}>{tr('Метаданные', 'Metadata')}</button>
+        <button type="button" className={`filter-chip ${tab === 'forms' ? 'active' : ''}`} onClick={() => setTab('forms')}>{tr('Формы', 'Forms')}</button>
+        <button type="button" className={`filter-chip ${tab === 'visual' ? 'active' : ''}`} onClick={() => setTab('visual')}>{tr('Визуал', 'Visual')}</button>
+        <button type="button" className={`filter-chip ${tab === 'sections' ? 'active' : ''}`} onClick={() => setTab('sections')}>{tr('Разделы', 'Sections')}</button>
+        <button type="button" className={`filter-chip ${tab === 'sandbox' ? 'active' : ''}`} onClick={() => setTab('sandbox')}>{tr('Песочница', 'Sandbox')}</button>
+        <button type="button" className="btn btn-text" onClick={() => setRefreshToken((n) => n + 1)}>{tr('Обновить', 'Refresh')}</button>
       </div>
       <main className="main configurator-main">
         {tab === 'meta' && (
@@ -215,32 +204,32 @@ export default function ConfiguratorShell() {
         )}
         {tab === 'visual' && (
           <section className="card settings-card">
-            <div className="section-label">Оформление</div>
-            <h2>Визуал Метрики</h2>
-            <p className="subtext">Тема по умолчанию для рабочей области организации. Меняйте и сразу смотрите превью — клиент подхватит тему при следующем обновлении настроек.</p>
+            <div className="section-label">{tr('Оформление', 'Appearance')}</div>
+            <h2>{tr('Визуал Метрики', 'Metrika look & feel')}</h2>
+            <p className="subtext">{tr('Тема по умолчанию для рабочей области организации. Меняйте и сразу смотрите превью — клиент подхватит тему при следующем обновлении настроек.', 'Default theme for the organization workspace. Change and preview — the client picks it up on the next settings refresh.')}</p>
             <div className="form-grid" style={{ marginTop: 16 }}>
-              <label>Тема
+              <label>{tr('Тема', 'Theme')}
                 <select value={theme} onChange={(e) => void saveTheme(e.target.value)}>
-                  <option value="light">Синяя светлая</option>
-                  <option value="dark">Синяя тёмная</option>
+                  <option value="light">{tr('Синяя светлая', 'Blue light')}</option>
+                  <option value="dark">{tr('Синяя тёмная', 'Blue dark')}</option>
                   <option value="oled">OLED</option>
-                  <option value="aurora">Аврора</option>
-                  <option value="1c-light">Жёлтая светлая</option>
-                  <option value="1c-dark">Жёлтая тёмная</option>
+                  <option value="aurora">{tr('Аврора', 'Aurora')}</option>
+                  <option value="1c-light">{tr('Жёлтая светлая', 'Yellow light')}</option>
+                  <option value="1c-dark">{tr('Жёлтая тёмная', 'Yellow dark')}</option>
                 </select>
               </label>
             </div>
             <div className={`config-visual-preview theme-preview-${theme}`}>
               <strong>Metrika Home</strong>
-              <span>Превью шапки и акцента · {session.organization?.name}</span>
+              <span>{tr('Превью шапки и акцента', 'Header and accent preview')} · {session.organization?.name}</span>
             </div>
           </section>
         )}
         {tab === 'sections' && (
           <section className="card settings-card">
-            <div className="section-label">Навигация клиента</div>
-            <h2>Разделы бокового меню</h2>
-            <p className="subtext">Порядок и видимость разделов обычного клиента (не этого окна). Редактор в меню клиента не показывается.</p>
+            <div className="section-label">{tr('Навигация клиента', 'Client navigation')}</div>
+            <h2>{tr('Разделы бокового меню', 'Sidebar sections')}</h2>
+            <p className="subtext">{tr('Порядок и видимость разделов обычного клиента (не этого окна). Редактор в меню клиента не показывается.', 'Order and visibility of main client sections (not this window). Editor is hidden from the client menu.')}</p>
             <div className="filter-row" style={{ marginTop: 12, flexWrap: 'wrap', gap: 8 }}>
               {Object.entries(ROLE_PRESETS).map(([key, preset]) => (
                 <button key={key} type="button" className="btn btn-secondary" onClick={() => applyPreset(key)}>
@@ -270,7 +259,7 @@ export default function ConfiguratorShell() {
                         void saveSections(next);
                       }}
                     />
-                    Показывать
+                    {tr('Показывать', 'Show')}
                   </label>
                 </div>
               ))}
@@ -282,29 +271,29 @@ export default function ConfiguratorShell() {
         )}
         {tab === 'sandbox' && (
           <section className="card settings-card">
-            <div className="section-label">Эксперименты</div>
-            <h2>Песочница Метрики</h2>
+            <div className="section-label">{tr('Эксперименты', 'Experiments')}</div>
+            <h2>{tr('Песочница Метрики', 'Metrika sandbox')}</h2>
             <p className="subtext">
-              Отдельное окно конфигуратора — безопасная зона для правки метаданных, меню и демо-данных.
-              Объекты песочницы помечены префиксом «Песочница · …» и удаляются одной кнопкой.
+              {tr('Отдельное окно конфигуратора — безопасная зона для правки метаданных, меню и демо-данных.', 'Separate configurator window — safe zone for metadata, menu, and demo data.')}
+              {tr('Объекты песочницы помечены префиксом «Песочница · …» и удаляются одной кнопкой.', 'Sandbox objects use the “Sandbox · …” prefix and are removed in one click.')}
             </p>
             <div className="sandbox-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
               <button type="button" className="btn btn-primary" disabled={sandboxBusy} onClick={() => void seedSandbox()}>
-                Заполнить демо-данными
+                {tr('Заполнить демо-данными', 'Seed demo data')}
               </button>
               <button type="button" className="btn btn-danger" disabled={sandboxBusy} onClick={() => void clearSandbox()}>
-                Убрать демо-данные
+                {tr('Убрать демо-данные', 'Remove demo data')}
               </button>
               <button type="button" className="btn btn-secondary" onClick={() => setTab('meta')}>
-                К метаданным →
+                {tr('К метаданным →', 'To metadata →')}
               </button>
             </div>
             <ul className="config-welcome-list" style={{ marginTop: 18 }}>
-              <li><b>Метаданные</b> — дерево справочников/документов/регистров и прямая правка SQLite</li>
-              <li><b>Формы</b> — создание новых форм и типов данных без кода; клиент читает их как разделы</li>
-              <li><b>Визуал</b> — тема организации</li>
-              <li><b>Разделы</b> — состав и порядок меню обычного клиента + пресеты</li>
-              <li><b>Песочница</b> — демо-склад для проверки сценариев без порчи боевых справочников</li>
+              <li><b>{tr('Метаданные', 'Metadata')}</b> {tr(' — дерево справочников/документов/регистров и прямая правка SQLite', ' — directory/document/register tree and direct SQLite edit')}</li>
+              <li><b>{tr('Формы', 'Forms')}</b> — создание новых форм и типов данных без кода; клиент читает их как разделы</li>
+              <li><b>{tr('Визуал', 'Visual')}</b> — тема организации</li>
+              <li><b>{tr('Разделы', 'Sections')}</b> — состав и порядок меню обычного клиента + пресеты</li>
+              <li><b>{tr('Песочница', 'Sandbox')}</b> — демо-склад для проверки сценариев без порчи боевых справочников</li>
             </ul>
           </section>
         )}
@@ -315,11 +304,12 @@ export default function ConfiguratorShell() {
 }
 
 function CustomFormsEditor({ onNotice, refreshToken }: { onNotice: (m: string) => void; refreshToken: number }) {
+  const { tr } = useI18n();
   const [forms, setForms] = useState<any[]>([]);
   const [editing, setEditing] = useState<any | null>(null);
   const [form, setForm] = useState({
     code: '', title: '', nav_label: '', description: '',
-    fieldsText: 'name|Наименование|text\nnote|Примечание|text',
+    fieldsText: tr('name|Наименование|text\nnote|Примечание|text', 'name|Title|text\nnote|Note|text'),
     is_active: true,
   });
   const [rows, setRows] = useState<any[]>([]);
@@ -331,7 +321,7 @@ function CustomFormsEditor({ onNotice, refreshToken }: { onNotice: (m: string) =
       const list = await (window as any).api.listCustomForms();
       setForms(list || []);
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось загрузить формы');
+      onNotice(e?.message || tr('Не удалось загрузить формы', 'Could not load forms'));
     }
   }
 
@@ -345,7 +335,7 @@ function CustomFormsEditor({ onNotice, refreshToken }: { onNotice: (m: string) =
   function parseFields(text: string) {
     return text.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
       const [key, label, type] = line.split('|').map((p) => p.trim());
-      return { key: key || 'field', label: label || key || 'Поле', type: type || 'text' };
+      return { key: key || 'field', label: label || key || tr('Поле', 'Field'), type: type || 'text' };
     });
   }
 
@@ -368,7 +358,7 @@ function CustomFormsEditor({ onNotice, refreshToken }: { onNotice: (m: string) =
     } else {
       setForm({
         code: '', title: '', nav_label: '', description: '',
-        fieldsText: 'name|Наименование|text\nnote|Примечание|text',
+        fieldsText: tr('name|Наименование|text\nnote|Примечание|text', 'name|Title|text\nnote|Note|text'),
         is_active: true,
       });
     }
@@ -402,9 +392,9 @@ function CustomFormsEditor({ onNotice, refreshToken }: { onNotice: (m: string) =
       } catch {  }
       setEditing(null);
       await load();
-      onNotice('Форма сохранена. Раздел появится в клиенте после обновления меню.');
+      onNotice(tr('Форма сохранена. Раздел появится в клиенте после обновления меню.', 'Form saved. Section appears in the client after menu refresh.'));
     } catch (e: any) {
-      onNotice(e?.message || 'Ошибка сохранения формы');
+      onNotice(e?.message || tr('Ошибка сохранения формы', 'Could not save form'));
     }
   }
 
@@ -414,15 +404,15 @@ function CustomFormsEditor({ onNotice, refreshToken }: { onNotice: (m: string) =
 
   return (
     <section className="card settings-card">
-      <div className="section-label">Конструктор</div>
-      <h2>Пользовательские формы</h2>
+      <div className="section-label">{tr('Конструктор', 'Builder')}</div>
+      <h2>{tr('Пользовательские формы', 'Custom forms')}</h2>
       <p className="subtext">
-        Создавайте новые типы данных и карточки без программирования. Поля задаются строками
-        «ключ|Подпись|text». Данные вводятся справа — клиент Метрики читает формы как рабочие разделы.
+        {tr('Создавайте новые типы данных и карточки без программирования. Поля задаются строками', 'Create new data types and cards without coding. Fields are defined as lines')}
+        {tr('«ключ|Подпись|text». Данные вводятся справа — клиент Метрики читает формы как рабочие разделы.', '“key|Label|text”. Data is entered on the right — the Metrika client uses forms as workspace sections.')}
       </p>
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 320px) 1fr', gap: 16, marginTop: 16 }}>
         <div>
-          <button type="button" className="btn btn-primary" style={{ marginBottom: 10 }} onClick={() => openForm()}>Новая форма</button>
+          <button type="button" className="btn btn-primary" style={{ marginBottom: 10 }} onClick={() => openForm()}>{tr('Новая форма', 'New form')}</button>
           <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
             {forms.map((f) => (
               <li key={f.id}>
@@ -432,7 +422,7 @@ function CustomFormsEditor({ onNotice, refreshToken }: { onNotice: (m: string) =
                   style={{ width: '100%', textAlign: 'left' }}
                   onClick={() => setSelectedFormId(Number(f.id))}
                 >
-                  {f.title}{f.is_active ? '' : ' (скрыта)'}
+                  {f.title}{f.is_active ? '' : tr(' (скрыта)', ' (hidden)')}
                 </button>
               </li>
             ))}
@@ -442,17 +432,17 @@ function CustomFormsEditor({ onNotice, refreshToken }: { onNotice: (m: string) =
           {selected ? (
             <>
               <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-                <button type="button" className="btn btn-secondary" onClick={() => openForm(selected)}>Изменить форму</button>
+                <button type="button" className="btn btn-secondary" onClick={() => openForm(selected)}>{tr('Изменить форму', 'Edit form')}</button>
                 <button
                   type="button"
                   className="btn btn-secondary"
                   onClick={() => void (window as any).api.deleteCustomForm(selected.id).then(load).then(() => setSelectedFormId(null))}
                 >
-                  Скрыть форму
+                  {tr('Скрыть форму', 'Hide form')}
                 </button>
               </div>
               <h3 style={{ marginTop: 0 }}>{selected.title}</h3>
-              <p className="muted">Код: {selected.code}</p>
+              <p className="muted">{tr('Код:', 'Code:')} {selected.code}</p>
               <div className="form-grid" style={{ marginBottom: 12 }}>
                 {selectedFields.map((field) => (
                   <label key={field.key}>
@@ -470,11 +460,11 @@ function CustomFormsEditor({ onNotice, refreshToken }: { onNotice: (m: string) =
                 onClick={() => {
                   void (window as any).api.saveCustomFormRow({ form_id: selected.id, data: rowDraft })
                     .then(() => (window as any).api.listCustomFormRows(selected.id))
-                    .then((r: any[]) => { setRows(r || []); setRowDraft({}); onNotice('Запись добавлена'); })
-                    .catch((e: any) => onNotice(e?.message || 'Ошибка'));
+                    .then((r: any[]) => { setRows(r || []); setRowDraft({}); onNotice(tr('Запись добавлена', 'Record added')); })
+                    .catch((e: any) => onNotice(e?.message || tr('Ошибка', 'Error')));
                 }}
               >
-                Добавить запись
+                {tr('Добавить запись', 'Add record')}
               </button>
               <div className="table-scroll" style={{ marginTop: 16 }}>
                 <table>
@@ -499,7 +489,7 @@ function CustomFormsEditor({ onNotice, refreshToken }: { onNotice: (m: string) =
                                 .then(() => (window as any).api.listCustomFormRows(selected.id))
                                 .then((r: any[]) => setRows(r || []))}
                             >
-                              Удалить
+                              {tr('Удалить', 'Delete')}
                             </button>
                           </td>
                         </tr>
@@ -510,28 +500,28 @@ function CustomFormsEditor({ onNotice, refreshToken }: { onNotice: (m: string) =
               </div>
             </>
           ) : (
-            <p className="muted">Выберите форму слева или создайте новую.</p>
+            <p className="muted">{tr('Выберите форму слева или создайте новую.', 'Select a form on the left or create a new one.')}</p>
           )}
         </div>
       </div>
 
       {editing && (
         <form className="form-grid card" style={{ marginTop: 16, padding: 16 }} onSubmit={saveForm}>
-          <h3 className="span-2" style={{ margin: 0 }}>{editing.id ? 'Изменить форму' : 'Новая форма'}</h3>
-          <label>Код<input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="claims" /></label>
-          <label>Название<input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></label>
-          <label>Пункт меню<input value={form.nav_label} onChange={(e) => setForm({ ...form, nav_label: e.target.value })} placeholder="Претензии" /></label>
+          <h3 className="span-2" style={{ margin: 0 }}>{editing.id ? tr('Изменить форму', 'Edit form') : tr('Новая форма', 'New form')}</h3>
+          <label>{tr('Код', 'Code')}<input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="claims" /></label>
+          <label>{tr('Название', 'Title')}<input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></label>
+          <label>{tr('Пункт меню', 'Menu item')}<input value={form.nav_label} onChange={(e) => setForm({ ...form, nav_label: e.target.value })} placeholder={tr('Претензии', 'Claims')} /></label>
           <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} />
-            Активна
+            {tr('Активна', 'Active')}
           </label>
-          <label className="span-2">Описание<input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
-          <label className="span-2">Поля (ключ|Подпись|тип, по строке)
+          <label className="span-2">{tr('Описание', 'Description')}<input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
+          <label className="span-2">{tr('Поля (ключ|Подпись|тип, по строке)', 'Fields (key|Label|type, per line)')}
             <textarea value={form.fieldsText} onChange={(e) => setForm({ ...form, fieldsText: e.target.value })} rows={8} />
           </label>
           <div className="modal-actions span-2">
-            <button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>Отмена</button>
-            <button type="submit" className="btn btn-primary">Сохранить форму</button>
+            <button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>{tr('Отмена', 'Cancel')}</button>
+            <button type="submit" className="btn btn-primary">{tr('Сохранить форму', 'Save form')}</button>
           </div>
         </form>
       )}

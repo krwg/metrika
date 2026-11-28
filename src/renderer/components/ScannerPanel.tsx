@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useI18n } from '../i18n';
 
 export type ScanMode = 'item' | 'location' | 'receipt' | 'batch' | 'audit' | 'tsd' | 'pair' | 'stocktake';
 
@@ -12,19 +13,9 @@ type Props = {
 };
 
 const MANUAL_PAGES = new Set(['items', 'locations']);
-const AUTO_LABEL: Record<string, string> = {
-  audit: 'Ревизия ячейки',
-  tsd: 'Задание терминала',
-  stocktake: 'Быстрая инвентаризация',
-  pair: 'Товар + ячейка',
-  item: 'Поиск товара',
-  location: 'Поиск ячейки',
-  receipt: 'Оприходование',
-  batch: 'Пакетный расход',
-};
 
 const scannerStore = {
-  status: { connected: false, message: 'Выберите COM-порт' } as any,
+  status: { connected: false, message: '' } as any,
   lastScan: '',
   selectedPort: '',
   manualMode: 'pair' as ScanMode,
@@ -56,6 +47,22 @@ function playScanTone(enabled: boolean) {
 }
 
 export default function ScannerPanel({ onScan, pairStatus = '', page, forcedMode = null, activeHint = '', visible = true }: Props) {
+  const { tr, t } = useI18n();
+  const autoLabel = useMemo(() => ({
+    audit: tr('Ревизия ячейки', 'Bin stocktake'),
+    tsd: tr('Задание терминала', 'Terminal task'),
+    stocktake: tr('Быстрая инвентаризация', 'Quick count'),
+    pair: tr('Товар + ячейка', 'Item + bin'),
+    item: tr('Поиск товара', 'Find item'),
+    location: tr('Поиск ячейки', 'Find bin'),
+    receipt: tr('Оприходование', 'Receipt'),
+    batch: tr('Пакетный расход', 'Batch issue'),
+  }), [tr]);
+
+  if (!scannerStore.status.message) {
+    scannerStore.status.message = tr('Выберите COM-порт', 'Select a COM port');
+  }
+
   const [status, setStatus] = useState(scannerStore.status);
   const [lastScan, setLastScan] = useState(scannerStore.lastScan);
   const [ports, setPorts] = useState<any[]>([]);
@@ -138,17 +145,19 @@ export default function ScannerPanel({ onScan, pairStatus = '', page, forcedMode
     (window as any).api.setSetting('scannerPort', selectedPort);
   }, [selectedPort, status.connected]);
 
+  const waitBarcode = tr('Ожидание штрихкода', 'Waiting for barcode');
+
   const hint = useMemo(() => {
     if (activeHint) return activeHint;
-    if (mode === 'pair') return pairStatus || 'Сканируйте товар и ячейку в любом порядке: +1 шт.';
-    if (mode === 'location') return 'Скан откроет карточку ячейки';
-    if (mode === 'receipt') return 'Скан откроет оприходование товара';
-    if (mode === 'batch') return 'Сканируйте товары в корзину расхода';
-    if (mode === 'audit') return 'Сканируйте товары активной ревизии';
-    if (mode === 'tsd') return 'Сканируйте компоненты выбранного задания терминала';
-    if (mode === 'stocktake') return 'Свободное сканирование: затем назначьте всё в ячейку';
-    return 'Скан откроет карточку товара';
-  }, [activeHint, mode, pairStatus]);
+    if (mode === 'pair') return pairStatus || tr('Сканируйте товар и ячейку в любом порядке: +1 шт.', 'Scan item and bin in any order: +1 pc.');
+    if (mode === 'location') return tr('Скан откроет карточку ячейки', 'Scan opens the bin card');
+    if (mode === 'receipt') return tr('Скан откроет оприходование товара', 'Scan opens item receipt');
+    if (mode === 'batch') return tr('Сканируйте товары в корзину расхода', 'Scan items into the issue batch');
+    if (mode === 'audit') return tr('Сканируйте товары активной ревизии', 'Scan items for the active stocktake');
+    if (mode === 'tsd') return tr('Сканируйте компоненты выбранного задания терминала', 'Scan components for the selected terminal task');
+    if (mode === 'stocktake') return tr('Свободное сканирование: затем назначьте всё в ячейку', 'Free scanning: then assign everything to a bin');
+    return tr('Скан откроет карточку товара', 'Scan opens the item card');
+  }, [activeHint, mode, pairStatus, tr]);
 
   async function connect() {
     if (!selectedPort) return;
@@ -188,6 +197,8 @@ export default function ScannerPanel({ onScan, pairStatus = '', page, forcedMode
     });
   }
 
+  const modeLabel = autoLabel[mode] || mode;
+
   return (
     <section
       className={`scanner-panel card ${expanded ? 'scanner-expanded' : 'scanner-compact'}${visible ? '' : ' scanner-hidden'}`}
@@ -195,56 +206,56 @@ export default function ScannerPanel({ onScan, pairStatus = '', page, forcedMode
     >
       <div className="scanner-heading">
         <div>
-          <div className="section-label">Сканер · {AUTO_LABEL[mode] || mode}</div>
-          <h2>{locked ? AUTO_LABEL[mode] || 'Авторежим' : 'Штрихкоды'}</h2>
+          <div className="section-label">{t('scannerSection')} · {modeLabel}</div>
+          <h2>{locked ? (autoLabel[mode] || tr('Авторежим', 'Auto mode')) : tr('Штрихкоды', 'Barcodes')}</h2>
         </div>
         <div className="scanner-body">
-          <div className={`last-scan ${!lastScan ? 'empty' : ''}`} title={lastScan || 'Ожидание штрихкода'}>
-            {lastScan || 'Ожидание штрихкода'}
+          <div className={`last-scan ${!lastScan ? 'empty' : ''}`} title={lastScan || waitBarcode}>
+            {lastScan || waitBarcode}
           </div>
           <div className="scanner-hint">{hint}</div>
         </div>
         <div className="scanner-heading-actions">
-          <div className={`connection-state ${status.connected ? 'connected' : ''}`}>{status.connected ? 'Подключен' : 'Не подключен'}</div>
-          <button type="button" className="btn btn-text" onClick={toggleExpanded}>{expanded ? 'Свернуть' : 'Настройки'}</button>
+          <div className={`connection-state ${status.connected ? 'connected' : ''}`}>{status.connected ? tr('Подключен', 'Connected') : tr('Не подключен', 'Disconnected')}</div>
+          <button type="button" className="btn btn-text" onClick={toggleExpanded}>{expanded ? tr('Свернуть', 'Collapse') : tr('Настройки', 'Settings')}</button>
         </div>
       </div>
 
       {expanded && (
         <div className="scanner-controls">
           {MANUAL_PAGES.has(page) && !locked ? (
-            <label>Режим
+            <label>{tr('Режим', 'Mode')}
               <select value={manualMode} onChange={(event) => changeMode(event.target.value as ScanMode)}>
-                <option value="pair">Товар + ячейка (+1)</option>
-                <option value="item">Поиск товара</option>
-                <option value="location">Поиск ячейки</option>
-                <option value="receipt">Оприходование</option>
-                <option value="batch">Пакетный расход</option>
-                <option value="stocktake">Быстрая инвентаризация</option>
+                <option value="pair">{tr('Товар + ячейка (+1)', 'Item + bin (+1)')}</option>
+                <option value="item">{tr('Поиск товара', 'Find item')}</option>
+                <option value="location">{tr('Поиск ячейки', 'Find bin')}</option>
+                <option value="receipt">{tr('Оприходование', 'Receipt')}</option>
+                <option value="batch">{tr('Пакетный расход', 'Batch issue')}</option>
+                <option value="stocktake">{tr('Быстрая инвентаризация', 'Quick count')}</option>
               </select>
             </label>
           ) : page === 'inventory' && !locked ? (
             <div className="scanner-auto-mode">
-              <span className="section-label">Режим</span>
-              <strong>Быстрая инвентаризация</strong>
-              <span className="subtext">Откройте акт ревизии — режим переключится сам</span>
+              <span className="section-label">{tr('Режим', 'Mode')}</span>
+              <strong>{tr('Быстрая инвентаризация', 'Quick count')}</strong>
+              <span className="subtext">{tr('Откройте акт ревизии — режим переключится сам', 'Open a stocktake session — mode switches automatically')}</span>
             </div>
           ) : (
             <div className="scanner-auto-mode">
-              <span className="section-label">Режим</span>
-              <strong>{AUTO_LABEL[mode] || mode}</strong>
-              <span className="subtext">Включён автоматически для этого раздела</span>
+              <span className="section-label">{tr('Режим', 'Mode')}</span>
+              <strong>{modeLabel}</strong>
+              <span className="subtext">{tr('Включён автоматически для этого раздела', 'Enabled automatically for this section')}</span>
             </div>
           )}
-          <label>Порт сканера
+          <label>{t('comPort')}
             <select value={selectedPort} onChange={(event) => { setSelectedPort(event.target.value); scannerStore.selectedPort = event.target.value; }}>
-              <option value="">Выберите порт</option>
+              <option value="">{tr('Выберите порт', 'Select port')}</option>
               {ports.map((port) => <option key={port.path} value={port.path}>{port.path}{port.manufacturer ? `, ${port.manufacturer}` : ''}</option>)}
             </select>
           </label>
-          <button className="btn btn-primary" onClick={connect} disabled={!selectedPort}>{status.connected ? 'Переподключить' : 'Подключить'}</button>
-          <button className="btn btn-text" onClick={loadPorts}>Обновить порты</button>
-          <div className="scanner-message">{status.connected ? status.port : status.message}</div>
+          <button className="btn btn-primary" onClick={connect} disabled={!selectedPort}>{status.connected ? tr('Переподключить', 'Reconnect') : tr('Подключить', 'Connect')}</button>
+          <button className="btn btn-text" onClick={loadPorts}>{t('menuRefreshPorts')}</button>
+          <div className="scanner-message">{status.connected ? status.port : (status.message || tr('Выберите COM-порт', 'Select a COM port'))}</div>
         </div>
       )}
     </section>

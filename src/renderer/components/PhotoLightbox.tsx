@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../i18n';
 
 export default function PhotoLightbox({ src, alt, onClose }: { src: string; alt?: string; onClose: () => void }) {
+  const { tr } = useI18n();
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
@@ -36,7 +38,7 @@ export default function PhotoLightbox({ src, alt, onClose }: { src: string; alt?
   }
 
   return (
-    <div className="photo-lightbox" onMouseDown={onClose} role="dialog" aria-modal="true" aria-label="Просмотр фото">
+    <div className="photo-lightbox" onMouseDown={onClose} role="dialog" aria-modal="true" aria-label={tr('Просмотр фото', 'Photo viewer')}>
       <div
         className="photo-lightbox-frame"
         onMouseDown={(event) => event.stopPropagation()}
@@ -46,11 +48,11 @@ export default function PhotoLightbox({ src, alt, onClose }: { src: string; alt?
         }}
       >
         <div className="photo-lightbox-toolbar">
-          <button type="button" className="photo-lightbox-tool" onClick={() => bumpZoom(-0.25)} title="Уменьшить (−)">−</button>
+          <button type="button" className="photo-lightbox-tool" onClick={() => bumpZoom(-0.25)} title={tr('Уменьшить (−)', 'Zoom out (−)')}>−</button>
           <span className="photo-lightbox-zoom">{Math.round(zoom * 100)}%</span>
-          <button type="button" className="photo-lightbox-tool" onClick={() => bumpZoom(0.25)} title="Увеличить (+)">+</button>
-          <button type="button" className="photo-lightbox-tool" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); }} title="Сброс">1:1</button>
-          <button type="button" className="photo-lightbox-close" onClick={onClose} title="Закрыть">×</button>
+          <button type="button" className="photo-lightbox-tool" onClick={() => bumpZoom(0.25)} title={tr('Увеличить (+)', 'Zoom in (+)')}>+</button>
+          <button type="button" className="photo-lightbox-tool" onClick={() => { setZoom(1); setOffset({ x: 0, y: 0 }); }} title={tr('Сброс', 'Reset')}>1:1</button>
+          <button type="button" className="photo-lightbox-close" onClick={onClose} title={tr('Закрыть', 'Close')}>×</button>
         </div>
         <div
           className={`photo-lightbox-stage ${zoom > 1 ? 'is-zoom' : ''}`}
@@ -79,7 +81,7 @@ export default function PhotoLightbox({ src, alt, onClose }: { src: string; alt?
         >
           <img
             src={src}
-            alt={alt || 'Фото товара'}
+            alt={alt || tr('Фото товара', 'Item photo')}
             draggable={false}
             style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})` }}
           />

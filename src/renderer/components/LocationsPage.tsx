@@ -1,9 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import FloatingWidget from './FloatingWidget';
+import { useI18n } from '../i18n';
 
 type Props = { refreshToken: number; onOpen: (location: any) => void; onChanged: () => void };
 
 export default function LocationsPage({ refreshToken, onOpen, onChanged }: Props) {
+  const { tr, t } = useI18n();
+  const typeLabels: Record<string, string> = useMemo(() => ({
+    warehouse: tr('Склад', 'Warehouse'),
+    subwarehouse: tr('Подсклад', 'Sub-warehouse'),
+    cell: tr('Ячейка', 'Bin'),
+  }), [tr]);
   const [locations, setLocations] = useState<any[]>([]);
   const [zones, setZones] = useState<any[]>([]);
   const [editing, setEditing] = useState<any | null>(null);
@@ -45,25 +52,25 @@ export default function LocationsPage({ refreshToken, onOpen, onChanged }: Props
   async function save(event: React.FormEvent) {
     event.preventDefault();
     try {
-      if (!form.barcode.trim() || !form.name.trim()) throw new Error('Заполните код и название ячейки');
+      if (!form.barcode.trim() || !form.name.trim()) throw new Error(tr('Заполните код и название ячейки', 'Enter bin code and name'));
       if (editing.id) await (window as any).api.updateLocation(editing.id, form);
       else await (window as any).api.createLocation(form);
       setEditing(null);
       await load();
       onChanged();
     } catch (saveError: any) {
-      setError(saveError?.message || 'Не удалось сохранить ячейку');
+      setError(saveError?.message || tr('Не удалось сохранить ячейку', 'Could not save location'));
     }
   }
 
   async function remove(location: any) {
-    if (!window.confirm(`Удалить адрес «${location.name}»?`)) return;
+    if (!window.confirm(tr(`Удалить адрес «${location.name}»?`, `Delete location «${location.name}»?`))) return;
     try {
       await (window as any).api.deleteLocation(location.id);
       await load();
       onChanged();
     } catch (removeError: any) {
-      setError(removeError?.message || 'Не удалось удалить адрес');
+      setError(removeError?.message || tr('Не удалось удалить адрес', 'Could not delete location'));
     }
   }
 
@@ -76,26 +83,26 @@ export default function LocationsPage({ refreshToken, onOpen, onChanged }: Props
   async function saveZone(event: React.FormEvent) {
     event.preventDefault();
     try {
-      if (!zoneForm.name.trim()) throw new Error('Укажите название зоны');
+      if (!zoneForm.name.trim()) throw new Error(tr('Укажите название зоны', 'Enter zone name'));
       if (zoneEdit?.id) await (window as any).api.updateZone(zoneEdit.id, zoneForm);
       else await (window as any).api.createZone(zoneForm);
       setZoneEdit(null);
       await load();
       onChanged();
     } catch (e: any) {
-      setError(e?.message || 'Не удалось сохранить зону');
+      setError(e?.message || tr('Не удалось сохранить зону', 'Could not save zone'));
     }
   }
 
   async function removeZone(zone: any) {
-    if (!window.confirm(`Удалить зону «${zone.name}»?`)) return;
+    if (!window.confirm(tr(`Удалить зону «${zone.name}»?`, `Delete zone «${zone.name}»?`))) return;
     try {
       await (window as any).api.deleteZone(zone.id);
       if (zoneFilter === String(zone.id)) setZoneFilter('all');
       await load();
       onChanged();
     } catch (e: any) {
-      setError(e?.message || 'Не удалось удалить зону');
+      setError(e?.message || tr('Не удалось удалить зону', 'Could not delete zone'));
     }
   }
 
@@ -121,19 +128,21 @@ export default function LocationsPage({ refreshToken, onOpen, onChanged }: Props
   }, [locations, matchingLocations]);
 
   const parentOptions = locations.filter((location) => location.location_type !== 'cell' && location.id !== editing?.id);
-  const typeLabels: Record<string, string> = { warehouse: 'Склад', subwarehouse: 'Подсклад', cell: 'Ячейка' };
+  const addrWord = tr('адресов', 'locations');
+  const unitsWord = tr('ед.', 'units');
+  const capWord = tr('вмест.', 'cap.');
 
   return (
     <>
       <div className="page-header">
         <div>
-          <div className="section-label">Адресное хранение</div>
-          <h1>Карта склада</h1>
-          <p>Склады, подсклады, ячейки, зоны и вместимость</p>
+          <div className="section-label">{tr('Адресное хранение', 'Address storage')}</div>
+          <h1>{tr('Карта склада', 'Warehouse map')}</h1>
+          <p>{tr('Склады, подсклады, ячейки, зоны и вместимость', 'Warehouses, sub-warehouses, bins, zones and capacity')}</p>
         </div>
         <div className="settings-actions">
-          <button type="button" className="btn btn-secondary" onClick={() => openZone()}>Новая зона</button>
-          <button type="button" className="btn btn-primary" onClick={() => open()}>Новый адрес</button>
+          <button type="button" className="btn btn-secondary" onClick={() => openZone()}>{tr('Новая зона', 'New zone')}</button>
+          <button type="button" className="btn btn-primary" onClick={() => open()}>{tr('Новый адрес', 'New location')}</button>
         </div>
       </div>
       {error && <div className="form-error page-error">{error}</div>}
@@ -144,21 +153,21 @@ export default function LocationsPage({ refreshToken, onOpen, onChanged }: Props
           className={`zone-chip${zoneFilter === 'all' ? ' is-active' : ''}`}
           onClick={() => setZoneFilter('all')}
         >
-          <strong>Все зоны</strong>
-          <span>{locations.length} адресов</span>
+          <strong>{tr('Все зоны', 'All zones')}</strong>
+          <span>{locations.length} {addrWord}</span>
         </button>
         {zones.map((zone) => (
           <div key={zone.id} className={`zone-chip${zoneFilter === String(zone.id) ? ' is-active' : ''}`}>
             <button type="button" className="zone-chip-main" onClick={() => setZoneFilter(String(zone.id))}>
               <strong>{zone.name}</strong>
               <span>
-                {zone.location_count} адресов · {zone.total_qty} ед.
-                {Number(zone.capacity_total) > 0 ? ` · вмест. ${zone.capacity_total}` : ''}
+                {zone.location_count} {addrWord} · {zone.total_qty} {unitsWord}
+                {Number(zone.capacity_total) > 0 ? ` · ${capWord} ${zone.capacity_total}` : ''}
               </span>
             </button>
             <div className="zone-chip-actions">
-              <button type="button" className="btn btn-text" onClick={() => openZone(zone)}>Изменить</button>
-              <button type="button" className="btn btn-text" onClick={() => void removeZone(zone)}>Удалить</button>
+              <button type="button" className="btn btn-text" onClick={() => openZone(zone)}>{tr('Изменить', 'Edit')}</button>
+              <button type="button" className="btn btn-text" onClick={() => void removeZone(zone)}>{t('delete')}</button>
             </div>
           </div>
         ))}
@@ -166,12 +175,12 @@ export default function LocationsPage({ refreshToken, onOpen, onChanged }: Props
 
       <div className="location-map-tools">
         <input
-          aria-label="Поиск адреса"
-          placeholder="Найти склад, подсклад, ячейку или зону"
+          aria-label={tr('Поиск адреса', 'Search locations')}
+          placeholder={tr('Найти склад, подсклад, ячейку или зону', 'Find warehouse, sub-warehouse, bin or zone')}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
-        <span>{visibleLocations.length} адресов</span>
+        <span>{visibleLocations.length} {addrWord}</span>
       </div>
 
       <div className="location-grid">
@@ -179,7 +188,7 @@ export default function LocationsPage({ refreshToken, onOpen, onChanged }: Props
           <LocationCard
             key={location.id}
             location={location}
-            typeLabel={typeLabels[location.location_type] || 'Ячейка'}
+            typeLabel={typeLabels[location.location_type] || typeLabels.cell}
             onOpen={onOpen}
             onEdit={open}
             onDelete={remove}
@@ -189,54 +198,54 @@ export default function LocationsPage({ refreshToken, onOpen, onChanged }: Props
       </div>
 
       {locations.length === 0 && (
-        <div className="empty"><h3>Адреса не созданы</h3><p>Создайте первый склад или ячейку хранения.</p></div>
+        <div className="empty"><h3>{tr('Адреса не созданы', 'No locations yet')}</h3><p>{tr('Создайте первый склад или ячейку хранения.', 'Create your first warehouse or storage bin.')}</p></div>
       )}
       {visibleLocations.length === 0 && locations.length > 0 && (
-        <div className="empty"><h3>Ничего не найдено</h3><p>Измените фильтр зоны или поисковый запрос.</p></div>
+        <div className="empty"><h3>{tr('Ничего не найдено', 'Nothing found')}</h3><p>{tr('Измените фильтр зоны или поисковый запрос.', 'Change the zone filter or search query.')}</p></div>
       )}
 
       {editing && (
         <FloatingWidget
-          title={editing.id ? 'Изменение адреса' : 'Новый адрес хранения'}
+          title={editing.id ? tr('Изменение адреса', 'Edit location') : tr('Новый адрес хранения', 'New storage location')}
           open
           onClose={() => setEditing(null)}
           width={560}
           zIndex={1730}
         >
           <form onSubmit={save}>
-            <p className="subtext" style={{ marginTop: 0 }}>Иерархия, зона, вместимость и адресная полка</p>
+            <p className="subtext" style={{ marginTop: 0 }}>{tr('Иерархия, зона, вместимость и адресная полка', 'Hierarchy, zone, capacity and aisle addressing')}</p>
             <div className="form-grid">
-              <label>Тип адреса
+              <label>{tr('Тип адреса', 'Location type')}
                 <select value={form.location_type} onChange={(event) => setForm({ ...form, location_type: event.target.value, parent_location_id: event.target.value === 'warehouse' ? '' : form.parent_location_id })}>
-                  <option value="warehouse">Склад</option>
-                  <option value="subwarehouse">Подсклад</option>
-                  <option value="cell">Ячейка</option>
+                  <option value="warehouse">{typeLabels.warehouse}</option>
+                  <option value="subwarehouse">{typeLabels.subwarehouse}</option>
+                  <option value="cell">{typeLabels.cell}</option>
                 </select>
               </label>
-              <label>Родительский адрес
+              <label>{tr('Родительский адрес', 'Parent location')}
                 <select value={form.parent_location_id} disabled={form.location_type === 'warehouse'} onChange={(event) => setForm({ ...form, parent_location_id: event.target.value })}>
-                  <option value="">Без родителя</option>
+                  <option value="">{tr('Без родителя', 'No parent')}</option>
                   {parentOptions.map((parent) => <option value={parent.id} key={parent.id}>{parent.name}</option>)}
                 </select>
               </label>
-              <label>Код адреса<input value={form.barcode} onChange={(event) => setForm({ ...form, barcode: event.target.value })} /></label>
-              <label>Название<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
-              <label>Зона
+              <label>{tr('Код адреса', 'Location code')}<input value={form.barcode} onChange={(event) => setForm({ ...form, barcode: event.target.value })} /></label>
+              <label>{tr('Название', 'Name')}<input value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
+              <label>{tr('Зона', 'Zone')}
                 <select value={form.zone_id} onChange={(event) => setForm({ ...form, zone_id: event.target.value })}>
-                  <option value="">Без зоны</option>
+                  <option value="">{tr('Без зоны', 'No zone')}</option>
                   {zones.map((zone) => <option value={zone.id} key={zone.id}>{zone.name}</option>)}
                 </select>
               </label>
-              <label>Вместимость, шт.<input type="number" min="0" value={form.capacity_qty} onChange={(event) => setForm({ ...form, capacity_qty: event.target.value })} placeholder="Не ограничено" /></label>
-              <label>Проход / ряд<input value={form.aisle} onChange={(event) => setForm({ ...form, aisle: event.target.value })} placeholder="A" /></label>
-              <label>Стеллаж<input value={form.rack} onChange={(event) => setForm({ ...form, rack: event.target.value })} placeholder="01" /></label>
-              <label>Уровень / полка<input value={form.shelf_level} onChange={(event) => setForm({ ...form, shelf_level: event.target.value })} placeholder="3" /></label>
-              <label className="field-wide">Описание<textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+              <label>{tr('Вместимость, шт.', 'Capacity, pcs')}<input type="number" min="0" value={form.capacity_qty} onChange={(event) => setForm({ ...form, capacity_qty: event.target.value })} placeholder={tr('Не ограничено', 'Unlimited')} /></label>
+              <label>{tr('Проход / ряд', 'Aisle / row')}<input value={form.aisle} onChange={(event) => setForm({ ...form, aisle: event.target.value })} placeholder="A" /></label>
+              <label>{tr('Стеллаж', 'Rack')}<input value={form.rack} onChange={(event) => setForm({ ...form, rack: event.target.value })} placeholder="01" /></label>
+              <label>{tr('Уровень / полка', 'Level / shelf')}<input value={form.shelf_level} onChange={(event) => setForm({ ...form, shelf_level: event.target.value })} placeholder="3" /></label>
+              <label className="field-wide">{tr('Описание', 'Description')}<textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
             </div>
             {error && <div className="form-error">{error}</div>}
             <div className="modal-actions">
-              <button type="button" className="btn btn-text" onClick={() => setEditing(null)}>Отмена</button>
-              <button className="btn btn-primary">Сохранить</button>
+              <button type="button" className="btn btn-text" onClick={() => setEditing(null)}>{t('cancel')}</button>
+              <button className="btn btn-primary">{t('save')}</button>
             </div>
           </form>
         </FloatingWidget>
@@ -244,7 +253,7 @@ export default function LocationsPage({ refreshToken, onOpen, onChanged }: Props
 
       {zoneEdit && (
         <FloatingWidget
-          title={zoneEdit.id ? 'Изменение зоны' : 'Новая зона'}
+          title={zoneEdit.id ? tr('Изменение зоны', 'Edit zone') : tr('Новая зона', 'New zone')}
           open
           onClose={() => setZoneEdit(null)}
           width={440}
@@ -252,17 +261,17 @@ export default function LocationsPage({ refreshToken, onOpen, onChanged }: Props
         >
           <form onSubmit={saveZone}>
             <div className="form-grid">
-              <label className="field-wide">Название
+              <label className="field-wide">{tr('Название', 'Name')}
                 <input value={zoneForm.name} onChange={(e) => setZoneForm({ ...zoneForm, name: e.target.value })} />
               </label>
-              <label className="field-wide">Описание
+              <label className="field-wide">{tr('Описание', 'Description')}
                 <textarea value={zoneForm.description} onChange={(e) => setZoneForm({ ...zoneForm, description: e.target.value })} />
               </label>
             </div>
             {error && <div className="form-error">{error}</div>}
             <div className="modal-actions">
-              <button type="button" className="btn btn-text" onClick={() => setZoneEdit(null)}>Отмена</button>
-              <button className="btn btn-primary">Сохранить</button>
+              <button type="button" className="btn btn-text" onClick={() => setZoneEdit(null)}>{t('cancel')}</button>
+              <button className="btn btn-primary">{t('save')}</button>
             </div>
           </form>
         </FloatingWidget>
@@ -272,6 +281,8 @@ export default function LocationsPage({ refreshToken, onOpen, onChanged }: Props
 }
 
 function LocationCard({ location, typeLabel, onOpen, onEdit, onDelete, onMoved, onAddChild }: any) {
+  const { tr, t } = useI18n();
+  const defaultUnit = tr('шт.', 'pcs');
   const [contents, setContents] = useState<any[]>([]);
   const [dragOver, setDragOver] = useState(false);
   onAddChild = onAddChild || ((type: string) => onEdit({ location_type: type, parent_location_id: location.id }));
@@ -293,7 +304,7 @@ function LocationCard({ location, typeLabel, onOpen, onEdit, onDelete, onMoved, 
     if (!raw) return;
     const data = JSON.parse(raw);
     if (data.sourceId === location.id) return;
-    if (!window.confirm(`Переместить ${data.quantity} шт. товара в ячейку «${location.name}»?`)) return;
+    if (!window.confirm(tr(`Переместить ${data.quantity} ${defaultUnit} товара в ячейку «${location.name}»?`, `Move ${data.quantity} ${defaultUnit} to bin «${location.name}»?`))) return;
     try {
       await (window as any).api.moveInventory({
         item_id: data.itemId,
@@ -303,7 +314,7 @@ function LocationCard({ location, typeLabel, onOpen, onEdit, onDelete, onMoved, 
       });
       onMoved();
     } catch (dropError: any) {
-      window.alert(dropError?.message || 'Перемещение не выполнено');
+      window.alert(dropError?.message || tr('Перемещение не выполнено', 'Transfer failed'));
     }
   }
 
@@ -325,27 +336,27 @@ function LocationCard({ location, typeLabel, onOpen, onEdit, onDelete, onMoved, 
         <div className="location-actions">
           {location.location_type !== 'cell' && (
             <>
-              <button type="button" className="btn btn-text" onClick={(event) => { event.stopPropagation(); onAddChild('subwarehouse'); }}>+ Подсклад</button>
-              <button type="button" className="btn btn-text" onClick={(event) => { event.stopPropagation(); onAddChild('cell'); }}>+ Ячейка</button>
+              <button type="button" className="btn btn-text" onClick={(event) => { event.stopPropagation(); onAddChild('subwarehouse'); }}>+ {tr('Подсклад', 'Sub-warehouse')}</button>
+              <button type="button" className="btn btn-text" onClick={(event) => { event.stopPropagation(); onAddChild('cell'); }}>+ {tr('Ячейка', 'Bin')}</button>
             </>
           )}
-          <button type="button" className="btn btn-text" onClick={(event) => { event.stopPropagation(); onEdit(location); }}>Изменить</button>
-          <button type="button" className="btn btn-danger" onClick={(event) => { event.stopPropagation(); onDelete(location); }}>Удалить</button>
+          <button type="button" className="btn btn-text" onClick={(event) => { event.stopPropagation(); onEdit(location); }}>{tr('Изменить', 'Edit')}</button>
+          <button type="button" className="btn btn-danger" onClick={(event) => { event.stopPropagation(); onDelete(location); }}>{t('delete')}</button>
         </div>
       </div>
-      <p>{location.description || 'Описание не задано'}</p>
+      <p>{location.description || tr('Описание не задано', 'No description')}</p>
       {(location.aisle || location.rack || location.shelf_level || location.capacity_qty != null) && (
         <div className="subtext">
           {[
-            location.aisle && `Ряд ${location.aisle}`,
-            location.rack && `Стеллаж ${location.rack}`,
-            location.shelf_level && `Полка ${location.shelf_level}`,
-            location.capacity_qty != null && `Вместимость ${location.capacity_qty}`,
+            location.aisle && `${tr('Ряд', 'Aisle')} ${location.aisle}`,
+            location.rack && `${tr('Стеллаж', 'Rack')} ${location.rack}`,
+            location.shelf_level && `${tr('Полка', 'Shelf')} ${location.shelf_level}`,
+            location.capacity_qty != null && `${tr('Вместимость', 'Capacity')} ${location.capacity_qty}`,
           ].filter(Boolean).join(' · ')}
         </div>
       )}
       {fillPct != null && (
-        <div className="location-fill" aria-label={`Заполненность ${fillPct}%`}>
+        <div className="location-fill" aria-label={tr(`Заполненность ${fillPct}%`, `Fill ${fillPct}%`)}>
           <div className="location-fill-bar" style={{ width: `${Math.min(100, fillPct)}%` }} />
           <span>{location.total_qty}/{location.capacity_qty} · {fillPct}%</span>
         </div>
@@ -357,12 +368,12 @@ function LocationCard({ location, typeLabel, onOpen, onEdit, onDelete, onMoved, 
             <strong>{item.available ?? item.quantity}</strong>
           </div>
         ))}
-        {contents.length > 4 && <small>Еще позиций: {contents.length - 4}</small>}
-        {!contents.length && <small>{location.location_type === 'cell' ? 'Пустая ячейка' : 'Нет товаров напрямую'}</small>}
+        {contents.length > 4 && <small>{tr('Еще позиций', 'More lines')}: {contents.length - 4}</small>}
+        {!contents.length && <small>{location.location_type === 'cell' ? tr('Пустая ячейка', 'Empty bin') : tr('Нет товаров напрямую', 'No items at this level')}</small>}
       </div>
       <div className="location-stats">
-        <span><strong>{location.item_count}</strong> позиций</span>
-        <span><strong>{location.total_qty}</strong> единиц</span>
+        <span><strong>{location.item_count}</strong> {tr('позиций', 'lines')}</span>
+        <span><strong>{location.total_qty}</strong> {tr('единиц', 'units')}</span>
       </div>
     </article>
   );

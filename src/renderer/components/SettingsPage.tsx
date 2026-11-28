@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
 import { notifyCurrencyChanged } from '../currency';
 import PrintFormBuilder from './PrintFormBuilder';
@@ -45,21 +45,7 @@ const DEFAULT_PRINT = {
 
 type PrintSettings = typeof DEFAULT_PRINT;
 
-const SECTIONS = [
-  { id: 'appearance', labelKey: 'appearance', hintRu: 'Тема и язык', hintEn: 'Theme and language' },
-  { id: 'scanner', labelKey: 'scannerSection', hintRu: 'Порт и поведение', hintEn: 'Port and behavior' },
-  { id: 'print', labelKey: 'printForms', hintRu: 'Этикетки и документы', hintEn: 'Labels and documents' },
-  { id: 'printBuilder', labelKey: 'printBuilder', hintRu: 'ГОСТ и свои шаблоны', hintEn: 'GOST and custom templates' },
-  { id: 'docSeries', labelKey: 'docSeries', hintRu: 'Серии, сброс, подписи статусов', hintEn: 'Series, reset, status labels' },
-  { id: 'sku', labelKey: 'skuRules', hintRu: 'Правила генерации', hintEn: 'Generation rules' },
-  { id: 'customFields', labelKey: 'customFields', hintRu: 'Доп. поля объектов ERP', hintEn: 'ERP object custom fields' },
-  { id: 'workspace', labelKey: 'workspace', hintRu: 'Списки и фильтры', hintEn: 'Lists and filters' },
-  { id: 'currency', labelKey: 'currencyStock', hintRu: 'Валюта, макс. остатки, сроки', hintEn: 'Currency, caps, expiry' },
-  { id: 'automation', labelKey: 'automation', hintRu: 'Правила если → то', hintEn: 'If → then rules' },
-  { id: 'integrations', labelKey: 'integrations', hintRu: 'MIAPI REST и входящие webhooks', hintEn: 'MIAPI REST and inbound webhooks' },
-  { id: 'backup', labelKey: 'backup', hintRu: 'Экспорт и импорт БД', hintEn: 'Export and import DB' },
-  { id: 'updates', labelKey: 'updates', hintRu: 'Версия и GitHub Releases', hintEn: 'Version and GitHub Releases' },
-];
+
 
 type SeriesRow = {
   doc_type: string;
@@ -73,7 +59,22 @@ type SeriesRow = {
 };
 
 export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Props) {
-  const { locale, setLocale, t } = useI18n();
+    const { locale, setLocale, t, tr } = useI18n();
+  const SECTIONS = useMemo(() => [
+    { id: 'appearance', labelKey: 'appearance', hint: tr('Тема и язык', 'Theme and language') },
+    { id: 'scanner', labelKey: 'scannerSection', hint: tr('Порт и поведение', 'Port and behavior') },
+    { id: 'print', labelKey: 'printForms', hint: tr('Этикетки и документы', 'Labels and documents') },
+    { id: 'printBuilder', labelKey: 'printBuilder', hint: tr('ГОСТ и свои шаблоны', 'GOST and custom templates') },
+    { id: 'docSeries', labelKey: 'docSeries', hint: tr('Серии, сброс, подписи статусов', 'Series, reset, status labels') },
+    { id: 'sku', labelKey: 'skuRules', hint: tr('Правила генерации', 'Generation rules') },
+    { id: 'customFields', labelKey: 'customFields', hint: tr('Доп. поля объектов ERP', 'ERP object custom fields') },
+    { id: 'workspace', labelKey: 'workspace', hint: tr('Списки и фильтры', 'Lists and filters') },
+    { id: 'currency', labelKey: 'currencyStock', hint: tr('Валюта, макс. остатки, сроки', 'Currency, caps, expiry') },
+    { id: 'automation', labelKey: 'automation', hint: tr('Правила если → то', 'If → then rules') },
+    { id: 'integrations', labelKey: 'integrations', hint: tr('MIAPI REST и входящие webhooks', 'MIAPI REST and inbound webhooks') },
+    { id: 'backup', labelKey: 'backup', hint: tr('Экспорт и импорт БД', 'Export and import DB') },
+    { id: 'updates', labelKey: 'updates', hint: tr('Версия и GitHub Releases', 'Version and GitHub Releases') },
+  ], [tr]);
   const [section, setSection] = useState('appearance');
   const [baudRate, setBaudRate] = useState('9600');
   const [scannerSound, setScannerSound] = useState('on');
@@ -108,9 +109,9 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
   const [expiryWarnDays, setExpiryWarnDays] = useState('30');
   const [reserveStaleDays, setReserveStaleDays] = useState('7');
   const [reserveAutoRelease, setReserveAutoRelease] = useState('off');
-  const [statusDraft, setStatusDraft] = useState('Черновик');
-  const [statusPosted, setStatusPosted] = useState('Проведён');
-  const [statusCancelled, setStatusCancelled] = useState('Отменён');
+  const [statusDraft, setStatusDraft] = useState(() => tr('Черновик', 'Draft'));
+  const [statusPosted, setStatusPosted] = useState(() => tr('Проведён', 'Posted'));
+  const [statusCancelled, setStatusCancelled] = useState(() => tr('Отменён', 'Cancelled'));
   const [statusBusy, setStatusBusy] = useState(false);
   const [workflowExtras, setWorkflowExtras] = useState<Array<{ code: string; label: string; maps_to: string }>>([]);
   const [wfDraft, setWfDraft] = useState({ code: '', label: '', maps_to: 'draft' });
@@ -164,7 +165,7 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
         setAutoIntervalDraft(Number(sched.interval_minutes) || 15);
       }
     } catch (e: any) {
-      onNotice(e?.message || (locale === 'ru' ? 'Не удалось загрузить правила' : 'Could not load rules'));
+      onNotice(e?.message || (tr('Не удалось загрузить правила', 'Could not load rules')));
     }
   }
 
@@ -182,7 +183,7 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
       const rows = await (window as any).api.listDocumentSeries();
       setSeries(Array.isArray(rows) ? rows : []);
     } catch (e: any) {
-      onNotice(e?.message || (locale === 'ru' ? 'Не удалось загрузить серии' : 'Could not load series'));
+      onNotice(e?.message || (tr('Не удалось загрузить серии', 'Could not load series')));
       setSeries([]);
     }
   }
@@ -191,7 +192,7 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
     try {
       setCustomFields((await (window as any).api.listCustomFields?.({ includeArchived: false, entity })) || []);
     } catch (e: any) {
-      onNotice(e?.message || (locale === 'ru' ? 'Не удалось загрузить доп. поля' : 'Could not load custom fields'));
+      onNotice(e?.message || (tr('Не удалось загрузить доп. поля', 'Could not load custom fields')));
       setCustomFields([]);
     }
   }
@@ -206,7 +207,7 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
       if (st?.port) setMiapiPortDraft(String(st.port));
       setMiapiTokens(tokens || []);
     } catch (e: any) {
-      onNotice(e?.message || (locale === 'ru' ? 'Не удалось загрузить MIAPI' : 'Could not load MIAPI'));
+      onNotice(e?.message || (tr('Не удалось загрузить MIAPI', 'Could not load MIAPI')));
     }
   }
 
@@ -256,9 +257,9 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
         include_period: Boolean(row.include_period),
       })));
       setSeries(Array.isArray(saved) ? saved : series);
-      onNotice(locale === 'ru' ? 'Серии нумерации сохранены' : 'Document series saved');
+      onNotice(tr('Серии нумерации сохранены', 'Document series saved'));
     } catch (e: any) {
-      onNotice(e?.message || (locale === 'ru' ? 'Не удалось сохранить серии' : 'Could not save series'));
+      onNotice(e?.message || (tr('Не удалось сохранить серии', 'Could not save series')));
     } finally {
       setSeriesBusy(false);
     }
@@ -266,18 +267,14 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
 
   async function resetSeries(docType: string) {
     const label = series.find((r) => r.doc_type === docType)?.label || docType;
-    if (!window.confirm(locale === 'ru'
-      ? `Сбросить счётчик серии «${label}»? Следующий номер начнётся с 1.`
-      : `Reset counter for “${label}”? Next number will start from 1.`)) return;
+    if (!window.confirm(tr(`Сбросить счётчик серии «${label}»? Следующий номер начнётся с 1.`, `Reset counter for “${label}”? Next number will start from 1.`))) return;
     setSeriesBusy(true);
     try {
       const result = await (window as any).api.resetDocumentSeries(docType);
       await loadSeries();
-      onNotice(locale === 'ru'
-        ? `Счётчик сброшен. Следующий: ${result?.preview || '—'}`
-        : `Counter reset. Next: ${result?.preview || '—'}`);
+      onNotice(tr(`Счётчик сброшен. Следующий: ${result?.preview || '—'}`, `Counter reset. Next: ${result?.preview || '—'}`));
     } catch (e: any) {
-      onNotice(e?.message || (locale === 'ru' ? 'Не удалось сбросить' : 'Could not reset'));
+      onNotice(e?.message || (tr('Не удалось сбросить', 'Could not reset')));
     } finally {
       setSeriesBusy(false);
     }
@@ -289,7 +286,7 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
       setUpdateStatus(status);
       if (status?.autoCheck != null) setUpdateAutoCheck(status.autoCheck ? 'on' : 'off');
     } catch (e: any) {
-      onNotice(e?.message || (locale === 'ru' ? 'Не удалось получить статус обновлений' : 'Could not read update status'));
+      onNotice(e?.message || (tr('Не удалось получить статус обновлений', 'Could not read update status')));
     }
   }
 
@@ -368,26 +365,26 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
   async function saveTheme(value: string) {
     onTheme(value);
     await (window as any).api.setSetting('theme', value);
-    onNotice(locale === 'ru' ? 'Тема сохранена' : 'Theme saved');
+    onNotice(tr('Тема сохранена', 'Theme saved'));
   }
 
   async function savePrint(next: PrintSettings) {
     setPrint(next);
     await (window as any).api.setSetting('print.forms', JSON.stringify(next));
-    onNotice(locale === 'ru' ? 'Настройки печати сохранены' : 'Print settings saved');
+    onNotice(tr('Настройки печати сохранены', 'Print settings saved'));
   }
 
   async function backup() {
     const file = await (window as any).api.createBackup();
-    if (file) onNotice(locale === 'ru' ? `Резервная копия создана: ${file}` : `Backup created: ${file}`);
+    if (file) onNotice(tr(`Резервная копия создана: ${file}`, `Backup created: ${file}`));
   }
 
   async function restore() {
     try {
       const safetyCopy = await (window as any).api.restoreBackup();
-      if (safetyCopy) { onNotice(locale === 'ru' ? `База восстановлена. Текущая копия: ${safetyCopy}` : `Database restored. Safety copy: ${safetyCopy}`); onReload(); }
+      if (safetyCopy) { onNotice(tr(`База восстановлена. Текущая копия: ${safetyCopy}`, `Database restored. Safety copy: ${safetyCopy}`)); onReload(); }
     } catch (restoreError: any) {
-      onNotice(restoreError?.message || (locale === 'ru' ? 'Не удалось восстановить базу данных' : 'Could not restore database'));
+      onNotice(restoreError?.message || (tr('Не удалось восстановить базу данных', 'Could not restore database')));
     }
   }
 
@@ -405,11 +402,11 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
 
     <div className="settings-layout settings-1c">
       <nav className="settings-nav card">
-        <div className="settings-nav-title">{locale === 'ru' ? 'Разделы' : 'Sections'}</div>
+        <div className="settings-nav-title">{tr('Разделы', 'Sections')}</div>
         {SECTIONS.map((entry) => (
           <button key={entry.id} type="button" className={`settings-nav-item ${section === entry.id ? 'active' : ''}`} onClick={() => setSection(entry.id)}>
             <span className="settings-nav-label">{t(entry.labelKey)}</span>
-            <span className="settings-nav-hint">{locale === 'ru' ? entry.hintRu : entry.hintEn}</span>
+            <span className="settings-nav-hint">{entry.hint}</span>
           </button>
         ))}
       </nav>
@@ -417,10 +414,10 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
       <div className="settings-content">
         <div className="settings-panel-header card">
           <div>
-            <div className="section-label">{locale === 'ru' ? 'Раздел' : 'Section'}</div>
+            <div className="section-label">{tr('Раздел', 'Section')}</div>
             <h2>{currentSection ? t(currentSection.labelKey) : ''}</h2>
           </div>
-          <span className="settings-panel-meta">{currentSection ? (locale === 'ru' ? currentSection.hintRu : currentSection.hintEn) : ''}</span>
+          <span className="settings-panel-meta">{currentSection ? currentSection.hint : ''}</span>
         </div>
 
         {section === 'appearance' && (

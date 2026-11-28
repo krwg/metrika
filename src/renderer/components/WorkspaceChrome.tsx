@@ -13,40 +13,40 @@ export type KnownPage =
 export type Page = KnownPage | (string & {});
 
 export const PAGE_TITLES: Record<string, string> = {
-  dashboard: 'Обзор',
-  items: 'Товары',
-  categories: 'Категории',
-  units: 'Единицы',
-  replenishment: 'Пополнение',
-  purchases: 'Закупки',
-  locations: 'Хранение',
-  inventory: 'Ревизия',
-  projects: 'Проекты',
-  reserves: 'Резервы',
-  tsd: 'Терминал сбора',
-  abc: 'Аналитика',
-  templates: 'Шаблоны',
-  history: 'История',
-  info: 'Информация',
-  settings: 'Настройки',
-  quality: 'Качество',
-  console: 'Командная строка',
-  organizations: 'Организация',
-  documents: 'Журнал документов',
-  audit: 'Журнал действий',
-  config: 'Редактор',
-  cabinet: 'Личный кабинет',
-  employees: 'Сотрудники',
-  edo: 'ЭДО',
-  company: 'Компания (УНФ)',
-  assets: 'Оборудование / ОС',
-  parties: 'Единый справочник лиц',
+  dashboard: 'Overview',
+  items: 'Items',
+  categories: 'Categories',
+  units: 'Units',
+  replenishment: 'Replenishment',
+  purchases: 'Purchases',
+  locations: 'Storage',
+  inventory: 'Stocktake',
+  projects: 'Projects',
+  reserves: 'Reserves',
+  tsd: 'Data terminal',
+  abc: 'Analytics',
+  templates: 'Templates',
+  history: 'History',
+  info: 'Information',
+  settings: 'Settings',
+  quality: 'Quality',
+  console: 'Command line',
+  organizations: 'Organization',
+  documents: 'Document journal',
+  audit: 'Activity log',
+  config: 'Editor',
+  cabinet: 'Personal cabinet',
+  employees: 'Employees',
+  edo: 'EDI',
+  company: 'Company',
+  assets: 'Assets / FA',
+  parties: 'Parties',
 };
 
-export function resolvePageTitle(page: string, customLabels?: Record<string, string>) {
+export function resolvePageTitle(page: string, customLabels?: Record<string, string>, tFn?: (key: string) => string) {
   if (customLabels?.[page]) return customLabels[page];
-  if (PAGE_TITLES[page]) return PAGE_TITLES[page];
-  if (page.startsWith('custom_')) return customLabels?.[page] || page.replace(/^custom_/, 'Форма ');
+  if (PAGE_TITLES[page]) return tFn ? pageTitle(page, tFn) : PAGE_TITLES[page];
+  if (page.startsWith('custom_')) return customLabels?.[page] || page.replace(/^custom_/, 'Form ');
   return page;
 }
 

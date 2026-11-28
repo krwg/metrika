@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import FloatingWidget from './FloatingWidget';
 
@@ -170,6 +171,7 @@ function pickFieldDiffsForEvent(all: FieldDiff[], eventAt: string | undefined, d
 }
 
 export default function AuditPage({ refreshToken, onNotice }: Props) {
+  const { tr, t, locale } = useI18n();
   const [tab, setTab] = useState<'actions' | 'fields'>('actions');
   const [rows, setRows] = useState<any[]>([]);
   const [fieldRows, setFieldRows] = useState<any[]>([]);
@@ -195,7 +197,7 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
         setFieldRows([]);
       }
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось загрузить журнал');
+      onNotice(e?.message || tr('Не удалось загрузить журнал', 'Could not загрузить журнал'));
       setRows([]);
       setFieldRows([]);
     }
@@ -281,67 +283,67 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
     <>
       <div className="page-header">
         <div>
-          <div className="section-label">Отладка и контроль</div>
-          <h1>Журнал действий</h1>
+          <div className="section-label">{tr('Отладка и контроль', 'Отладка и контроль')}</div>
+          <h1>{tr('Журнал действий', 'Журнал действий')}</h1>
           <p>
             Кто и что сделал в программе: вход, правки, удаление контрагентов, выравнивание учёта, ошибки.
-            Фильтр «Ошибки» — только сбои. Клик по строке — подробности и изменение полей.
-          </p>
+            {tr('Фильтр «Ошибки» — только сбои. Клик по строке — подробности и изменение полей.', 'Фильтр «Errors» — только сбои. Клик по строке — подробнqtyи и изменение fields.')}
+                      </p>
           <p className="subtext">
-            Движения остатков смотрите в «Журнале склада». Живой лог и команды — в терминале внизу (help).
-          </p>
+            {tr('Движения остатков смотрите в «Журнале склада». Живой лог и команды — в терминале внизу (help).', 'Movements qtyатков смотрите в «Журнале склада». Живой лог и команды — в терминале внизу (help).')}
+                      </p>
         </div>
         <div className="table-actions">
-          <button type="button" className={`filter-chip ${tab === 'actions' ? 'active' : ''}`} onClick={() => setTab('actions')}>События</button>
-          <button type="button" className={`filter-chip ${tab === 'fields' ? 'active' : ''}`} onClick={() => setTab('fields')}>Поля</button>
-          <button type="button" className="btn btn-secondary" onClick={() => void load()}>Обновить</button>
+          <button type="button" className={`filter-chip ${tab === 'actions' ? 'active' : ''}`} onClick={() => setTab('actions')}>{tr('События', 'Fromобытия')}</button>
+          <button type="button" className={`filter-chip ${tab === 'fields' ? 'active' : ''}`} onClick={() => setTab('fields')}>{tr('Поля', 'Toля')}</button>
+          <button type="button" className="btn btn-secondary" onClick={() => void load()}>{tr('Обновить', 'Refresh')}</button>
         </div>
       </div>
 
       {tab === 'actions' && (
         <section className="table-wrap">
           <div className="table-header">
-            <div><h2>События</h2></div>
+            <div><h2>{tr('События', 'Fromобытия')}</h2></div>
             <span className="table-caption">{visible.length} из {rows.length}</span>
           </div>
           <div className="analytics-list-tools compact-filters">
-            <input placeholder="Поиск: пользователь, объект, комментарий…" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input placeholder={tr('Поиск: пользователь, объект, комментарий…', 'Search: user, объект, комментарий…')} value={search} onChange={(e) => setSearch(e.target.value)} />
             <select value={actionFilter} onChange={(e) => setActionFilter(e.target.value)}>
-              <option value="all">Все действия</option>
+              <option value="all">{tr('Все действия', 'All действия')}</option>
               {actions.map((action) => (
                 <option key={action} value={action}>{ACTION_LABELS[action] || action}</option>
               ))}
             </select>
             <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value as any)}>
-              <option value="all">Все типы</option>
-              <option value="ops">Операции</option>
-              <option value="errors">Ошибки и предупреждения</option>
+              <option value="all">{tr('Все типы', 'All типы')}</option>
+              <option value="ops">{tr('Операции', 'Операции')}</option>
+              <option value="errors">{tr('Ошибки и предупреждения', 'Errors и прunitупреждения')}</option>
             </select>
           </div>
           <div className="table-scroll">
             <table className="ledger-table">
               <thead>
                 <tr>
-                  <th>Дата / время</th>
-                  <th>Действие</th>
-                  <th>Профиль</th>
-                  <th>Комментарий</th>
-                  <th>Объект</th>
+                  <th>{tr('Дата / время', 'Дата / время')}</th>
+                  <th>{tr('Действие', 'Действие')}</th>
+                  <th>{tr('Профиль', 'Profile')}</th>
+                  <th>{tr('Комментарий', 'Comment')}</th>
+                  <th>{tr('Объект', 'Объект')}</th>
                 </tr>
               </thead>
               <tbody>
                 {visible.length === 0 && (
                   <tr>
                     <td colSpan={5} style={{ textAlign: 'center', color: 'var(--muted)', padding: 28 }}>
-                      Пока нет записей
-                    </td>
+                      {tr('Пока нет записей', 'None yet записей')}
+                                          </td>
                   </tr>
                 )}
                 {visible.map((row) => {
                   const errorLike = isErrorAction(String(row.action || ''));
                   const title = ACTION_LABELS[row.action] || row.action;
                   const when = row.created_at ? new Date(row.created_at).toLocaleString('ru-RU') : '—';
-                  const profile = row.user_name || row.user_login || 'Система';
+                  const profile = row.user_name || row.user_login || tr('Система', 'Fromистема');
                   const comment = humanizeDetail(String(row.action || ''), String(row.detail || ''), row);
                   const entityLabel = row.entity
                     ? `${ENTITY_LABELS[row.entity] || row.entity}${row.entity_id != null ? ` #${row.entity_id}` : ''}`
@@ -374,13 +376,13 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
       {tab === 'fields' && (
         <section className="table-wrap">
           <div className="table-header">
-            <div><h2>История полей</h2></div>
+            <div><h2>{tr('История полей', 'История fields')}</h2></div>
             <span className="table-caption">{visibleFields.length} из {fieldRows.length}</span>
           </div>
           <div className="analytics-list-tools compact-filters">
-            <input placeholder="Поиск по полю, значению, объекту…" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input placeholder={tr('Поиск по полю, значению, объекту…', 'Search по полю, значению, объекту…')} value={search} onChange={(e) => setSearch(e.target.value)} />
             <select value={entityFilter} onChange={(e) => setEntityFilter(e.target.value)}>
-              <option value="all">Все объекты</option>
+              <option value="all">{tr('Все объекты', 'All объекты')}</option>
               {entities.map((entity) => (
                 <option key={entity} value={entity}>{ENTITY_LABELS[entity] || entity}</option>
               ))}
@@ -390,17 +392,17 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
             <table>
               <thead>
                 <tr>
-                  <th>Время</th>
-                  <th>Объект</th>
-                  <th>Поле</th>
-                  <th>Было</th>
-                  <th>Стало</th>
-                  <th>Кто</th>
+                  <th>{tr('Время', 'Время')}</th>
+                  <th>{tr('Объект', 'Объект')}</th>
+                  <th>{tr('Поле', 'Toле')}</th>
+                  <th>{tr('Было', 'Было')}</th>
+                  <th>{tr('Стало', 'Fromтало')}</th>
+                  <th>{tr('Кто', 'Кто')}</th>
                 </tr>
               </thead>
               <tbody>
                 {visibleFields.length === 0 && (
-                  <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)', padding: 28 }}>Пока нет изменений полей — отредактируйте товар или категорию</td></tr>
+                  <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)', padding: 28 }}>{tr('Пока нет изменений полей — отредактируйте товар или категорию', 'None yet изменений fields — отрunitактируйте товар или категорию')}</td></tr>
                 )}
                 {visibleFields.map((row) => (
                   <tr key={row.id}>
@@ -420,56 +422,53 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
 
       {selected && (
         <FloatingWidget
-          title={ACTION_LABELS[selected.action] || selected.action || 'Событие'}
+          title={ACTION_LABELS[selected.action] || selected.action || tr('Событие', 'Fromобытие')}
           open
           onClose={() => { setSelected(null); setFieldDiff([]); }}
           width={640}
           zIndex={1780}
         >
-          <div className="section-label">Карточка события</div>
+          <div className="section-label">{tr('Карточка события', 'Card события')}</div>
           <p className="subtext" style={{ marginTop: 4 }}>
             {selected.created_at ? new Date(selected.created_at).toLocaleString('ru-RU') : '—'}
             {' · '}
-            {selected.user_name || selected.user_login || 'Система'}
+            {selected.user_name || selected.user_login || tr('Система', 'Fromистема')}
             {selected.user_login ? ` (${selected.user_login})` : ''}
           </p>
 
           <div className="form-grid" style={{ marginTop: 12 }}>
-            <label className="field-wide">Что произошло
-              <textarea readOnly rows={4} value={selectedComment} />
+            <label className="field-wide">{tr('Что произошло', 'Что произошло')}<textarea readOnly rows={4} value={selectedComment} />
             </label>
-            <label>Объект
-              <input
+            <label>{tr('Объект', 'Объект')}<input
                 readOnly
                 value={selected.entity
                   ? `${ENTITY_LABELS[selected.entity] || selected.entity}${selected.entity_id != null ? ` #${selected.entity_id}` : ''}`
                   : '—'}
               />
             </label>
-            <label>Код действия
-              <input readOnly className="mono" value={selected.action || '—'} />
+            <label>{tr('Код действия', 'Код действия')}<input readOnly className="mono" value={selected.action || '—'} />
             </label>
           </div>
 
           <div style={{ marginTop: 16 }}>
-            <div className="section-label">Изменения полей</div>
+            <div className="section-label">{tr('Изменения полей', 'Изменения fields')}</div>
             {diffLoading ? (
-              <p className="subtext" style={{ marginTop: 8 }}>Загрузка диффа…</p>
+              <p className="subtext" style={{ marginTop: 8 }}>{tr('Загрузка диффа…', 'Загрузка диффа…')}</p>
             ) : fieldDiff.length === 0 ? (
               <p className="subtext" style={{ marginTop: 8 }}>
                 {String(selected.action || '').endsWith('.update')
-                  ? 'Построчный дифф для этой записи не найден (старое событие без истории полей или изменение без смены значений).'
-                  : 'Для этого типа события дифф полей не применяется.'}
+                  ? tr('Построчный дифф для этой записи не найден (старое событие без истории полей или изменение без смены значений).', 'Пqtyрочный дифф для этой записи не найден (старое событие без истории fields или изменение без смены значений).')
+                  : tr('Для этого типа события дифф полей не применяется.', 'Для этого типа события дифф fields не применяется.')}
               </p>
             ) : (
               <div className="table-scroll" style={{ marginTop: 8, maxHeight: 280 }}>
                 <table>
                   <thead>
                     <tr>
-                      <th>Поле</th>
-                      <th>Было</th>
-                      <th>Стало</th>
-                      {fieldDiff.some((r) => r.user_name) ? <th>Кто</th> : null}
+                      <th>{tr('Поле', 'Toле')}</th>
+                      <th>{tr('Было', 'Было')}</th>
+                      <th>{tr('Стало', 'Fromтало')}</th>
+                      {fieldDiff.some((r) => r.user_name) ? <th>{tr('Кто', 'Кто')}</th> : null}
                     </tr>
                   </thead>
                   <tbody>

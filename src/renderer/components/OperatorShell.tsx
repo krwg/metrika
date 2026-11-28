@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useI18n } from '../i18n';
 import ScannerPanel, { ScanMode } from './ScannerPanel';
 import StockOpsPanel from './StockOpsPanel';
 import FloatingWidget from './FloatingWidget';
@@ -34,36 +35,29 @@ const MODE_SCAN: Record<OpMode, ScanMode> = {
   transfer: 'item',
 };
 
-const MODE_TITLE: Record<OpMode, string> = {
-  lookup: 'Поиск товара',
-  receipt: 'Приход',
-  issue: 'Расход',
-  pair: 'Товар + ячейка',
-  audit: 'Ревизия',
-  transfer: 'Перемещение',
-};
-
-const MODE_META: Record<OpMode, { label: string; hint: string; icon: string; tone: string; countKey?: string }> = {
-  lookup: { label: 'Поиск', hint: 'Карточка по штрихкоду', icon: '⌕', tone: 'amber' },
-  receipt: { label: 'Приход', hint: 'Оприходовать на ячейку', icon: '↓', tone: 'teal', countKey: 'month_received' },
-  issue: { label: 'Расход', hint: 'Списать со склада', icon: '↑', tone: 'coral', countKey: 'month_issued' },
-  pair: { label: 'Товар + ячейка', hint: 'Два скана подряд', icon: '⇄', tone: 'sage' },
-  audit: { label: 'Ревизия', hint: 'Пересчёт факта', icon: '☰', tone: 'slate', countKey: 'low_stock_count' },
-  transfer: { label: 'Перемещение', hint: 'С ячейки на ячейку', icon: '⇢', tone: 'slate' },
-};
-
-function greetingForHour(hour: number) {
-  if (hour >= 5 && hour < 12) return 'Доброе утро';
-  if (hour >= 12 && hour < 17) return 'Добрый день';
-  if (hour >= 17 && hour < 23) return 'Добрый вечер';
-  return 'Доброй ночи';
-}
 
 function lineId() {
   return `line-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
 export default function OperatorShell({ session, onLogout, onNotice, onOpenItem }: Props) {
+  const { tr } = useI18n();
+  const MODE_TITLE = useMemo<Record<OpMode, string>>(() => ({
+    lookup: tr('Поиск товара', 'Item lookup'),
+    receipt: tr('Приход', 'Receipt'),
+    issue: tr('Расход', 'Issue'),
+    pair: tr('Товар + ячейка', 'Item + bin'),
+    audit: tr('Ревизия', 'Stocktake'),
+    transfer: tr('Перемещение', 'Transfer'),
+  }), [tr]);
+  const MODE_META = useMemo<Record<OpMode, { label: string; hint: string; icon: string; tone: string; countKey?: string }>>(() => ({
+    lookup: { label: tr('Поиск', 'Lookup'), hint: tr('Карточка по штрихкоду', 'Card by barcode'), icon: '⌕', tone: 'amber' },
+    receipt: { label: tr('Приход', 'Receipt'), hint: tr('Оприходовать на ячейку', 'Receive into bin'), icon: '↓', tone: 'teal', countKey: 'month_received' },
+    issue: { label: tr('Расход', 'Issue'), hint: tr('Списать со склада', 'Issue from warehouse'), icon: '↑', tone: 'coral', countKey: 'month_issued' },
+    pair: { label: tr('Товар + ячейка', 'Item + bin'), hint: tr('Два скана подряд', 'Two scans in a row'), icon: '⇄', tone: 'sage' },
+    audit: { label: tr('Ревизия', 'Stocktake'), hint: tr('Пересчёт факта', 'Recount on hand'), icon: '☰', tone: 'slate', countKey: 'low_stock_count' },
+    transfer: { label: tr('Перемещение', 'Transfer'), hint: tr('С ячейки на ячейку', 'Bin to bin'), icon: '⇢', tone: 'slate' },
+  }), [tr]);
   const [mode, setMode] = useState<OpMode | null>(null);
   const [lastItem, setLastItem] = useState<any | null>(null);
   const [locations, setLocations] = useState<any[]>([]);
@@ -114,27 +108,33 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [query]);
 
-  const hello = useMemo(() => greetingForHour(new Date().getHours()), []);
-  const name = greetingName(session?.user, 'Оператор');
-  const org = session?.organization?.name || 'Метрика';
+  const hello = useMemo(() => {
+    const hour = new Date().getHours();
+    if (hour >= 5 && hour < 12) return tr('Доброе утро', 'Good morning');
+    if (hour >= 12 && hour < 17) return tr('Добрый день', 'Good afternoon');
+    if (hour >= 17 && hour < 23) return tr('Добрый вечер', 'Good evening');
+    return tr('Доброй ночи', 'Good night');
+  }, [tr]);
+  const name = greetingName(session?.user, tr('Оператор', 'Operator'));
+  const org = session?.organization?.name || tr('Метрика', 'Metrika');
 
   const pushLine = useCallback((line: Omit<SessionLine, 'id'>) => {
     setSessionLines((current) => [{ ...line, id: lineId() }, ...current].slice(0, 40));
   }, []);
 
   const handleScan = useCallback(async (barcode: string) => {
-    if (!mode) { onNotice('Сначала выберите операцию'); return; }
+    if (!mode) { onNotice(tr('Сначала выберите операцию', 'Select an operation first')); return; }
     const code = String(barcode || '').trim();
     if (!code) return;
 
     if (mode === 'audit') {
-      if (!auditId) { onNotice('Сначала откройте ревизию по адресу'); return; }
+      if (!auditId) { onNotice(tr('Сначала откройте ревизию по адресу', 'Open a stocktake for this location first')); return; }
       const item = await (window as any).api.findItemByBarcode(code);
-      if (!item) { onNotice('Товар не найден'); return; }
+      if (!item) { onNotice(tr('Товар не найден', 'Item not found')); return; }
       await (window as any).api.countInventory(auditId, item.id, 1);
       setLastItem(item);
-      pushLine({ itemId: item.id, name: item.name, detail: 'Ревизия +1', qty: 1, kind: 'audit' });
-      onNotice(`${item.name}: +1 в ревизию`);
+      pushLine({ itemId: item.id, name: item.name, detail: tr('Ревизия +1', 'Stocktake +1'), qty: 1, kind: 'audit' });
+      onNotice(tr(`${item.name}: +1 в ревизию`, `${item.name}: +1 to stocktake`));
       return;
     }
 
@@ -143,7 +143,7 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
         (window as any).api.findItemByBarcode(code),
         (window as any).api.findLocationByBarcode(code),
       ]);
-      if (!item && !location) { onNotice('Код не найден'); return; }
+      if (!item && !location) { onNotice(tr('Код не найден', 'Code not recognized')); return; }
       const scanned = item ? { kind: 'item' as const, value: item } : { kind: 'location' as const, value: location };
       const pending = pairPending.current;
       if (!pending || pending.kind === scanned.kind) {
@@ -151,8 +151,8 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
         else setLocationId(String(scanned.value.id));
         pairPending.current = scanned;
         setPairStatus(scanned.kind === 'item'
-          ? `Товар: ${scanned.value.name}. Отсканируйте ячейку.`
-          : `Ячейка: ${scanned.value.name}. Отсканируйте товар.`);
+          ? tr(`Товар: ${scanned.value.name}. Отсканируйте ячейку.`, `Item: ${scanned.value.name}. Scan bin.`)
+          : tr(`Ячейка: ${scanned.value.name}. Отсканируйте товар.`, `Bin: ${scanned.value.name}. Scan item.`));
         return;
       }
       const scannedItem = scanned.kind === 'item' ? scanned.value : pending.value;
@@ -162,7 +162,7 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
           item_id: scannedItem.id,
           location_id: scannedLocation.id,
           delta: 1,
-          comment: 'Оператор: товар+ячейка',
+          comment: tr('Оператор: товар+ячейка', 'Operator: item+bin'),
         });
         setLastItem(scannedItem);
         setLocationId(String(scannedLocation.id));
@@ -178,34 +178,34 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
         pairPending.current = null;
         setRefreshToken((v) => v + 1);
       } catch (e: any) {
-        onNotice(e?.message || 'Не удалось оприходовать');
+        onNotice(e?.message || tr('Не удалось оприходовать', 'Could not receive'));
       }
       return;
     }
 
     const item = await (window as any).api.findItemByBarcode(code);
-    if (!item) { onNotice('Товар не найден в каталоге'); setLastItem(null); return; }
+    if (!item) { onNotice(tr('Товар не найден в каталоге', 'Item not in catalog')); setLastItem(null); return; }
     setLastItem(item);
 
     if (mode === 'lookup') {
       pushLine({
         itemId: item.id,
         name: item.name,
-        detail: (item.barcodes || [item.barcode]).filter(Boolean)[0] || item.sku || 'карточка',
+        detail: (item.barcodes || [item.barcode]).filter(Boolean)[0] || item.sku || tr('карточка', 'card'),
         qty: 1,
         kind: 'lookup',
       });
-      onNotice(`Найден: ${item.name}`);
+      onNotice(tr(`Найден: ${item.name}`, `Found: ${item.name}`));
       onOpenItem?.(item);
       return;
     }
 
     if (mode === 'transfer') {
-      if (!locationId || !toLocationId) { onNotice('Выберите ячейку «откуда» и «куда»'); return; }
-      if (String(locationId) === String(toLocationId)) { onNotice('Ячейки должны отличаться'); return; }
+      if (!locationId || !toLocationId) { onNotice(tr('Выберите ячейку «откуда» и «куда»', 'Select from and to bins')); return; }
+      if (String(locationId) === String(toLocationId)) { onNotice(tr('Ячейки должны отличаться', 'Bins must differ')); return; }
       const amount = Math.max(1, qty);
-      const fromName = locations.find((l) => String(l.id) === String(locationId))?.name || 'откуда';
-      const toName = locations.find((l) => String(l.id) === String(toLocationId))?.name || 'куда';
+      const fromName = locations.find((l) => String(l.id) === String(locationId))?.name || tr('откуда', 'from');
+      const toName = locations.find((l) => String(l.id) === String(toLocationId))?.name || tr('куда', 'to');
       setTransferDraft((current) => {
         const existing = current.find((row) => row.item_id === item.id);
         if (existing) {
@@ -218,24 +218,24 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
       pushLine({
         itemId: item.id,
         name: item.name,
-        detail: `${fromName} → ${toName} · черновик`,
+        detail: `${fromName} → ${toName} · ${tr('черновик', 'draft')}`,
         qty: amount,
         kind: 'move',
       });
-      onNotice(`В черновик TR: ${item.name} × ${amount}`);
+      onNotice(tr(`В черновик TR: ${item.name} × ${amount}`, `TR draft: ${item.name} × ${amount}`));
       return;
     }
 
-    if (!locationId) { onNotice('Выберите ячейку'); return; }
+    if (!locationId) { onNotice(tr('Выберите ячейку', 'Select a bin')); return; }
     const delta = mode === 'issue' ? -Math.max(1, qty) : Math.max(1, qty);
     try {
       await (window as any).api.adjustInventory({
         item_id: item.id,
         location_id: Number(locationId),
         delta,
-        comment: mode === 'issue' ? 'Оператор: расход' : 'Оператор: приход',
+        comment: mode === 'issue' ? tr('Оператор: расход', 'Operator: issue') : tr('Оператор: приход', 'Operator: receipt'),
       });
-      const locName = locations.find((l) => String(l.id) === String(locationId))?.name || 'ячейка';
+      const locName = locations.find((l) => String(l.id) === String(locationId))?.name || tr('ячейка', 'bin');
       pushLine({
         itemId: item.id,
         name: item.name,
@@ -243,62 +243,62 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
         qty: Math.abs(delta),
         kind: mode === 'issue' ? 'out' : 'in',
       });
-      onNotice(`${mode === 'issue' ? 'Расход' : 'Приход'}: ${item.name} × ${Math.abs(delta)}`);
+      onNotice(`${mode === 'issue' ? tr('Расход', 'Issue') : tr('Приход', 'Receipt')}: ${item.name} × ${Math.abs(delta)}`);
       setRefreshToken((v) => v + 1);
     } catch (e: any) {
-      onNotice(e?.message || 'Операция отклонена');
+      onNotice(e?.message || tr('Операция отклонена', 'Operation rejected'));
     }
   }, [mode, auditId, locationId, toLocationId, qty, locations, onNotice, onOpenItem, pushLine]);
 
   async function startAudit() {
-    if (!locationId) { onNotice('Выберите адрес ревизии'); return; }
+    if (!locationId) { onNotice(tr('Выберите адрес ревизии', 'Select stocktake location')); return; }
     try {
       const result = await (window as any).api.startInventory(Number(locationId));
       setAuditId(result.id);
       setMode('audit');
-      onNotice('Ревизия открыта');
+      onNotice(tr('Ревизия открыта', 'Stocktake opened'));
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось открыть ревизию');
+      onNotice(e?.message || tr('Не удалось открыть ревизию', 'Could not open stocktake'));
     }
   }
 
   async function acceptAudit() {
     if (!auditId) return;
-    if (!window.confirm('Принять факт ревизии?')) return;
+    if (!window.confirm(tr('Принять факт ревизии?', 'Accept stocktake counts?'))) return;
     try {
       await (window as any).api.acceptInventory(auditId);
       setAuditId(null);
-      onNotice('Ревизия принята');
+      onNotice(tr('Ревизия принята', 'Stocktake accepted'));
       setRefreshToken((v) => v + 1);
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось принять ревизию');
+      onNotice(e?.message || tr('Не удалось принять ревизию', 'Could not accept stocktake'));
     }
   }
 
   async function postTransferDraft() {
-    if (!locationId || !toLocationId) { onNotice('Укажите ячейки'); return; }
-    if (!transferDraft.length) { onNotice('Добавьте товары в черновик сканом'); return; }
+    if (!locationId || !toLocationId) { onNotice(tr('Укажите ячейки', 'Specify bins')); return; }
+    if (!transferDraft.length) { onNotice(tr('Добавьте товары в черновик сканом', 'Scan items into the draft')); return; }
     setTransferBusy(true);
     try {
       const result = await (window as any).api.transferInventory({
         from_location_id: Number(locationId),
         to_location_id: Number(toLocationId),
-        note: 'Оператор: перемещение',
+        note: tr('Оператор: перемещение', 'Operator: transfer'),
         lines: transferDraft.map((row) => ({ item_id: row.item_id, quantity: row.quantity })),
       });
-      const fromName = locations.find((l) => String(l.id) === String(locationId))?.name || 'откуда';
-      const toName = locations.find((l) => String(l.id) === String(toLocationId))?.name || 'куда';
+      const fromName = locations.find((l) => String(l.id) === String(locationId))?.name || tr('откуда', 'from');
+      const toName = locations.find((l) => String(l.id) === String(toLocationId))?.name || tr('куда', 'to');
       pushLine({
         name: result.doc_no,
-        detail: `${fromName} → ${toName} · ${result.lines} поз.`,
+        detail: `${fromName} → ${toName} · ${result.lines} ${tr('поз.', 'lines')}`,
         qty: result.quantity,
         kind: 'move',
       });
       setTransferDraft([]);
-      onNotice(`Проведено ${result.doc_no}: ${result.lines} поз. · ${result.quantity} ед.`);
+      onNotice(tr(`Проведено ${result.doc_no}: ${result.lines} поз. · ${result.quantity} ед.`, `Posted ${result.doc_no}: ${result.lines} lines · ${result.quantity} units`));
       setRefreshToken((v) => v + 1);
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось провести перемещение');
+      onNotice(e?.message || tr('Не удалось провести перемещение', 'Could not post transfer'));
     } finally {
       setTransferBusy(false);
     }
@@ -308,10 +308,10 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
     if (!lastItem?.id) return;
     try {
       const result = await (window as any).api.printItemLabels(lastItem.id);
-      if (result === 'printed') onNotice('Этикетки отправлены');
-      else if (result) onNotice(`Этикетки: ${result}`);
+      if (result === 'printed') onNotice(tr('Этикетки отправлены', 'Labels sent to printer'));
+      else if (result) onNotice(tr(`Этикетки: ${result}`, `Labels: ${result}`));
     } catch (e: any) {
-      onNotice(e?.message || 'Печать не выполнена');
+      onNotice(e?.message || tr('Печать не выполнена', 'Print failed'));
     }
   }
 
@@ -324,10 +324,10 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
         void (async () => {
           try {
             await (window as any).api.undoLastTransaction();
-            onNotice('Последнее движение отменено');
+            onNotice(tr('Последнее движение отменено', 'Last movement undone'));
             setRefreshToken((v) => v + 1);
           } catch (e: any) {
-            onNotice(e?.message || 'Не удалось отменить');
+            onNotice(e?.message || tr('Не удалось отменить', 'Could not undo'));
           }
         })();
         return;
@@ -336,12 +336,12 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
       if (op === 'writeoff' || op === 'surplus' || op === 'regrade' || op === 'disassemble' || op === 'assemble') {
         setMode(null);
         setStockLaunch(op);
-        onNotice(`Процедура: ${hit.name}`);
+        onNotice(tr(`Процедура: ${hit.name}`, `Procedure: ${hit.name}`));
         return;
       }
       if (op === 'lookup' || op === 'receipt' || op === 'issue' || op === 'pair' || op === 'audit' || op === 'transfer') {
         setMode(op);
-        onNotice(`Процедура: ${hit.name}`);
+        onNotice(tr(`Процедура: ${hit.name}`, `Procedure: ${hit.name}`));
       }
       return;
     }
@@ -352,7 +352,7 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
       pushLine({
         itemId: item.id,
         name: item.name,
-        detail: (item.barcodes || [item.barcode]).filter(Boolean)[0] || item.sku || 'поиск',
+        detail: (item.barcodes || [item.barcode]).filter(Boolean)[0] || item.sku || tr('поиск', 'lookup'),
         qty: 1,
         kind: 'lookup',
       });
@@ -370,20 +370,20 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
   const sessionQty = sessionLines.reduce((sum, line) => sum + Number(line.qty || 0), 0);
   const draftQty = transferDraft.reduce((sum, row) => sum + Number(row.quantity || 0), 0);
   const primaryCta = !mode
-    ? { label: 'Выберите операцию', disabled: true, onClick: () => undefined }
+    ? { label: tr('Выберите операцию', 'Select operation'), disabled: true, onClick: () => undefined }
     : mode === 'audit'
       ? auditId
-        ? { label: 'Принять ревизию', disabled: false, onClick: () => void acceptAudit() }
-        : { label: 'Открыть ревизию', disabled: !locationId, onClick: () => void startAudit() }
+        ? { label: tr('Принять ревизию', 'Accept stocktake'), disabled: false, onClick: () => void acceptAudit() }
+        : { label: tr('Открыть ревизию', 'Open stocktake'), disabled: !locationId, onClick: () => void startAudit() }
       : mode === 'lookup'
-        ? { label: lastItem ? 'Открыть карточку' : 'Сканируйте товар', disabled: !lastItem, onClick: () => lastItem && onOpenItem?.(lastItem) }
+        ? { label: lastItem ? tr('Открыть карточку', 'Open card') : tr('Сканируйте товар', 'Scan item'), disabled: !lastItem, onClick: () => lastItem && onOpenItem?.(lastItem) }
         : mode === 'transfer'
           ? (!locationId || !toLocationId)
-            ? { label: 'Укажите ячейки', disabled: true, onClick: () => undefined }
+            ? { label: tr('Укажите ячейки', 'Specify bins'), disabled: true, onClick: () => undefined }
             : transferDraft.length
-              ? { label: transferBusy ? 'Проведение…' : `Провести TR · ${transferDraft.length} поз. (${draftQty})`, disabled: transferBusy, onClick: () => void postTransferDraft() }
-              : { label: 'Сканируйте товары в черновик', disabled: false, onClick: () => searchRef.current?.focus() }
-          : { label: `${MODE_TITLE[mode]} · сканируйте`, disabled: false, onClick: () => searchRef.current?.focus() };
+              ? { label: transferBusy ? tr('Проведение…', 'Posting…') : tr(`Провести TR · ${transferDraft.length} поз. (${draftQty})`, `Post TR · ${transferDraft.length} lines (${draftQty})`), disabled: transferBusy, onClick: () => void postTransferDraft() }
+              : { label: tr('Сканируйте товары в черновик', 'Scan items into draft'), disabled: false, onClick: () => searchRef.current?.focus() }
+          : { label: `${MODE_TITLE[mode]} · ${tr('сканируйте', 'scan')}`, disabled: false, onClick: () => searchRef.current?.focus() };
 
   const modes: OpMode[] = ['lookup', 'receipt', 'issue', 'transfer', 'pair', 'audit'];
   const recentProcs = recentIds.map((id) => getProcedure(id)).filter(Boolean);
@@ -402,9 +402,9 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
     <div className="op-pos">
       <header className="op-pos-header">
         <div className="op-pos-brand">
-          <div className="section-label">Склад · оператор</div>
+          <div className="section-label">{tr('Склад · оператор', 'Warehouse · operator')}</div>
           <h1>{mode ? MODE_TITLE[mode] : `${hello}, ${name}`}</h1>
-          <p>{org} · рабочее место</p>
+          <p>{org} · {tr('рабочее место', 'workstation')}</p>
         </div>
         <div className="op-pos-search-wrap">
           <span className="op-pos-search-icon" aria-hidden="true">⌕</span>
@@ -413,17 +413,17 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
             className="op-pos-search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Товар, ревизия, расход, списание…"
-            aria-label="Поиск товаров и процедур"
+            placeholder={tr('Товар, ревизия, расход, списание…', 'Item, stocktake, issue, write-off…')}
+            aria-label={tr('Поиск товаров и процедур', 'Search items and procedures')}
           />
           {(searchHits.length > 0 || query.trim()) && (
             <div className="op-pos-search-menu">
               {searchHits.length === 0 ? (
-                <div className="op-pos-search-item" style={{ cursor: 'default' }}><span>Ничего не найдено</span></div>
+                <div className="op-pos-search-item" style={{ cursor: 'default' }}><span>{tr('Ничего не найдено', 'No results')}</span></div>
               ) : searchHits.map((hit) => (
                 <button key={`${hit.kind}-${hit.id}`} type="button" className="op-pos-search-item" onClick={() => pickSearchHit(hit)}>
                   <strong>
-                    {hit.kind === 'procedure' ? <span className="search-hit-badge">Процедура</span> : null}
+                    {hit.kind === 'procedure' ? <span className="search-hit-badge">{tr('Процедура', 'Procedure')}</span> : null}
                     {hit.name}
                   </strong>
                   <span>{hit.hint}</span>
@@ -433,23 +433,23 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
           )}
         </div>
         <div className="op-pos-header-actions">
-          <button type="button" className="btn btn-secondary" onClick={() => setHelpOpen(true)}>Справка</button>
+          <button type="button" className="btn btn-secondary" onClick={() => setHelpOpen(true)}>{tr('Справка', 'Help')}</button>
           {mode ? (
             <button
               type="button"
               className="btn btn-secondary"
               onClick={() => { setMode(null); setPairStatus(''); pairPending.current = null; }}
             >
-              ← Меню
+              {tr('← Меню', '← Menu')}
             </button>
           ) : (
-            <button type="button" className="btn btn-text" onClick={onLogout}>Выход</button>
+            <button type="button" className="btn btn-text" onClick={onLogout}>{tr('Выход', 'Sign out')}</button>
           )}
         </div>
       </header>
 
       {helpOpen && (
-        <FloatingWidget title="База знаний · оператор" open onClose={() => setHelpOpen(false)} width={880} zIndex={1820}>
+        <FloatingWidget title={tr('База знаний · оператор', 'Knowledge base · operator')} open onClose={() => setHelpOpen(false)} width={880} zIndex={1820}>
           <InfoPage
             session={session}
             compact
@@ -475,7 +475,7 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
             <div className="op-pos-menu">
               {recentProcs.length > 0 && (
                 <section className="arm-group">
-                  <div className="arm-group-head"><h2>Недавние</h2></div>
+                  <div className="arm-group-head"><h2>{tr('Недавние', 'Recent')}</h2></div>
                   <div className="op-pos-recent">
                     {recentProcs.map((proc) => (
                       <button
@@ -491,62 +491,62 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
                 </section>
               )}
               <section className="arm-group">
-                <div className="arm-group-head"><h2>Приёмка и размещение</h2></div>
+                <div className="arm-group-head"><h2>{tr('Приёмка и размещение', 'Receiving and putaway')}</h2></div>
                 <div className="op-pos-tiles">
                   <button type="button" className="op-pos-tile tone-teal" onClick={() => startMode('receipt', 'receipt')}>
                     <span className="op-pos-tile-icon">↓</span>
-                    <strong>Приход</strong>
-                    <span className="op-pos-tile-hint">Оприходовать на ячейку</span>
+                    <strong>{tr('Приход', 'Receipt')}</strong>
+                    <span className="op-pos-tile-hint">{tr('Оприходовать на ячейку', 'Receive into bin')}</span>
                   </button>
                   <button type="button" className="op-pos-tile tone-sage" onClick={() => startMode('pair', 'pair')}>
                     <span className="op-pos-tile-icon">⇄</span>
-                    <strong>Размещение</strong>
-                    <span className="op-pos-tile-hint">Товар + ячейка</span>
+                    <strong>{tr('Размещение', 'Putaway')}</strong>
+                    <span className="op-pos-tile-hint">{tr('Товар + ячейка', 'Item + bin')}</span>
                   </button>
                   <button type="button" className="op-pos-tile tone-amber" onClick={() => { rememberProc('surplus'); setStockLaunch('surplus'); }}>
                     <span className="op-pos-tile-icon">＋</span>
-                    <strong>Излишки</strong>
-                    <span className="op-pos-tile-hint">Акт оприходования</span>
+                    <strong>{tr('Излишки', 'Surplus')}</strong>
+                    <span className="op-pos-tile-hint">{tr('Акт оприходования', 'Surplus receipt act')}</span>
                   </button>
                 </div>
               </section>
               <section className="arm-group">
-                <div className="arm-group-head"><h2>Отгрузка и расход</h2></div>
+                <div className="arm-group-head"><h2>{tr('Отгрузка и расход', 'Shipping and issue')}</h2></div>
                 <div className="op-pos-tiles">
                   <button type="button" className="op-pos-tile tone-coral" onClick={() => startMode('issue', 'issue')}>
                     <span className="op-pos-tile-icon">↑</span>
-                    <strong>Расход</strong>
-                    <span className="op-pos-tile-hint">Списать со склада</span>
+                    <strong>{tr('Расход', 'Issue')}</strong>
+                    <span className="op-pos-tile-hint">{tr('Списать со склада', 'Issue from warehouse')}</span>
                   </button>
                   <button type="button" className="op-pos-tile tone-coral" onClick={() => { rememberProc('writeoff'); setStockLaunch('writeoff'); }}>
                     <span className="op-pos-tile-icon">✕</span>
-                    <strong>Списание</strong>
-                    <span className="op-pos-tile-hint">Акт с основанием</span>
+                    <strong>{tr('Списание', 'Write-off')}</strong>
+                    <span className="op-pos-tile-hint">{tr('Акт с основанием', 'Write-off act')}</span>
                   </button>
                   <button type="button" className="op-pos-tile tone-slate" onClick={() => startMode('audit', 'audit')}>
                     <span className="op-pos-tile-icon">☰</span>
-                    <strong>Ревизия</strong>
-                    <span className="op-pos-tile-hint">Пересчёт факта</span>
+                    <strong>{tr('Ревизия', 'Stocktake')}</strong>
+                    <span className="op-pos-tile-hint">{tr('Пересчёт факта', 'Recount on hand')}</span>
                   </button>
                 </div>
               </section>
               <section className="arm-group">
-                <div className="arm-group-head"><h2>Прочие операции</h2></div>
+                <div className="arm-group-head"><h2>{tr('Прочие операции', 'Other operations')}</h2></div>
                 <div className="op-pos-tiles">
                   <button type="button" className="op-pos-tile tone-slate" onClick={() => startMode('transfer', 'transfer')}>
                     <span className="op-pos-tile-icon">⇢</span>
-                    <strong>Перемещение</strong>
-                    <span className="op-pos-tile-hint">С ячейки на ячейку</span>
+                    <strong>{tr('Перемещение', 'Transfer')}</strong>
+                    <span className="op-pos-tile-hint">{tr('С ячейки на ячейку', 'Bin to bin')}</span>
                   </button>
                   <button type="button" className="op-pos-tile tone-amber" onClick={() => startMode('lookup', 'lookup')}>
                     <span className="op-pos-tile-icon">⌕</span>
-                    <strong>Поиск</strong>
-                    <span className="op-pos-tile-hint">Карточка по скану</span>
+                    <strong>{tr('Поиск', 'Lookup')}</strong>
+                    <span className="op-pos-tile-hint">{tr('Карточка по скану', 'Card by scan')}</span>
                   </button>
                   <button type="button" className="op-pos-tile tone-sage" onClick={() => { rememberProc('regrade'); setStockLaunch('regrade'); }}>
                     <span className="op-pos-tile-icon">⇆</span>
-                    <strong>Пересортица</strong>
-                    <span className="op-pos-tile-hint">Товар → товар</span>
+                    <strong>{tr('Пересортица', 'Misgrade')}</strong>
+                    <span className="op-pos-tile-hint">{tr('Товар → товар', 'Item → item')}</span>
                   </button>
                 </div>
               </section>
@@ -567,18 +567,18 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
               </div>
 
               <section className="op-pos-work card">
-                <div className="section-label">Режим</div>
+                <div className="section-label">{tr('Режим', 'Mode')}</div>
                 <h2>{MODE_TITLE[mode]}</h2>
                 <p className="subtext">
                   {mode === 'pair'
-                    ? (pairStatus || 'Сканируйте товар и ячейку в любом порядке')
+                    ? (pairStatus || tr('Сканируйте товар и ячейку в любом порядке', 'Scan item and bin in any order'))
                     : mode === 'audit'
-                      ? (auditId ? `Акт #${auditId} · сканируйте товары` : 'Выберите ячейку и откройте ревизию')
+                      ? (auditId ? tr(`Акт #${auditId} · сканируйте товары`, `Act #${auditId} · scan items`) : tr('Выберите ячейку и откройте ревизию', 'Select bin and open stocktake'))
                       : mode === 'transfer'
                         ? transferDraft.length
-                          ? `Черновик: ${transferDraft.length} поз. · ${draftQty} ед. · проведите TR`
-                          : 'Укажите ячейки, сканируйте товары в черновик, затем проведите TR'
-                        : 'Сканируйте штрихкод или найдите товар сверху'}
+                          ? tr(`Черновик: ${transferDraft.length} поз. · ${draftQty} ед. · проведите TR`, `Draft: ${transferDraft.length} lines · ${draftQty} units · post TR`)
+                          : tr('Укажите ячейки, сканируйте товары в черновик, затем проведите TR', 'Set bins, scan items into draft, then post TR')
+                        : tr('Сканируйте штрихкод или найдите товар сверху', 'Scan barcode or search above')}
                 </p>
 
                 <ScannerPanel
@@ -589,19 +589,19 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
                   pairStatus={pairStatus}
                   activeHint={
                     mode === 'pair'
-                      ? 'Сканируйте товар и ячейку'
+                      ? tr('Сканируйте товар и ячейку', 'Scan item and bin')
                       : mode === 'audit'
-                        ? (auditId ? 'Сканируйте товары ревизии' : 'Откройте ревизию')
-                        : 'Готов к скану'
+                        ? (auditId ? tr('Сканируйте товары ревизии', 'Scan stocktake items') : tr('Откройте ревизию', 'Open stocktake'))
+                        : tr('Готов к скану', 'Ready to scan')
                   }
                 />
 
                 <div className="form-grid" style={{ marginTop: 12 }}>
                   {mode === 'transfer' ? (
                     <>
-                      <label>Откуда
+                      <label>{tr('Откуда', 'From')}
                         <select value={locationId} onChange={(e) => setLocationId(e.target.value)}>
-                          <option value="">Ячейка-источник</option>
+                          <option value="">{tr('Ячейка-источник', 'Source bin')}</option>
                           {cells.map((l) => (
                             <option key={l.id} value={l.id}>
                               {l.name}{l.barcode ? ` · ${l.barcode}` : ''}
@@ -609,9 +609,9 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
                           ))}
                         </select>
                       </label>
-                      <label>Куда
+                      <label>{tr('Куда', 'To')}
                         <select value={toLocationId} onChange={(e) => setToLocationId(e.target.value)}>
-                          <option value="">Ячейка-приёмник</option>
+                          <option value="">{tr('Ячейка-приёмник', 'Destination bin')}</option>
                           {cells.map((l) => (
                             <option key={l.id} value={l.id}>
                               {l.name}{l.barcode ? ` · ${l.barcode}` : ''}
@@ -619,15 +619,15 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
                           ))}
                         </select>
                       </label>
-                      <label>Количество
+                      <label>{tr('Количество', 'Quantity')}
                         <input type="number" min={1} value={qty} onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))} />
                       </label>
                     </>
                   ) : (
                     <>
-                      <label>Ячейка / адрес
+                      <label>{tr('Ячейка / адрес', 'Bin / location')}
                         <select value={locationId} onChange={(e) => setLocationId(e.target.value)}>
-                          <option value="">Выберите адрес</option>
+                          <option value="">{tr('Выберите адрес', 'Select location')}</option>
                           {cells.map((l) => (
                             <option key={l.id} value={l.id}>
                               {l.name}{l.barcode ? ` · ${l.barcode}` : ''}
@@ -636,7 +636,7 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
                         </select>
                       </label>
                       {(mode === 'receipt' || mode === 'issue') && (
-                        <label>Количество
+                        <label>{tr('Количество', 'Quantity')}
                           <input type="number" min={1} value={qty} onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))} />
                         </label>
                       )}
@@ -648,13 +648,13 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
                   <div className="op-pos-audit-actions">
                     {!auditId ? (
                       <button type="button" className="btn btn-primary" disabled={!locationId} onClick={() => void startAudit()}>
-                        Открыть ревизию
+                        {tr('Открыть ревизию', 'Open stocktake')}
                       </button>
                     ) : (
                       <>
-                        <span className="connection-state connected">Акт #{auditId}</span>
-                        <button type="button" className="btn btn-primary" onClick={() => void acceptAudit()}>Принять факт</button>
-                        <button type="button" className="btn btn-text" onClick={() => setAuditId(null)}>Закрыть без принятия</button>
+                        <span className="connection-state connected">{tr('Акт', 'Act')} #{auditId}</span>
+                        <button type="button" className="btn btn-primary" onClick={() => void acceptAudit()}>{tr('Принять факт', 'Accept counts')}</button>
+                        <button type="button" className="btn btn-text" onClick={() => setAuditId(null)}>{tr('Закрыть без принятия', 'Close without accepting')}</button>
                       </>
                     )}
                   </div>
@@ -663,7 +663,7 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
 
               {lastItem && (
                 <section className="op-pos-last card">
-                  <div className="section-label">Последний товар</div>
+                  <div className="section-label">{tr('Последний товар', 'Last item')}</div>
                   <button type="button" className="op-pos-last-btn" onClick={() => onOpenItem?.(lastItem)}>
                     {(lastItem.photo_url || lastItem.has_photo) && (
                       <img className="item-card-photo" src={lastItem.photo_url || `metrika-photo://${lastItem.id}`} alt="" />
@@ -672,13 +672,13 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
                       <strong>{lastItem.name}</strong>
                       <span className="mono">{(lastItem.barcodes || [lastItem.barcode]).filter(Boolean).join(' · ') || '—'}</span>
                       <span className="subtext">
-                        Артикул: {lastItem.sku || '—'} · Доступно: {lastItem.available ?? lastItem.total_qty ?? '—'} {lastItem.unit_symbol || 'шт.'}
+                        {tr('Артикул', 'SKU')}: {lastItem.sku || '—'} · {tr('Доступно', 'Available')}: {lastItem.available ?? lastItem.total_qty ?? '—'} {lastItem.unit_symbol || tr('шт.', 'pcs')}
                       </span>
                     </div>
                   </button>
                   <div className="order-actions">
-                    <button type="button" className="btn btn-secondary" onClick={() => onOpenItem?.(lastItem)}>Карточка</button>
-                    <button type="button" className="btn btn-secondary" onClick={() => void printLastItem()}>Этикетки</button>
+                    <button type="button" className="btn btn-secondary" onClick={() => onOpenItem?.(lastItem)}>{tr('Карточка', 'Card')}</button>
+                    <button type="button" className="btn btn-secondary" onClick={() => void printLastItem()}>{tr('Этикетки', 'Labels')}</button>
                   </div>
                 </section>
               )}
@@ -688,13 +688,13 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
 
         <aside className="op-pos-side">
           <div className="op-pos-side-head">
-            <h2>Смена</h2>
-            <span>{sessionLines.length ? `${sessionQty} ед.` : 'пусто'}</span>
+            <h2>{tr('Смена', 'Shift')}</h2>
+            <span>{sessionLines.length ? tr(`${sessionQty} ед.`, `${sessionQty} units`) : tr('пусто', 'empty')}</span>
           </div>
           <div className="op-pos-side-list">
             {sessionLines.length === 0 ? (
               <div className="op-pos-side-empty">
-                <p>Здесь появятся сканы и операции текущей смены.</p>
+                <p>{tr('Здесь появятся сканы и операции текущей смены.', 'Scans and operations for this shift appear here.')}</p>
               </div>
             ) : (
               sessionLines.map((line) => (
@@ -716,7 +716,7 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
                   <button
                     type="button"
                     className="op-pos-line-x"
-                    title="Убрать из списка смены"
+                    title={tr('Убрать из списка смены', 'Remove from shift list')}
                     onClick={() => setSessionLines((rows) => rows.filter((row) => row.id !== line.id))}
                   >
                     ×
@@ -735,12 +735,12 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
           </button>
           {transferDraft.length > 0 && mode === 'transfer' && (
             <button type="button" className="btn btn-text op-pos-clear" onClick={() => setTransferDraft([])}>
-              Очистить черновик TR ({transferDraft.length})
+              {tr('Очистить черновик TR', 'Clear TR draft')} ({transferDraft.length})
             </button>
           )}
           {sessionLines.length > 0 && (
             <button type="button" className="btn btn-text op-pos-clear" onClick={() => setSessionLines([])}>
-              Очистить список смены
+              {tr('Очистить список смены', 'Clear shift list')}
             </button>
           )}
         </aside>

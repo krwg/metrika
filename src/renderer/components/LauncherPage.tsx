@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useI18n } from '../i18n';
 
 type Org = any;
 type User = any;
@@ -27,6 +28,7 @@ const emptyOrgForm = {
 type Stage = 'orgs' | 'users' | 'create' | 'edit';
 
 export default function LauncherPage({ onOpened }: Props) {
+  const { tr, t } = useI18n();
   const [orgs, setOrgs] = useState<Org[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [orgId, setOrgId] = useState<number | null>(null);
@@ -106,7 +108,7 @@ export default function LauncherPage({ onOpened }: Props) {
         setStage('orgs');
       }
     } catch (e: any) {
-      setError(e?.message || 'Не удалось сохранить организацию');
+      setError(e?.message || tr('Не удалось сохранить организацию', 'Could not save organization'));
     } finally {
       setBusy(false);
     }
@@ -114,7 +116,7 @@ export default function LauncherPage({ onOpened }: Props) {
 
   async function removeOrg() {
     if (!orgId || !selectedOrg) return;
-    if (!window.confirm(`Удалить организацию «${selectedOrg.name}»?\nБаза будет сохранена как архив на диске.`)) return;
+    if (!window.confirm(tr(`Удалить организацию «${selectedOrg.name}»?\nБаза будет сохранена как архив на диске.`, `Delete organization «${selectedOrg.name}»?\nDatabase will be archived on disk.`))) return;
     setBusy(true);
     try {
       await (window as any).api.deleteOrganization(orgId);
@@ -122,26 +124,26 @@ export default function LauncherPage({ onOpened }: Props) {
       await load();
       setStage('orgs');
     } catch (e: any) {
-      setError(e?.message || 'Не удалось удалить');
+      setError(e?.message || tr('Не удалось удалить', 'Could not delete'));
     } finally {
       setBusy(false);
     }
   }
 
   function goToUsers(mode: 'workspace' | 'config' | 'miapi' = 'workspace') {
-    if (!orgId) { setError('Выберите организацию'); return; }
+    if (!orgId) { setError(tr('Выберите организацию', 'Select an organization')); return; }
     setEnterMode(mode);
     setError('');
     setStage('users');
   }
 
   function openConfigurator() {
-    if (!orgId) { setError('Выберите организацию для редактора'); return; }
+    if (!orgId) { setError(tr('Выберите организацию для редактора', 'Select an organization for the editor')); return; }
     goToUsers('config');
   }
 
   function openMiapi() {
-    if (!orgId) { setError('Выберите организацию для MIAPI'); return; }
+    if (!orgId) { setError(tr('Выберите организацию для MIAPI', 'Select an organization for MIAPI')); return; }
     goToUsers('miapi');
   }
 
@@ -153,7 +155,7 @@ export default function LauncherPage({ onOpened }: Props) {
   }
 
   async function enter() {
-    if (!orgId || !userId) { setError('Выберите пользователя'); return; }
+    if (!orgId || !userId) { setError(tr('Выберите пользователя', 'Select a user')); return; }
     setBusy(true);
     setError('');
     try {
@@ -161,7 +163,7 @@ export default function LauncherPage({ onOpened }: Props) {
       if (enterMode === 'config') {
         if (session?.user?.role !== 'admin') {
           try { await (window as any).api.closeSession?.(); } catch {  }
-          throw new Error('Редактор конфигурации доступен только администратору');
+          throw new Error(tr('Редактор конфигурации доступен только администратору', 'Configuration editor is admin-only'));
         }
         await (window as any).api.openConfigurator();
         onOpened(session, { startPage: 'dashboard', openedConfigurator: true });
@@ -170,7 +172,7 @@ export default function LauncherPage({ onOpened }: Props) {
       if (enterMode === 'miapi') {
         if (session?.user?.role !== 'admin') {
           try { await (window as any).api.closeSession?.(); } catch {  }
-          throw new Error('MIAPI доступен только администратору');
+          throw new Error(tr('MIAPI доступен только администратору', 'MIAPI is admin-only'));
         }
         try { sessionStorage.setItem('metrika.settings.section', 'integrations'); } catch {  }
         onOpened(session, { startPage: 'settings', settingsSection: 'integrations' });
@@ -178,7 +180,7 @@ export default function LauncherPage({ onOpened }: Props) {
       }
       onOpened(session);
     } catch (e: any) {
-      setError(e?.message || 'Не удалось открыть организацию');
+      setError(e?.message || tr('Не удалось открыть организацию', 'Could not open organization'));
     } finally {
       setBusy(false);
     }
@@ -188,36 +190,36 @@ export default function LauncherPage({ onOpened }: Props) {
     return (
       <div className="launcher-shell">
         <form className="launcher-1c launcher-1c-form" onSubmit={saveOrg}>
-          <div className="launcher-1c-title">{stage === 'create' ? 'Новая организация' : 'Реквизиты организации'}</div>
-          <p className="launcher-hint">Адреса, почта и реквизиты. Для каждой организации — своя база.</p>
+          <div className="launcher-1c-title">{stage === 'create' ? tr('Новая организация', 'New organization') : tr('Реквизиты организации', 'Organization details')}</div>
+          <p className="launcher-hint">{tr('Адреса, почта и реквизиты. Для каждой организации — своя база.', 'Addresses, email and legal details. Each organization has its own database.')}</p>
           {error && <div className="form-error">{error}</div>}
           <div className="form-grid">
-            <label>Название *<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-            <label>Код<input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="HOME" /></label>
-            <label className="field-wide">Юридическое название<input value={form.legal_name} onChange={(e) => setForm({ ...form, legal_name: e.target.value })} /></label>
-            <label className="field-wide">Фактический адрес<input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></label>
-            <label className="field-wide">Юридический адрес<input value={form.legal_address} onChange={(e) => setForm({ ...form, legal_address: e.target.value })} /></label>
+            <label>{tr('Название', 'Name')} *<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+            <label>{tr('Код', 'Code')}<input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="HOME" /></label>
+            <label className="field-wide">{tr('Юридическое название', 'Legal name')}<input value={form.legal_name} onChange={(e) => setForm({ ...form, legal_name: e.target.value })} /></label>
+            <label className="field-wide">{tr('Фактический адрес', 'Physical address')}<input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></label>
+            <label className="field-wide">{tr('Юридический адрес', 'Legal address')}<input value={form.legal_address} onChange={(e) => setForm({ ...form, legal_address: e.target.value })} /></label>
             <label>Email<input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></label>
-            <label>Телефон<input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
-            <label>ИНН<input value={form.inn} onChange={(e) => setForm({ ...form, inn: e.target.value })} /></label>
-            <label>КПП<input value={form.kpp} onChange={(e) => setForm({ ...form, kpp: e.target.value })} /></label>
-            <label className="field-wide">Банковские реквизиты<textarea value={form.bank_details} onChange={(e) => setForm({ ...form, bank_details: e.target.value })} /></label>
-            <label className="field-wide">Заметка<textarea value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></label>
+            <label>{tr('Телефон', 'Phone')}<input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></label>
+            <label>{tr('ИНН', 'Tax ID (INN)')}<input value={form.inn} onChange={(e) => setForm({ ...form, inn: e.target.value })} /></label>
+            <label>{tr('КПП', 'KPP')}<input value={form.kpp} onChange={(e) => setForm({ ...form, kpp: e.target.value })} /></label>
+            <label className="field-wide">{tr('Банковские реквизиты', 'Bank details')}<textarea value={form.bank_details} onChange={(e) => setForm({ ...form, bank_details: e.target.value })} /></label>
+            <label className="field-wide">{tr('Заметка', 'Note')}<textarea value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} /></label>
           </div>
           {stage === 'create' && (
             <>
-              <div className="launcher-1c-title" style={{ marginTop: 18, fontSize: 15 }}>Первый администратор</div>
-              <p className="launcher-hint">Организация создаётся пустой — задайте своего администратора. Готовых логинов и паролей нет.</p>
+              <div className="launcher-1c-title" style={{ marginTop: 18, fontSize: 15 }}>{tr('Первый администратор', 'First administrator')}</div>
+              <p className="launcher-hint">{tr('Организация создаётся пустой — задайте своего администратора. Готовых логинов и паролей нет.', 'Organization starts empty — create your admin. No preset logins or passwords.')}</p>
               <div className="form-grid">
-                <label>Имя *<input required value={form.admin_display_name} onChange={(e) => setForm({ ...form, admin_display_name: e.target.value })} placeholder="Как отображать в списке" /></label>
-                <label>Логин *<input required value={form.admin_login} onChange={(e) => setForm({ ...form, admin_login: e.target.value })} placeholder="например, admin" autoComplete="username" /></label>
-                <label className="field-wide">Пароль *<input required type="password" minLength={4} value={form.admin_password} onChange={(e) => setForm({ ...form, admin_password: e.target.value })} placeholder="не короче 4 символов" autoComplete="new-password" /></label>
+                <label>{tr('Имя', 'Name')} *<input required value={form.admin_display_name} onChange={(e) => setForm({ ...form, admin_display_name: e.target.value })} placeholder={tr('Как отображать в списке', 'Display name in lists')} /></label>
+                <label>{tr('Логин', 'Login')} *<input required value={form.admin_login} onChange={(e) => setForm({ ...form, admin_login: e.target.value })} placeholder={tr('например, admin', 'e.g. admin')} autoComplete="username" /></label>
+                <label className="field-wide">{tr('Пароль', 'Password')} *<input required type="password" minLength={4} value={form.admin_password} onChange={(e) => setForm({ ...form, admin_password: e.target.value })} placeholder={tr('не короче 4 символов', 'at least 4 characters')} autoComplete="new-password" /></label>
               </div>
             </>
           )}
           <div className="modal-actions">
-            <button type="button" className="btn btn-secondary" onClick={() => setStage('orgs')}>Назад</button>
-            <button type="submit" className="btn btn-primary" disabled={busy}>{stage === 'create' ? 'Создать' : 'Сохранить'}</button>
+            <button type="button" className="btn btn-secondary" onClick={() => setStage('orgs')}>{tr('Назад', 'Back')}</button>
+            <button type="submit" className="btn btn-primary" disabled={busy}>{stage === 'create' ? t('create') : t('save')}</button>
           </div>
         </form>
       </div>
@@ -232,24 +234,24 @@ export default function LauncherPage({ onOpened }: Props) {
             <div className="logo-mark">М</div>
             <div>
               <div className="logo-text">Metrika Home</div>
-              <div className="subtext">{selectedOrg?.name || 'Организация'}</div>
+              <div className="subtext">{selectedOrg?.name || tr('Организация', 'Organization')}</div>
             </div>
           </div>
           <div className="launcher-1c-title">
-            {enterMode === 'config' ? 'Редактор конфигурации'
-              : enterMode === 'miapi' ? 'MIAPI — интеграции'
-                : 'Вход в организацию'}
+            {enterMode === 'config' ? tr('Редактор конфигурации', 'Configuration editor')
+              : enterMode === 'miapi' ? tr('MIAPI — интеграции', 'MIAPI — integrations')
+                : tr('Вход в организацию', 'Sign in to organization')}
           </div>
           <p className="launcher-hint">
             {enterMode === 'config' || enterMode === 'miapi'
-              ? `Войдите как администратор организации «${selectedOrg?.name}»`
-              : `Выберите пользователя организации «${selectedOrg?.name}»`}
+              ? tr(`Войдите как администратор организации «${selectedOrg?.name}»`, `Sign in as admin of «${selectedOrg?.name}»`)
+              : tr(`Выберите пользователя организации «${selectedOrg?.name}»`, `Choose a user for «${selectedOrg?.name}»`)}
           </p>
           {error && <div className="form-error">{error}</div>}
 
           <div className="launcher-1c-body">
             <div className="launcher-1c-list-col">
-              <div className="launcher-1c-label">Пользователи</div>
+              <div className="launcher-1c-label">{tr('Пользователи', 'Users')}</div>
               <div className="launcher-1c-list launcher-1c-list-users-tall" role="listbox">
                 {users.map((user) => (
                   <button
@@ -262,13 +264,13 @@ export default function LauncherPage({ onOpened }: Props) {
                     onDoubleClick={() => void enter()}
                   >
                     {user.display_name}
-                    <span>{user.role === 'admin' ? 'Админ' : user.role === 'operator' ? 'Оператор' : 'Пользователь'}{user.has_password ? ' · ●' : ''}</span>
+                    <span>{user.role === 'admin' ? tr('Админ', 'Admin') : user.role === 'operator' ? tr('Оператор', 'Operator') : tr('Пользователь', 'User')}{user.has_password ? ' · ●' : ''}</span>
                   </button>
                 ))}
-                {users.length === 0 && <div className="launcher-1c-empty">Нет пользователей</div>}
+                {users.length === 0 && <div className="launcher-1c-empty">{tr('Нет пользователей', 'No users')}</div>}
               </div>
               <label className="launcher-1c-password">
-                Пароль{selectedUser?.has_password ? '' : ' (не задан)'}
+                {tr('Пароль', 'Password')}{selectedUser?.has_password ? '' : tr(' (не задан)', ' (not set)')}
                 <input
                   type="password"
                   value={password}
@@ -276,17 +278,17 @@ export default function LauncherPage({ onOpened }: Props) {
                   onKeyDown={(e) => { if (e.key === 'Enter') void enter(); }}
                   autoComplete="current-password"
                   autoFocus
-                  placeholder={selectedUser?.has_password ? '' : 'необязательно'}
+                  placeholder={selectedUser?.has_password ? '' : tr('необязательно', 'optional')}
                 />
               </label>
             </div>
 
             <div className="launcher-1c-actions">
               <button type="button" className="btn btn-primary launcher-1c-main" disabled={!userId || busy} onClick={enter}>
-                {busy ? 'Открытие…' : (enterMode === 'config' ? 'Открыть редактор' : 'Войти')}
+                {busy ? tr('Открытие…', 'Opening…') : (enterMode === 'config' ? tr('Открыть редактор', 'Open editor') : tr('Войти', 'Sign in'))}
               </button>
               <div className="launcher-1c-sep" />
-              <button type="button" className="btn btn-secondary" onClick={backToOrgs}>← Организации</button>
+              <button type="button" className="btn btn-secondary" onClick={backToOrgs}>← {tr('Организации', 'Organizations')}</button>
             </div>
           </div>
 
@@ -294,7 +296,7 @@ export default function LauncherPage({ onOpened }: Props) {
             <div className="launcher-1c-meta">
               {[selectedOrg.legal_name || selectedOrg.name, selectedOrg.address || selectedOrg.legal_address, selectedOrg.email, selectedOrg.phone]
                 .filter(Boolean)
-                .join(' · ') || 'Реквизиты не заполнены'}
+                .join(' · ') || tr('Реквизиты не заполнены', 'Details not filled in')}
             </div>
           )}
         </div>
@@ -312,13 +314,13 @@ export default function LauncherPage({ onOpened }: Props) {
             <div className="subtext">Metrika Home [0.5]</div>
           </div>
         </div>
-        <div className="launcher-1c-title">Организации</div>
-        <p className="launcher-hint">Сначала выберите организацию, затем войдите под пользователем</p>
+        <div className="launcher-1c-title">{tr('Организации', 'Organizations')}</div>
+        <p className="launcher-hint">{tr('Сначала выберите организацию, затем войдите под пользователем', 'Select an organization, then sign in as a user')}</p>
         {error && <div className="form-error">{error}</div>}
 
         <div className="launcher-1c-body">
           <div className="launcher-1c-list-col">
-            <div className="launcher-1c-label">Организации</div>
+            <div className="launcher-1c-label">{tr('Организации', 'Organizations')}</div>
             <div className="launcher-1c-list launcher-1c-list-orgs-tall" role="listbox">
               {orgs.map((org) => (
                 <button
@@ -334,28 +336,28 @@ export default function LauncherPage({ onOpened }: Props) {
                   {org.code ? <span>{org.code}</span> : null}
                 </button>
               ))}
-              {orgs.length === 0 && <div className="launcher-1c-empty">Нет организаций — нажмите «Добавить…»</div>}
+              {orgs.length === 0 && <div className="launcher-1c-empty">{tr('Нет организаций — нажмите «Добавить…»', 'No organizations — click “Add…”')}</div>}
             </div>
           </div>
 
           <div className="launcher-1c-actions">
             <button type="button" className="btn btn-primary launcher-1c-main" disabled={!orgId || busy} onClick={() => goToUsers('workspace')}>
-              Далее →
+              {tr('Далее →', 'Next →')}
             </button>
             <div className="launcher-1c-sep" />
-            <button type="button" className="btn btn-secondary" onClick={openCreate}>Добавить…</button>
-            <button type="button" className="btn btn-secondary" onClick={openEdit} disabled={!orgId}>Изменить…</button>
-            <button type="button" className="btn btn-secondary" onClick={removeOrg} disabled={!orgId || busy}>Удалить</button>
+            <button type="button" className="btn btn-secondary" onClick={openCreate}>{tr('Добавить…', 'Add…')}</button>
+            <button type="button" className="btn btn-secondary" onClick={openEdit} disabled={!orgId}>{tr('Изменить…', 'Edit…')}</button>
+            <button type="button" className="btn btn-secondary" onClick={removeOrg} disabled={!orgId || busy}>{t('delete')}</button>
             <div className="launcher-1c-sep" />
-            <button type="button" className="btn btn-secondary" onClick={openConfigurator} disabled={!orgId || busy} title="Конфигуратор метаданных и БД">
-              Редактор
+            <button type="button" className="btn btn-secondary" onClick={openConfigurator} disabled={!orgId || busy} title={tr('Конфигуратор метаданных и БД', 'Metadata and DB configurator')}>
+              {t('config')}
             </button>
             <button
               type="button"
               className="btn btn-secondary"
               onClick={openMiapi}
               disabled={!orgId || busy}
-              title="MIAPI — интеграционный REST API и входящие webhooks"
+              title={tr('MIAPI — интеграционный REST API и входящие webhooks', 'MIAPI — integration REST API and inbound webhooks')}
             >
               MIAPI
             </button>
@@ -366,7 +368,7 @@ export default function LauncherPage({ onOpened }: Props) {
           <div className="launcher-1c-meta">
             {[selectedOrg.legal_name || selectedOrg.name, selectedOrg.address || selectedOrg.legal_address, selectedOrg.email, selectedOrg.phone]
               .filter(Boolean)
-              .join(' · ') || 'Реквизиты не заполнены'}
+              .join(' · ') || tr('Реквизиты не заполнены', 'Details not filled in')}
           </div>
         )}
       </div>

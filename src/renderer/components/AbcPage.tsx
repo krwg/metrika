@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import DateField from './DateField';
 import CategoryPicker from './CategoryPicker';
@@ -6,6 +7,7 @@ import { useCurrency } from '../currency';
 type TabId = 'abc' | 'abcxyz' | 'value' | 'movements';
 
 export default function AbcPage({ refreshToken, onOpenItem }: { refreshToken: number; onOpenItem: (barcode: string) => void }) {
+  const { tr, t, locale } = useI18n();
   const { money: moneyFmt } = useCurrency();
   const money = (n: number) => moneyFmt(n, { maximumFractionDigits: 0 });
   const [tab, setTab] = useState<TabId>('abc');
@@ -70,7 +72,7 @@ export default function AbcPage({ refreshToken, onOpenItem }: { refreshToken: nu
   const visibleRows = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
     return rows.filter((row) => {
-      if (categoryFilter !== 'all' && (row.category || 'Без категории') !== categoryFilter) return false;
+      if (categoryFilter !== 'all' && (row.category || tr('Без категории', 'Без категории')) !== categoryFilter) return false;
       if (tab === 'abcxyz' && xyzFilter !== 'all' && row.xyz_class !== xyzFilter) return false;
       if (query && !`${row.name} ${row.barcode} ${row.sku || ''} ${row.abcxyz || ''}`.toLocaleLowerCase().includes(query)) return false;
       return true;
@@ -92,7 +94,7 @@ export default function AbcPage({ refreshToken, onOpenItem }: { refreshToken: nu
   }, [rows]);
 
   async function saveCurrent() {
-    const name = saveName.trim() || `Отчёт ${tab.toUpperCase()} · ${new Date().toLocaleDateString('ru-RU')}`;
+    const name = saveName.trim() || tr(`Отчёт ${tab.toUpperCase()} · ${new Date().toLocaleDateString('ru-RU')}`, `Отчёт ${tab.toUpperCase()} · ${new Date().toLocaleDateString('ru-RU')}`);
     try {
       await (window as any).api.saveReport({
         name,
@@ -100,10 +102,10 @@ export default function AbcPage({ refreshToken, onOpenItem }: { refreshToken: nu
         params: { days, from, to, categoryFilter, moveType, groupBy, xyzFilter, search },
       });
       setSaveName('');
-      setNotice(`Сохранено: ${name}`);
+      setNotice(tr(`Сохранено: ${name}`, `Fromохранено: ${name}`));
       await reloadSaved();
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось сохранить');
+      setNotice(e?.message || tr('Не удалось сохранить', 'Could not сохранить'));
     }
   }
 
@@ -120,7 +122,7 @@ export default function AbcPage({ refreshToken, onOpenItem }: { refreshToken: nu
     setGroupBy(params.groupBy || 'item');
     setXyzFilter(params.xyzFilter || 'all');
     setSearch(params.search || '');
-    setNotice(`Открыт: ${report.name}`);
+    setNotice(tr(`Открыт: ${report.name}`, `Opened: ${report.name}`));
   }
 
   async function removeSaved(id: number) {
@@ -128,34 +130,33 @@ export default function AbcPage({ refreshToken, onOpenItem }: { refreshToken: nu
       await (window as any).api.deleteSavedReport(id);
       await reloadSaved();
     } catch (e: any) {
-      setNotice(e?.message || 'Не удалось удалить');
+      setNotice(e?.message || tr('Не удалось удалить', 'Could not удалить'));
     }
   }
 
   return <>
     <div className="page-header">
       <div>
-        <div className="section-label">Планирование и аналитика</div>
-        <h1>Аналитика</h1>
+        <div className="section-label">{tr('Планирование и аналитика', 'Planning & analytics')}</div>
+        <h1>{tr('Аналитика', 'Analytics')}</h1>
         <p>ABC/XYZ, стоимость запасов по учётной цене и разрезы движений. Сохраняйте типовые срезы как отчёты.</p>
       </div>
       <div className="table-actions">
         <button className={`filter-chip ${tab === 'abc' ? 'active' : ''}`} onClick={() => setTab('abc')}>ABC</button>
         <button className={`filter-chip ${tab === 'abcxyz' ? 'active' : ''}`} onClick={() => setTab('abcxyz')}>ABC-XYZ</button>
-        <button className={`filter-chip ${tab === 'value' ? 'active' : ''}`} onClick={() => setTab('value')}>Стоимость</button>
-        <button className={`filter-chip ${tab === 'movements' ? 'active' : ''}`} onClick={() => setTab('movements')}>Движения</button>
+        <button className={`filter-chip ${tab === 'value' ? 'active' : ''}`} onClick={() => setTab('value')}>{tr('Стоимость', 'Value')}</button>
+        <button className={`filter-chip ${tab === 'movements' ? 'active' : ''}`} onClick={() => setTab('movements')}>{tr('Движения', 'Movements')}</button>
         {(tab === 'abc' || tab === 'abcxyz' || tab === 'movements') && (
           <>
-            <label className="period-select">Период
-              <select value={days} onChange={(event) => { setDays(Number(event.target.value)); setFrom(''); setTo(''); }}>
+            <label className="period-select">{tr('Период', 'Period')}<select value={days} onChange={(event) => { setDays(Number(event.target.value)); setFrom(''); setTo(''); }}>
                 <option value="30">30 дней</option>
                 <option value="90">90 дней</option>
                 <option value="180">180 дней</option>
                 <option value="365">365 дней</option>
               </select>
             </label>
-            <DateField label="С" value={from} onChange={setFrom} />
-            <DateField label="По" value={to} onChange={setTo} />
+            <DateField label={tr('С', 'From')} value={from} onChange={setFrom} />
+            <DateField label={tr('По', 'To')} value={to} onChange={setTo} />
           </>
         )}
       </div>
@@ -164,17 +165,17 @@ export default function AbcPage({ refreshToken, onOpenItem }: { refreshToken: nu
     <section className="card" style={{ marginBottom: 12, padding: '12px 14px' }}>
       <div className="table-header" style={{ margin: 0 }}>
         <div>
-          <div className="section-label">Сохранённые отчёты</div>
-          <p className="subtext" style={{ margin: 0 }}>Фиксирует вкладку и фильтры · как типовые отчёты в 1С</p>
+          <div className="section-label">{tr('Сохранённые отчёты', 'Saved reports')}</div>
+          <p className="subtext" style={{ margin: 0 }}>{tr('Фиксирует вкладку и фильтры · как типовые отчёты в 1С', 'Фиксирует вкладку и фильтры · как типовые отчёты в 1From')}</p>
         </div>
         <div className="table-actions" style={{ flexWrap: 'wrap' }}>
           <input
             value={saveName}
             onChange={(e) => setSaveName(e.target.value)}
-            placeholder="Название среза…"
+            placeholder={tr('Название среза…', 'Slice name…')}
             style={{ minWidth: 180 }}
           />
-          <button type="button" className="btn btn-secondary" onClick={() => void saveCurrent()}>Сохранить текущий</button>
+          <button type="button" className="btn btn-secondary" onClick={() => void saveCurrent()}>{tr('Сохранить текущий', 'Save current')}</button>
         </div>
       </div>
       {saved.length > 0 && (
@@ -182,7 +183,7 @@ export default function AbcPage({ refreshToken, onOpenItem }: { refreshToken: nu
           {saved.map((r) => (
             <span key={r.id} className="filter-chip" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
               <button type="button" className="btn btn-text" style={{ padding: 0 }} onClick={() => applySaved(r)}>{r.name}</button>
-              <button type="button" className="btn btn-text" style={{ padding: 0 }} title="Удалить" onClick={() => void removeSaved(r.id)}>×</button>
+              <button type="button" className="btn btn-text" style={{ padding: 0 }} title={tr('Удалить', 'Delete')} onClick={() => void removeSaved(r.id)}>×</button>
             </span>
           ))}
         </div>
@@ -192,10 +193,10 @@ export default function AbcPage({ refreshToken, onOpenItem }: { refreshToken: nu
 
     {(tab === 'abc' || tab === 'abcxyz') && <>
       <div className="dashboard-grid abc-kpis">
-        <div className="stat-card"><div className="stat-label">Потребление</div><div className="stat-value">{summary.units}</div><div className="stat-hint">{from && to ? `${from} — ${to}` : `единиц за ${days} дней`}</div></div>
-        <div className="stat-card"><div className="stat-label">Текущий остаток</div><div className="stat-value">{summary.stock}</div><div className="stat-hint">единиц во всех ячейках</div></div>
-        <div className="stat-card"><div className="stat-label">Себестоимость остатка</div><div className="stat-value" style={{ fontSize: '1.15rem' }}>{money(summary.cost)}</div><div className="stat-hint">по учётной цене</div></div>
-        <div className="stat-card"><div className="stat-label">Без движения</div><div className="stat-value">{slowStock.length}</div><div className="stat-hint">с запасом и без расхода</div></div>
+        <div className="stat-card"><div className="stat-label">{tr('Потребление', 'Usage')}</div><div className="stat-value">{summary.units}</div><div className="stat-hint">{from && to ? `${from} — ${to}` : tr(`единиц за ${days} дней`, `unitиниц за ${days} дней`)}</div></div>
+        <div className="stat-card"><div className="stat-label">{tr('Текущий остаток', 'Текущий stock')}</div><div className="stat-value">{summary.stock}</div><div className="stat-hint">{tr('единиц во всех ячейках', 'unitиниц во всех ячейках')}</div></div>
+        <div className="stat-card"><div className="stat-label">{tr('Себестоимость остатка', 'Fromебестоимqtyь qtyатка')}</div><div className="stat-value" style={{ fontSize: '1.15rem' }}>{money(summary.cost)}</div><div className="stat-hint">{tr('по учётной цене', 'по учётной цене')}</div></div>
+        <div className="stat-card"><div className="stat-label">{tr('Без движения', 'Без движения')}</div><div className="stat-value">{slowStock.length}</div><div className="stat-hint">{tr('с запасом и без расхода', 'с запасом и без расхода')}</div></div>
       </div>
       <div className="abc-summary">
         <div className="abc-card a"><strong>A</strong><span>{summary.A} · до 80% спроса</span></div>
@@ -212,7 +213,7 @@ export default function AbcPage({ refreshToken, onOpenItem }: { refreshToken: nu
       {tab === 'abcxyz' && (
         <section className="table-wrap" style={{ marginBottom: 12 }}>
           <div className="table-header">
-            <div><div className="section-label">Матрица</div><h2>ABC × XYZ</h2></div>
+            <div><div className="section-label">{tr('Матрица', 'Матрица')}</div><h2>ABC × XYZ</h2></div>
           </div>
           <div className="table-scroll">
             <table>
@@ -235,23 +236,23 @@ export default function AbcPage({ refreshToken, onOpenItem }: { refreshToken: nu
       )}
       <section className="table-wrap">
         <div className="table-header">
-          <div><div className="section-label">{tab === 'abcxyz' ? 'ABC-XYZ' : 'Приоритет хранения'}</div><h2>{tab === 'abcxyz' ? 'Спрос, вариативность, запас' : 'Спрос и покрытие'}</h2></div>
+          <div><div className="section-label">{tab === 'abcxyz' ? 'ABC-XYZ' : tr('Приоритет хранения', 'Приоритет хранения')}</div><h2>{tab === 'abcxyz' ? tr('Спрос, вариативность, запас', 'Fromпрос, вариативнqtyь, запас') : tr('Спрос и покрытие', 'Fromпрос и покрытие')}</h2></div>
           <span className="table-caption">Показано {visibleRows.length} из {rows.length}</span>
         </div>
         <div className="analytics-list-tools">
-          <input aria-label="Поиск" placeholder="Название, штрихкод или артикул" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <input aria-label={tr('Поиск', 'Search')} placeholder={tr('Название, штрихкод или артикул', 'Name, штрихкод или артикул')} value={search} onChange={(event) => setSearch(event.target.value)} />
           <CategoryPicker
-            label="Категория"
+            label={tr('Категория', 'Category')}
             value={categoryFilter === 'all' ? '' : categoryFilter}
             onChange={(name) => setCategoryFilter(name || 'all')}
-            emptyLabel="Все категории"
+            emptyLabel={tr('Все категории', 'All категории')}
           />
           {tab === 'abcxyz' && (
             <select value={xyzFilter} onChange={(e) => setXyzFilter(e.target.value)} aria-label="XYZ">
-              <option value="all">Все XYZ</option>
-              <option value="X">Только X</option>
-              <option value="Y">Только Y</option>
-              <option value="Z">Только Z</option>
+              <option value="all">{tr('Все XYZ', 'All XYZ')}</option>
+              <option value="X">{tr('Только X', 'Только X')}</option>
+              <option value="Y">{tr('Только Y', 'Только Y')}</option>
+              <option value="Z">{tr('Только Z', 'Только Z')}</option>
             </select>
           )}
         </div>
@@ -259,17 +260,17 @@ export default function AbcPage({ refreshToken, onOpenItem }: { refreshToken: nu
           <table>
             <thead>
               <tr>
-                <th>Класс</th>
+                <th>{tr('Класс', 'Класс')}</th>
                 {tab === 'abcxyz' && <th>XYZ</th>}
-                <th>Товар</th>
-                <th>Категория</th>
-                <th>Расход</th>
-                <th>Доля накопительно</th>
-                <th>Остаток</th>
+                <th>{tr('Товар', 'Item')}</th>
+                <th>{tr('Категория', 'Category')}</th>
+                <th>{tr('Расход', 'Расход')}</th>
+                <th>{tr('Доля накопительно', 'Доля накопительно')}</th>
+                <th>{tr('Остаток', 'Остаток')}</th>
                 {tab === 'abcxyz' && <th>CV</th>}
-                <th>Себест.</th>
-                <th>Покрытие</th>
-                <th>Рекомендация</th>
+                <th>{tr('Себест.', 'Fromебест.')}</th>
+                <th>{tr('Покрытие', 'Toкрытие')}</th>
+                <th>{tr('Рекомендация', 'Рекомендация')}</th>
               </tr>
             </thead>
             <tbody>
@@ -278,20 +279,20 @@ export default function AbcPage({ refreshToken, onOpenItem }: { refreshToken: nu
                   <td><span className={`abc-badge ${String(row.abc_class).toLowerCase()}`}>{row.abc_class}</span></td>
                   {tab === 'abcxyz' && <td><span className={`abc-badge ${String(row.xyz_class || 'z').toLowerCase()}`}>{row.xyz_class}</span></td>}
                   <td className="strong">{row.name}<div className="subtext mono">{row.sku || row.barcode}</div></td>
-                  <td>{row.category || 'Без категории'}</td>
+                  <td>{row.category || tr('Без категории', 'Без категории')}</td>
                   <td>{row.used_qty}</td>
                   <td><div className="share-cell"><span>{row.cumulative_share}%</span><div><i style={{ width: `${Math.min(100, Number(row.cumulative_share) || 0)}%` }} /></div></div></td>
                   <td>{row.total_stock}</td>
                   {tab === 'abcxyz' && <td>{row.cv >= 100 ? '—' : row.cv}</td>}
                   <td>{money(row.stock_cost || 0)}</td>
-                  <td>{row.coverage_days == null ? 'Нет расхода' : <span className={row.coverage_days <= 14 ? 'coverage-warning' : ''}>{row.coverage_days} дн.</span>}</td>
+                  <td>{row.coverage_days == null ? tr('Нет расхода', 'Нет расхода') : <span className={row.coverage_days <= 14 ? 'coverage-warning' : ''}>{row.coverage_days} дн.</span>}</td>
                   <td>
                     {tab === 'abcxyz'
-                      ? (row.abcxyz === 'AX' ? 'Страховой запас + точный прогноз'
-                        : row.abcxyz === 'AZ' ? 'Ручной контроль, буфер'
-                        : row.abc_class === 'C' ? 'Минимальный запас'
-                        : 'Регулярный контроль')
-                      : (row.abc_class === 'A' ? 'Ближе к зоне сборки; контролировать дефицит' : row.abc_class === 'B' ? 'Средняя доступность, регулярный контроль' : 'Резервная зона; проверить излишки')}
+                      ? (row.abcxyz === 'AX' ? tr('Страховой запас + точный прогноз', 'Fromтраховой запас + точный прогноз')
+                        : row.abcxyz === 'AZ' ? tr('Ручной контроль, буфер', 'Ручной контроль, буфер')
+                        : row.abc_class === 'C' ? tr('Минимальный запас', 'Минимальный запас')
+                        : tr('Регулярный контроль', 'Регулярный контроль'))
+                      : (row.abc_class === 'A' ? tr('Ближе к зоне сборки; контролировать дефицит', 'Ближе к зоне сборки; контролировать дефицит') : row.abc_class === 'B' ? tr('Средняя доступность, регулярный контроль', 'Fromрunitняя дqtyупнqtyь, регулярный контроль') : tr('Резервная зона; проверить излишки', 'Резервная зона; проверить излишки'))}
                   </td>
                 </tr>
               ))}
@@ -304,18 +305,18 @@ export default function AbcPage({ refreshToken, onOpenItem }: { refreshToken: nu
     {tab === 'value' && (
       <>
         <div className="dashboard-grid abc-kpis">
-          <div className="stat-card"><div className="stat-label">Себестоимость</div><div className="stat-value" style={{ fontSize: '1.2rem' }}>{money(stockValue?.total?.cost_value || 0)}</div><div className="stat-hint">учётная цена × остаток</div></div>
-          <div className="stat-card"><div className="stat-label">По цене продажи</div><div className="stat-value" style={{ fontSize: '1.2rem' }}>{money(stockValue?.total?.sale_value || 0)}</div><div className="stat-hint">оценка витрины</div></div>
-          <div className="stat-card"><div className="stat-label">Единиц</div><div className="stat-value">{Number(stockValue?.total?.qty || 0).toLocaleString('ru-RU')}</div><div className="stat-hint">на складе</div></div>
-          <div className="stat-card"><div className="stat-label">Без учётной цены</div><div className="stat-value">{stockValue?.missing_cost || 0}</div><div className="stat-hint">позиций с остатком</div></div>
+          <div className="stat-card"><div className="stat-label">{tr('Себестоимость', 'Fromебестоимqtyь')}</div><div className="stat-value" style={{ fontSize: '1.2rem' }}>{money(stockValue?.total?.cost_value || 0)}</div><div className="stat-hint">{tr('учётная цена × остаток', 'учётная цена × stock')}</div></div>
+          <div className="stat-card"><div className="stat-label">{tr('По цене продажи', 'To цене продажи')}</div><div className="stat-value" style={{ fontSize: '1.2rem' }}>{money(stockValue?.total?.sale_value || 0)}</div><div className="stat-hint">{tr('оценка витрины', 'оценка витрины')}</div></div>
+          <div className="stat-card"><div className="stat-label">{tr('Единиц', 'Единиц')}</div><div className="stat-value">{Number(stockValue?.total?.qty || 0).toLocaleString('ru-RU')}</div><div className="stat-hint">{tr('на складе', 'на складе')}</div></div>
+          <div className="stat-card"><div className="stat-label">{tr('Без учётной цены', 'Без учётной цены')}</div><div className="stat-value">{stockValue?.missing_cost || 0}</div><div className="stat-hint">{tr('позиций с остатком', 'позиций с qtyатком')}</div></div>
         </div>
         <section className="table-wrap">
           <div className="table-header">
-            <div><div className="section-label">По категориям</div><h2>Стоимость запасов</h2></div>
+            <div><div className="section-label">{tr('По категориям', 'To категориям')}</div><h2>{tr('Стоимость запасов', 'Value запасов')}</h2></div>
           </div>
           <div className="table-scroll">
             <table>
-              <thead><tr><th>Категория</th><th>Позиций</th><th>Кол-во</th><th>Себестоимость</th><th>По продаже</th><th>Доля себест.</th></tr></thead>
+              <thead><tr><th>{tr('Категория', 'Category')}</th><th>{tr('Позиций', 'Toзиций')}</th><th>{tr('Кол-во', 'Кол-во')}</th><th>{tr('Себестоимость', 'Fromебестоимqtyь')}</th><th>{tr('По продаже', 'To продаже')}</th><th>{tr('Доля себест.', 'Доля себест.')}</th></tr></thead>
               <tbody>
                 {(stockValue?.rows || []).map((row) => {
                   const share = stockValue?.total?.cost_value
@@ -332,24 +333,24 @@ export default function AbcPage({ refreshToken, onOpenItem }: { refreshToken: nu
                     </tr>
                   );
                 })}
-                {!stockValue?.rows?.length && <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)', padding: 24 }}>Нет данных</td></tr>}
+                {!stockValue?.rows?.length && <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)', padding: 24 }}>{tr('Нет данных', 'No data')}</td></tr>}
               </tbody>
             </table>
           </div>
         </section>
         <section className="table-wrap">
           <div className="table-header">
-            <div><div className="section-label">Топ позиций</div><h2>По себестоимости остатка</h2></div>
-            <span className="table-caption">до 500 строк с остатком &gt; 0</span>
+            <div><div className="section-label">{tr('Топ позиций', 'Топ позиций')}</div><h2>{tr('По себестоимости остатка', 'To себестоимqtyи qtyатка')}</h2></div>
+            <span className="table-caption">{tr('до 500 строк с остатком &gt; 0', 'до 500 строк с qtyатком &gt; 0')}</span>
           </div>
           <div className="table-scroll">
             <table>
-              <thead><tr><th>Товар</th><th>Категория</th><th>Остаток</th><th>Учётная</th><th>Себестоимость</th><th>Продажа</th></tr></thead>
+              <thead><tr><th>{tr('Товар', 'Item')}</th><th>{tr('Категория', 'Category')}</th><th>{tr('Остаток', 'Остаток')}</th><th>{tr('Учётная', 'Accountingная')}</th><th>{tr('Себестоимость', 'Fromебестоимqtyь')}</th><th>{tr('Продажа', 'Продажа')}</th></tr></thead>
               <tbody>
                 {(stockValue?.items || []).map((row) => (
                   <tr key={row.id} className="clickable-row" onClick={() => row.barcode && onOpenItem(row.barcode)}>
                     <td className="strong">{row.name}<div className="subtext mono">{row.sku || row.barcode || '—'}</div></td>
-                    <td>{row.category || 'Без категории'}</td>
+                    <td>{row.category || tr('Без категории', 'Без категории')}</td>
                     <td>{Number(row.qty || 0).toLocaleString('ru-RU')}</td>
                     <td>{row.cost_price == null ? '—' : money(row.cost_price)}</td>
                     <td>{money(row.cost_value)}</td>
@@ -366,33 +367,33 @@ export default function AbcPage({ refreshToken, onOpenItem }: { refreshToken: nu
     {tab === 'movements' && (
       <section className="table-wrap">
         <div className="table-header">
-          <div><div className="section-label">Анализ движений</div><h2>Приход · Расход · Перемещение · Корректировка</h2></div>
+          <div><div className="section-label">{tr('Анализ движений', 'Анализ движений')}</div><h2>{tr('Приход · Расход · Перемещение · Корректировка', 'Приход · Расход · Transfer · Корректировка')}</h2></div>
           <span className="table-caption">{movements.length} групп</span>
         </div>
         <div className="analytics-list-tools compact-filters">
           <select value={moveType} onChange={(e) => setMoveType(e.target.value)}>
-            <option value="">Все типы</option>
-            <option value="in">Приход</option>
-            <option value="out">Расход</option>
-            <option value="move">Перемещение</option>
-            <option value="adjustment">Корректировка</option>
+            <option value="">{tr('Все типы', 'All типы')}</option>
+            <option value="in">{tr('Приход', 'Приход')}</option>
+            <option value="out">{tr('Расход', 'Расход')}</option>
+            <option value="move">{tr('Перемещение', 'Transfer')}</option>
+            <option value="adjustment">{tr('Корректировка', 'Корректировка')}</option>
           </select>
           <select value={groupBy} onChange={(e) => setGroupBy(e.target.value)}>
-            <option value="item">По товару</option>
-            <option value="category">По категории</option>
-            <option value="reason">По причине</option>
-            <option value="project">По проекту</option>
-            <option value="location">По ячейке</option>
-            <option value="operator">По оператору</option>
+            <option value="item">{tr('По товару', 'To товару')}</option>
+            <option value="category">{tr('По категории', 'To категории')}</option>
+            <option value="reason">{tr('По причине', 'To причине')}</option>
+            <option value="project">{tr('По проекту', 'To проекту')}</option>
+            <option value="location">{tr('По ячейке', 'To ячейке')}</option>
+            <option value="operator">{tr('По оператору', 'To оператору')}</option>
           </select>
-          <DateField label="С" value={from} onChange={setFrom} />
-          <DateField label="По" value={to} onChange={setTo} />
+          <DateField label={tr('С', 'From')} value={from} onChange={setFrom} />
+          <DateField label={tr('По', 'To')} value={to} onChange={setTo} />
         </div>
         <div className="table-scroll">
           <table>
-            <thead><tr><th>Группа</th><th>Приход</th><th>Расход</th><th>Перемещение</th><th>Корр.</th><th>Операций</th></tr></thead>
+            <thead><tr><th>{tr('Группа', 'Группа')}</th><th>{tr('Приход', 'Приход')}</th><th>{tr('Расход', 'Расход')}</th><th>{tr('Перемещение', 'Transfer')}</th><th>{tr('Корр.', 'Корр.')}</th><th>{tr('Операций', 'Операций')}</th></tr></thead>
             <tbody>
-              {movements.length === 0 && <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)', padding: 24 }}>Нет движений за период</td></tr>}
+              {movements.length === 0 && <tr><td colSpan={6} style={{ textAlign: 'center', color: 'var(--muted)', padding: 24 }}>{tr('Нет движений за период', 'Нет движений за период')}</td></tr>}
               {movements.map((row) => (
                 <tr key={String(row.key)}>
                   <td className="strong">{row.label}<div className="subtext">{row.extra}</div></td>

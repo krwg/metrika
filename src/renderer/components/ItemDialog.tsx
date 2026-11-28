@@ -5,7 +5,8 @@ import { useCurrency } from '../currency';
 import ItemBomSection from './itemDialog/ItemBomSection';
 import ItemEditForm from './itemDialog/ItemEditForm';
 import ItemStockPanels from './itemDialog/ItemStockPanels';
-import { offsetFor, isBomType, type Panel } from './itemDialog/itemDialogShared';
+import { offsetFor, isBomType, itemTypeLabel, type Panel } from './itemDialog/itemDialogShared';
+import { useI18n } from '../i18n';
 
 type Props = {
   item?: any;
@@ -29,6 +30,8 @@ export default function ItemDialog({
   canEdit = true,
 }: Props) {
   const { symbol } = useCurrency();
+  const { tr, locale } = useI18n();
+  const numberLocale = locale === 'en' ? 'en-US' : 'ru-RU';
   const [item, setItem] = useState(initialItem);
   const [locations, setLocations] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
@@ -135,7 +138,7 @@ export default function ItemDialog({
   }, [initialItem]);
 
   useEffect(() => {
-    (window as any).api.getLocations().then(setLocations).catch(() => setError('Не удалось загрузить ячейки'));
+    (window as any).api.getLocations().then(setLocations).catch(() => setError(tr('Не удалось загрузить ячейки', 'Failed to load bins')));
     (window as any).api.getCategories().then((rows: any[]) => setCategories((rows || []).filter((category) => !(category.archived ?? 0))));
     (window as any).api.getUnits().then((nextUnits: any[]) => {
       setUnits(nextUnits || []);
@@ -232,7 +235,7 @@ export default function ItemDialog({
       try {
         const result = await (window as any).api.checkSku(sku, item?.id);
         if (cancelled) return;
-        setSkuWarning(result.available ? '' : `Артикул уже используется товаром «${result.conflict?.name || result.conflict?.id}»`);
+        setSkuWarning(result.available ? '' : tr(`Артикул уже используется товаром «${result.conflict?.name || result.conflict?.id}»`, `SKU is already used by «${result.conflict?.name || result.conflict?.id}»`));
       } catch {
         if (!cancelled) setSkuWarning('');
       }
@@ -340,21 +343,21 @@ export default function ItemDialog({
   async function printLabels() {
     try {
       const result = await (window as any).api.printItemLabels(item.id);
-      if (result === 'printed') onNotice('Этикетки отправлены на печать');
-      else if (result) onNotice(`Этикетки сохранены и открыты: ${result}`);
-      else onNotice('Печать этикеток отменена');
+      if (result === 'printed') onNotice(tr('Этикетки отправлены на печать', 'Labels sent to printer'));
+      else if (result) onNotice(tr(`Этикетки сохранены и открыты: ${result}`, `Labels saved and opened: ${result}`));
+      else onNotice(tr('Печать этикеток отменена', 'Label print cancelled'));
     } catch (printError: any) {
-      onNotice(printError?.message || 'Не удалось создать этикетки');
+      onNotice(printError?.message || tr('Не удалось создать этикетки', 'Failed to create labels'));
     }
   }
 
   async function printSerialLabels(serials?: string[]) {
     try {
       const result = await (window as any).api.printSerialLabels(item.id, serials);
-      if (result) onNotice(`Этикетки S/N сохранены: ${result}`);
-      else onNotice('Печать этикеток серий отменена');
+      if (result) onNotice(tr(`Этикетки S/N сохранены: ${result}`, `S/N labels saved: ${result}`));
+      else onNotice(tr('Печать этикеток серий отменена', 'Serial label print cancelled'));
     } catch (e: any) {
-      onNotice(e?.message || 'Не удалось создать этикетки серий');
+      onNotice(e?.message || tr('Не удалось создать этикетки серий', 'Failed to create serial labels'));
     }
   }
 
@@ -365,11 +368,11 @@ export default function ItemDialog({
     try {
       const created = await (window as any).api.createItemVariant(item.id, { variant_label: variantLabel.trim() });
       setVariantLabel('');
-      onNotice(`Вариант создан: ${created.sku || created.name}`);
+      onNotice(tr(`Вариант создан: ${created.sku || created.name}`, `Variant created: ${created.sku || created.name}`));
       onChanged();
       await reloadItem(item.id);
     } catch (e: any) {
-      setError(e?.message || 'Не удалось создать вариант');
+      setError(e?.message || tr('Не удалось создать вариант', 'Failed to create variant'));
     } finally {
       setVariantBusy(false);
     }
@@ -385,12 +388,12 @@ export default function ItemDialog({
         sale_price: packFormPrice === '' ? null : Number(packFormPrice),
         item_type: packKind,
       });
-      onNotice(`Создано: ${created.name} · ${created.sku || 'без артикула'}`);
+      onNotice(tr(`Создано: ${created.name} · ${created.sku || 'без артикула'}`, `Created: ${created.name} · ${created.sku || tr('без артикула', 'no SKU')}`));
       onChanged();
       const next = await (window as any).api.getItemById(created.id);
       if (next) setItem(next);
     } catch (e: any) {
-      setError(e?.message || 'Не удалось создать упаковку');
+      setError(e?.message || tr('Не удалось создать упаковку', 'Failed to create pack card'));
     } finally {
       setPackBusy(false);
     }
@@ -407,24 +410,24 @@ export default function ItemDialog({
         category: form.category,
       });
       setForm((current: any) => ({ ...current, sku: result.sku }));
-      onNotice(`Сгенерирован SKU: ${result.sku} (префикс: ${result.prefix})`);
+      onNotice(tr(`Сгенерирован SKU: ${result.sku} (префикс: ${result.prefix})`, `Generated SKU: ${result.sku} (prefix: ${result.prefix})`));
     } catch (skuError: any) {
-      setError(skuError?.message || 'Не удалось сгенерировать артикул');
+      setError(skuError?.message || tr('Не удалось сгенерировать артикул', 'Failed to generate SKU'));
     }
   }
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setError('');
-    if (!canEdit) { setError('Недостаточно прав для изменения товара'); return; }
-    if (!form.name.trim()) { setError('Заполните рабочее название товара'); return; }
-    if (skuWarning && !window.confirm(`${skuWarning}. Сохранить всё равно?`)) return;
+    if (!canEdit) { setError(tr('Недостаточно прав для изменения товара', 'Insufficient rights to edit item')); return; }
+    if (!form.name.trim()) { setError(tr('Заполните рабочее название товара', 'Enter the working item name')); return; }
+    if (skuWarning && !window.confirm(tr(`${skuWarning}. Сохранить всё равно?`, `${skuWarning}. Save anyway?`))) return;
     try {
       const data = payload();
       const result = item ? await (window as any).api.updateItem(item.id, data) : await (window as any).api.createItem(data);
-      if (!form.location_id && receipt) throw new Error('Для оприходования выберите ячейку');
+      if (!form.location_id && receipt) throw new Error(tr('Для оприходования выберите ячейку', 'Select a bin for receiving'));
       if (form.location_id) {
-        const inventoryData = { item_id: item?.id || result.id, location_id: form.location_id, quantity: form.quantity, comment: receipt ? 'Оприходование сканером' : 'Карточка товара' };
+        const inventoryData = { item_id: item?.id || result.id, location_id: form.location_id, quantity: form.quantity, comment: receipt ? tr('Оприходование сканером', 'Scanner receipt') : tr('Карточка товара', 'Item card') };
         if (receipt) await (window as any).api.adjustInventory({ ...inventoryData, delta: form.quantity });
         else await (window as any).api.setInventory(inventoryData);
       }
@@ -432,12 +435,12 @@ export default function ItemDialog({
       if (item?.id) {
         await reloadItem(item.id);
         closePanel('edit');
-        onNotice('Изменения сохранены');
+        onNotice(tr('Изменения сохранены', 'Changes saved'));
       } else {
         onSaved();
       }
     } catch (saveError: any) {
-      setError(saveError?.message || 'Не удалось сохранить товар');
+      setError(saveError?.message || tr('Не удалось сохранить товар', 'Failed to save item'));
     }
   }
 
@@ -446,12 +449,12 @@ export default function ItemDialog({
     setError('');
     try {
       await (window as any).api.setItemConditions(item.id, conditions);
-      onNotice('Состояние товара сохранено');
+      onNotice(tr('Состояние товара сохранено', 'Item condition saved'));
       closePanel('condition');
       onChanged();
       await reloadItem(item.id);
     } catch (e: any) {
-      setError(e?.message || 'Не удалось сохранить состояние');
+      setError(e?.message || tr('Не удалось сохранить состояние', 'Failed to save condition'));
     }
   }
 
@@ -461,7 +464,7 @@ export default function ItemDialog({
       {photoPreview ? (
         <PhotoLightbox
           src={photoPreview}
-          alt={item?.name || form.name || 'Фото'}
+          alt={item?.name || form.name || tr('Фото', 'Photo')}
           onClose={() => setPhotoPreview(null)}
         />
       ) : null}
@@ -498,7 +501,7 @@ export default function ItemDialog({
     <>
       {showCard && (
         <FloatingWidget
-          title={item.name || 'Карточка товара'}
+          title={item.name || tr('Карточка товара', 'Item card')}
           open
           onClose={onClose}
           width={640}
@@ -510,17 +513,17 @@ export default function ItemDialog({
             <div className="modal-header" style={{ padding: 0, marginBottom: 12 }}>
               <div className="item-card-identity">
                 {previewSrc ? (
-                  <button type="button" className="item-card-photo-btn" title="Открыть фото" onClick={() => setPhotoPreview(photos[0]?.data_url || previewSrc)}>
+                  <button type="button" className="item-card-photo-btn" title={tr('Открыть фото', 'Open photo')} onClick={() => setPhotoPreview(photos[0]?.data_url || previewSrc)}>
                     <img className="item-card-photo" src={previewSrc} alt={item.name} />
                   </button>
                 ) : null}
                 <div>
-                  <div className="section-label">Карточка товара</div>
+                  <div className="section-label">{tr('Карточка товара', 'Item card')}</div>
                   <h2>{item.name}</h2>
-                  {item.print_name && <div className="subtext">Для печати: {item.print_name}</div>}
+                  {item.print_name && <div className="subtext">{tr('Для печати', 'For print')}: {item.print_name}</div>}
                   {item.parent && (
                     <div className="subtext">
-                      Вариант «{item.variant_label || '—'}» · номенклатура:{' '}
+                      {tr('Вариант', 'Variant')} «{item.variant_label || '—'}» · {tr('номенклатура', 'parent item')}:{' '}
                       <button
                         type="button"
                         className="btn btn-text"
@@ -537,31 +540,31 @@ export default function ItemDialog({
                     </div>
                   )}
                   <div className="item-detail-tags">
-                    <span className="mono">{(item.barcodes || [item.barcode]).filter(Boolean).join(' · ') || 'Еще не определен'}</span>
+                    <span className="mono">{(item.barcodes || [item.barcode]).filter(Boolean).join(' · ') || tr('Еще не определен', 'Not set yet')}</span>
                     {item.category && <span className="category-tag category-tag-full" style={{ backgroundColor: category?.color || '#64748b' }} title={categoryLabel}>{categoryLabel}</span>}
                   </div>
                   <div className="subtext">
-                    Тип: {ITEM_TYPE_RU[item.item_type || 'product'] || item.item_type || 'Товар'}
-                    {priceIsPack ? ' · Упаковочная закупка' : ''}
-                    {' · '}Артикул: {item.sku || 'не указан'} · Минимум: {item.min_stock ?? 0}{item.reorder_point != null ? ` · Точка заказа: ${item.reorder_point}` : ''}{item.max_stock != null ? ` · Максимум: ${item.max_stock}` : ''} {unit}
+                    {tr('Тип', 'Type')}: {itemTypeLabel(item.item_type || 'product', locale)}
+                    {priceIsPack ? tr(' · Упаковочная закупка', ' · Pack purchase') : ''}
+                    {' · '}{tr('Артикул', 'SKU')}: {item.sku || tr('не указан', 'not set')} · {tr('Минимум', 'Minimum')}: {item.min_stock ?? 0}{item.reorder_point != null ? ` · ${tr('Точка заказа', 'Reorder point')}: ${item.reorder_point}` : ''}{item.max_stock != null ? ` · ${tr('Максимум', 'Maximum')}: ${item.max_stock}` : ''} {unit}
                     {item.sale_price != null
                       ? (priceIsPack
-                        ? ` · Цена: ${Number(item.sale_price).toLocaleString('ru-RU')} ${symbol}/уп.${packQty} (${Number(unitSale).toLocaleString('ru-RU', { maximumFractionDigits: 4 })} ${symbol}/${unit})`
-                        : ` · Цена: ${Number(item.sale_price).toLocaleString('ru-RU')} ${symbol}`)
+                        ? ` · ${tr('Цена', 'Price')}: ${Number(item.sale_price).toLocaleString(numberLocale)} ${symbol}/${tr('уп.', 'pack')}${packQty} (${Number(unitSale).toLocaleString(numberLocale, { maximumFractionDigits: 4 })} ${symbol}/${unit})`
+                        : ` · ${tr('Цена', 'Price')}: ${Number(item.sale_price).toLocaleString(numberLocale)} ${symbol}`)
                       : ''}
                     {item.cost_price != null
                       ? (priceIsPack
-                        ? ` · Учётная: ${Number(item.cost_price).toLocaleString('ru-RU')} ${symbol}/уп.`
-                        : ` · Учётная: ${Number(item.cost_price).toLocaleString('ru-RU')} ${symbol}`)
+                        ? ` · ${tr('Учётная', 'Cost')}: ${Number(item.cost_price).toLocaleString(numberLocale)} ${symbol}/${tr('уп.', 'pack')}`
+                        : ` · ${tr('Учётная', 'Cost')}: ${Number(item.cost_price).toLocaleString(numberLocale)} ${symbol}`)
                       : ''}
-                    {stockValue != null ? ` · Остаток ≈ ${stockValue.toLocaleString('ru-RU', { maximumFractionDigits: 2 })} ${symbol}` : ''}
+                    {stockValue != null ? ` · ${tr('Остаток ≈', 'Stock ≈')} ${stockValue.toLocaleString(numberLocale, { maximumFractionDigits: 2 })} ${symbol}` : ''}
                   </div>
                   {(item.brand || item.manufacturer || item.origin) && (
                     <div className="subtext">
                       {[
-                        item.brand && `Бренд: ${item.brand}`,
-                        item.manufacturer && `Производитель: ${item.manufacturer}`,
-                        item.origin && `Происхождение: ${item.origin}`,
+                        item.brand && `${tr('Бренд', 'Brand')}: ${item.brand}`,
+                        item.manufacturer && `${tr('Производитель', 'Manufacturer')}: ${item.manufacturer}`,
+                        item.origin && `${tr('Происхождение', 'Origin')}: ${item.origin}`,
                       ].filter(Boolean).join(' · ')}
                     </div>
                   )}
@@ -571,7 +574,7 @@ export default function ItemDialog({
                         .filter((row: any) => row.value_text != null && String(row.value_text) !== '')
                         .map((row: any) => {
                           const shown = row.field_type === 'bool'
-                            ? (String(row.value_text) === '1' ? 'да' : 'нет')
+                            ? (String(row.value_text) === '1' ? tr('да', 'yes') : tr('нет', 'no'))
                             : String(row.value_text);
                           return `${row.label}: ${shown}`;
                         })
@@ -583,48 +586,48 @@ export default function ItemDialog({
               </div>
             </div>
             <div className="item-stock-summary stock-triple">
-              <div><span>Физический</span><strong>{onHand} {unit}</strong></div>
-              <div><span>Зарезервировано</span><strong>{reserved} {unit}</strong></div>
-              <div><span>Доступно</span><strong>{available} {unit}</strong></div>
+              <div><span>{tr('Физический', 'On hand')}</span><strong>{onHand} {unit}</strong></div>
+              <div><span>{tr('Зарезервировано', 'Reserved')}</span><strong>{reserved} {unit}</strong></div>
+              <div><span>{tr('Доступно', 'Available')}</span><strong>{available} {unit}</strong></div>
               <span className={`type-badge ${available <= Number(item.min_stock || 0) ? 'out' : (item.max_stock != null && available > Number(item.max_stock) ? 'out' : 'in')}`}>
                 {available <= Number(item.min_stock || 0)
-                  ? 'Ниже минимума'
-                  : (item.max_stock != null && available > Number(item.max_stock) ? 'Выше максимума' : 'Запас в норме')}
+                  ? tr('Ниже минимума', 'Below minimum')
+                  : (item.max_stock != null && available > Number(item.max_stock) ? tr('Выше максимума', 'Above maximum') : tr('Запас в норме', 'Stock OK'))}
               </span>
             </div>
             <div className="item-stock-summary stock-triple" style={{ marginTop: 8 }}>
-              <div><span>Исправен</span><strong>{conditions.ok || 0}</strong></div>
-              <div><span>На проверке</span><strong>{conditions.check || 0}</strong></div>
-              <div><span>Неисправен / ремонт / списан</span><strong>{(conditions.bad || 0) + (conditions.repair || 0) + (conditions.scrap || 0)}</strong></div>
-              <span className="type-badge in">Для проектов: {conditions.ok || 0} {unit}</span>
+              <div><span>{tr('Исправен', 'OK')}</span><strong>{conditions.ok || 0}</strong></div>
+              <div><span>{tr('На проверке', 'Under inspection')}</span><strong>{conditions.check || 0}</strong></div>
+              <div><span>{tr('Неисправен / ремонт / списан', 'Faulty / repair / written off')}</span><strong>{(conditions.bad || 0) + (conditions.repair || 0) + (conditions.scrap || 0)}</strong></div>
+              <span className="type-badge in">{tr('Для проектов', 'For projects')}: {conditions.ok || 0} {unit}</span>
             </div>
             {demand && (
               <div className="item-stock-summary stock-triple" style={{ marginTop: 8 }}>
                 <div>
-                  <span>Прогноз расхода</span>
+                  <span>{tr('Прогноз расхода', 'Usage forecast')}</span>
                   <strong>
-                    {Number(demand.forecast_qty || 0).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} {unit}
+                    {Number(demand.forecast_qty || 0).toLocaleString(numberLocale, { maximumFractionDigits: 1 })} {unit}
                   </strong>
-                  <div className="subtext">на {demand.forecast_horizon_days || 30} дн. · ср/день {demand.average_daily ?? 0}</div>
+                  <div className="subtext">{tr('на', 'over')} {demand.forecast_horizon_days || 30} {tr('дн.', 'd')} · {tr('ср/день', 'avg/day')} {demand.average_daily ?? 0}</div>
                 </div>
                 <div>
-                  <span>Покрытие</span>
+                  <span>{tr('Покрытие', 'Coverage')}</span>
                   <strong>
-                    {demand.coverage_days == null ? '—' : `${demand.coverage_days} дн.`}
+                    {demand.coverage_days == null ? '—' : `${demand.coverage_days} ${tr('дн.', 'd')}`}
                   </strong>
                   <div className="subtext">
-                    {demand.runout_date ? `до нуля ≈ ${demand.runout_date}` : 'нет расхода или запас большой'}
+                    {demand.runout_date ? `${tr('до нуля ≈', 'to zero ≈')} ${demand.runout_date}` : tr('нет расхода или запас большой', 'no usage or ample stock')}
                   </div>
                 </div>
                 <div>
-                  <span>Тренд / сезон</span>
+                  <span>{tr('Тренд / сезон', 'Trend / season')}</span>
                   <strong>
                     {Number(demand.trend_pct) > 0 ? '+' : ''}{demand.trend_pct ?? 0}%
                   </strong>
-                  <div className="subtext">сезон ×{demand.seasonal_factor ?? 1} · цель {demand.target_stock ?? 0}</div>
+                  <div className="subtext">{tr('сезон', 'season')} ×{demand.seasonal_factor ?? 1} · {tr('цель', 'target')} {demand.target_stock ?? 0}</div>
                 </div>
                 {Array.isArray(demand.daily) && demand.daily.length > 0 && (
-                  <div className="field-wide" style={{ gridColumn: '1 / -1', marginTop: 4 }} title="Расход по дням (последние периоды)">
+                  <div className="field-wide" style={{ gridColumn: '1 / -1', marginTop: 4 }} title={tr('Расход по дням (последние периоды)', 'Daily usage (recent periods)')}>
                     <div style={{ display: 'flex', alignItems: 'flex-end', gap: 1, height: 36 }}>
                       {demand.daily.slice(-42).map((point: any) => {
                         const max = Math.max(1, ...demand.daily.slice(-42).map((p: any) => Number(p.qty) || 0));
@@ -645,29 +648,29 @@ export default function ItemDialog({
                         );
                       })}
                     </div>
-                    <div className="subtext" style={{ marginTop: 4 }}>Расход за последние {Math.min(42, demand.daily.length)} дн.</div>
+                    <div className="subtext" style={{ marginTop: 4 }}>{tr('Расход за последние', 'Usage for last')} {Math.min(42, demand.daily.length)} {tr('дн.', 'd')}</div>
                   </div>
                 )}
               </div>
             )}
             <div className="wizard-stock">
-              <div className="section-label">Распределение по ячейкам</div>
+              <div className="section-label">{tr('Распределение по ячейкам', 'Bin breakdown')}</div>
               {item.stock?.length
                 ? item.stock.map((stock: any) => (
                   <div className="wizard-stock-row" key={stock.id}>
                     <span>{stock.name}<small className="subtext">{stock.loc_barcode}</small></span>
-                    <strong>{stock.on_hand ?? stock.quantity} физ. · {stock.reserved || 0} рез. · {stock.available ?? Math.max(0, Number(stock.on_hand ?? stock.quantity ?? 0) - Number(stock.reserved || 0))} дост.</strong>
+                    <strong>{stock.on_hand ?? stock.quantity} {tr('физ.', 'oh')} · {stock.reserved || 0} {tr('рез.', 'res.')} · {stock.available ?? Math.max(0, Number(stock.on_hand ?? stock.quantity ?? 0) - Number(stock.reserved || 0))} {tr('дост.', 'avail.')}</strong>
                   </div>
                 ))
-                : <p>Товар пока не размещен в ячейках.</p>}
+                : <p>{tr('Товар пока не размещен в ячейках.', 'Item is not placed in any bins yet.')}</p>}
             </div>
             {purchasePrices.length > 0 && (
               <div className="wizard-stock" style={{ marginTop: 12 }}>
-                <div className="section-label">История закупочных цен (за 1 ед.)</div>
+                <div className="section-label">{tr('История закупочных цен (за 1 ед.)', 'Purchase price history (per unit)')}</div>
                 {purchasePrices.slice(0, 8).map((row: any) => (
                   <div className="wizard-stock-row" key={row.id}>
                     <span>
-                      {Number(row.unit_price).toLocaleString('ru-RU', { maximumFractionDigits: 4 })} {symbol}
+                      {Number(row.unit_price).toLocaleString(numberLocale, { maximumFractionDigits: 4 })} {symbol}
                       <small className="subtext">
                         {[row.supplier_name, row.order_no || row.document_ref, String(row.received_at || '').slice(0, 16)].filter(Boolean).join(' · ')}
                       </small>
@@ -679,14 +682,14 @@ export default function ItemDialog({
             )}
             {Array.isArray(item.lot_stock) && item.lot_stock.some((row: any) => row.lot_id > 0) && (
               <div className="wizard-stock" style={{ marginTop: 12 }}>
-                <div className="section-label">Партии</div>
+                <div className="section-label">{tr('Партии', 'Lots')}</div>
                 {item.lot_stock.filter((row: any) => row.lot_id > 0).map((row: any) => (
                   <div className="wizard-stock-row" key={`${row.location_id}-${row.lot_id}`}>
                     <span>
                       {row.lot_no || `#${row.lot_id}`}
                       <small className="subtext">
                         {row.location_name}
-                        {row.expiry_date ? ` · годен до ${row.expiry_date}` : ''}
+                        {row.expiry_date ? ` · ${tr('годен до', 'exp')} ${row.expiry_date}` : ''}
                       </small>
                     </span>
                     <strong>{row.on_hand}</strong>
@@ -696,7 +699,7 @@ export default function ItemDialog({
             )}
             {Number(item.track_serials) > 0 && (
               <div className="wizard-stock" style={{ marginTop: 12 }}>
-                <div className="section-label">Серийные номера на остатке</div>
+                <div className="section-label">{tr('Серийные номера на остатке', 'Serial numbers on hand')}</div>
                 {(item.serials_in_stock || []).length
                   ? (item.serials_in_stock || []).slice(0, 40).map((row: any) => (
                     <div className="wizard-stock-row" key={row.id}>
@@ -707,21 +710,21 @@ export default function ItemDialog({
                       <button
                         type="button"
                         className="btn btn-text"
-                        title="Этикетка этой серии"
+                        title={tr('Этикетка этой серии', 'Label for this serial')}
                         onClick={() => void printSerialLabels([row.serial_no])}
                       >
-                        Этикетка
+                        {tr('Этикетка', 'Label')}
                       </button>
                     </div>
                   ))
-                  : <p className="subtext">Нет серий на остатке. Они появятся при приёмке PO или оприходовании.</p>}
+                  : <p className="subtext">{tr('Нет серий на остатке. Они появятся при приёмке PO или оприходовании.', 'No serials on hand. They appear on PO receipt or adjustment.')}</p>}
                 {(item.serials_in_stock || []).length > 40 && (
-                  <p className="subtext">Показаны первые 40 из {(item.serials_in_stock || []).length}</p>
+                  <p className="subtext">{tr('Показаны первые 40 из', 'Showing first 40 of')} {(item.serials_in_stock || []).length}</p>
                 )}
                 {(item.serials_in_stock || []).length > 0 && (
                   <div style={{ marginTop: 8 }}>
                     <button type="button" className="btn btn-secondary" onClick={() => void printSerialLabels()}>
-                      Печать всех S/N на остатке
+                      {tr('Печать всех S/N на остатке', 'Print all S/N on hand')}
                     </button>
                   </div>
                 )}
@@ -729,7 +732,7 @@ export default function ItemDialog({
             )}
             {!item.parent_item_id && (
               <div className="wizard-stock" style={{ marginTop: 12 }}>
-                <div className="section-label">Варианты (отдельные SKU)</div>
+                <div className="section-label">{tr('Варианты (отдельные SKU)', 'Variants (separate SKUs)')}</div>
                 {(item.variants || []).length
                   ? (item.variants || []).map((row: any) => (
                     <div className="wizard-stock-row" key={row.id}>
@@ -749,15 +752,15 @@ export default function ItemDialog({
                         </button>
                         <small className="subtext mono">{row.sku || '—'}</small>
                       </span>
-                      <strong>{row.on_hand} на ост.</strong>
+                      <strong>{row.on_hand} {tr('на ост.', 'on hand')}</strong>
                     </div>
                   ))
-                  : <p className="subtext">Вариантов нет — добавьте цвет/размер как отдельную карточку с своим артикулом.</p>}
+                  : <p className="subtext">{tr('Вариантов нет — добавьте цвет/размер как отдельную карточку с своим артикулом.', 'No variants — add color/size as a separate card with its own SKU.')}</p>}
                 {canEdit && (
                   <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                     <input
                       style={{ flex: 1, minWidth: 140 }}
-                      placeholder="Напр. Красный / XL / 220В"
+                      placeholder={tr('Напр. Красный / XL / 220В', 'e.g. Red / XL / 220V')}
                       value={variantLabel}
                       onChange={(e) => setVariantLabel(e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter') void createVariant(); }}
@@ -768,7 +771,7 @@ export default function ItemDialog({
                       disabled={variantBusy || !variantLabel.trim()}
                       onClick={() => void createVariant()}
                     >
-                      Добавить вариант
+                      {tr('Добавить вариант', 'Add variant')}
                     </button>
                   </div>
                 )}
@@ -776,10 +779,9 @@ export default function ItemDialog({
             )}
             {!item.parent_item_id && !isBomType(item.item_type || 'product') && (
               <div className="wizard-stock" style={{ marginTop: 12 }}>
-                <div className="section-label">Набор / комплект из нескольких товаров</div>
+                <div className="section-label">{tr('Набор / комплект из нескольких товаров', 'Multi-item pack / kit')}</div>
                 <p className="subtext">
-                  Для проводов с ценой за пачку используйте режим «Упаковочная закупка» в карточке (одна позиция).
-                  Отдельную карточку pack/set/kit создавайте, если внутри разные товары или продаёте пачку целиком.
+                  {tr('Для проводов с ценой за пачку используйте режим «Упаковочная закупка» в карточке (одна позиция). Отдельную карточку pack/set/kit создавайте, если внутри разные товары или продаёте пачку целиком.', 'For wire sold by bundle use Package purchase on one card. Create a pack/set/kit card when multiple SKUs are inside or you sell the bundle whole.')}
                 </p>
                 {usedInPacks.length > 0 && (
                   <div style={{ marginBottom: 8 }}>
@@ -799,9 +801,9 @@ export default function ItemDialog({
                           >
                             {row.name}
                           </button>
-                          <small className="subtext">{ITEM_TYPE_RU[row.item_type] || row.item_type} · ×{row.quantity} · {row.sale_price != null ? `${Number(row.sale_price).toLocaleString('ru-RU')} ${symbol}` : 'без цены'}</small>
+                          <small className="subtext">{itemTypeLabel(row.item_type, locale)} · ×{row.quantity} · {row.sale_price != null ? `${Number(row.sale_price).toLocaleString(locale === 'en' ? 'en-US' : 'ru-RU')} ${symbol}` : tr('без цены', 'no price')}</small>
                         </span>
-                        <strong>{row.on_hand} на ост.</strong>
+                        <strong>{row.on_hand} {tr('на ост.', 'on hand')}</strong>
                       </div>
                     ))}
                   </div>
@@ -809,9 +811,9 @@ export default function ItemDialog({
                 {canEdit && (
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                     <select value={packKind} onChange={(e) => setPackKind(e.target.value as any)} style={{ minWidth: 120 }}>
-                      <option value="pack">Упаковка</option>
-                      <option value="set">Набор</option>
-                      <option value="kit">Комплект</option>
+                      <option value="pack">{tr('Упаковка', 'Pack')}</option>
+                      <option value="set">{tr('Набор', 'Set')}</option>
+                      <option value="kit">{tr('Комплект', 'Kit')}</option>
                     </select>
                     <input
                       type="number"
@@ -820,8 +822,8 @@ export default function ItemDialog({
                       style={{ width: 88 }}
                       value={packFormQty}
                       onChange={(e) => setPackFormQty(Math.max(1, Number(e.target.value) || 1))}
-                      title="Сколько штук в одной упаковке"
-                      placeholder="Кол-во"
+                      title={tr('Сколько штук в одной упаковке', 'Pieces per pack')}
+                      placeholder={tr('Кол-во', 'Qty')}
                     />
                     <input
                       type="number"
@@ -830,8 +832,8 @@ export default function ItemDialog({
                       style={{ width: 110 }}
                       value={packFormPrice}
                       onChange={(e) => setPackFormPrice(e.target.value)}
-                      placeholder="Цена уп."
-                      title="Фиксированная цена продажи упаковки"
+                      placeholder={tr('Цена уп.', 'Pack price')}
+                      title={tr('Фиксированная цена продажи упаковки', 'Fixed pack sale price')}
                     />
                     <button
                       type="button"
@@ -839,7 +841,7 @@ export default function ItemDialog({
                       disabled={packBusy || !(packFormQty > 0)}
                       onClick={() => void createPackCard()}
                     >
-                      Создать карточку
+                      {tr('Создать карточку', 'Create card')}
                     </button>
                   </div>
                 )}
@@ -882,8 +884,8 @@ export default function ItemDialog({
               onChanged={onChanged}
             />
             <div className="wizard-stock" style={{ marginTop: 12 }}>
-              <div className="section-label">Характеристики</div>
-              {chars.length === 0 && <p className="subtext">Свойства не заданы (цвет, размер, материал…).</p>}
+              <div className="section-label">{tr('Характеристики', 'Attributes')}</div>
+              {chars.length === 0 && <p className="subtext">{tr('Свойства не заданы (цвет, размер, материал…).', 'No attributes set (color, size, material…).')}</p>}
               {chars.map((row) => (
                 <div className="wizard-stock-row" key={row.id}>
                   <span>
@@ -897,13 +899,13 @@ export default function ItemDialog({
                       onClick={async () => {
                         try {
                           setChars(await (window as any).api.removeItemCharacteristic(item.id, row.id));
-                          onNotice('Характеристика удалена');
+                          onNotice(tr('Характеристика удалена', 'Attribute removed'));
                         } catch (e: any) {
-                          setError(e?.message || 'Не удалось удалить');
+                          setError(e?.message || tr('Не удалось удалить', 'Failed to delete'));
                         }
                       }}
                     >
-                      Убрать
+                      {tr('Убрать', 'Remove')}
                     </button>
                   )}
                 </div>
@@ -912,7 +914,7 @@ export default function ItemDialog({
                 <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <input
                     list="metrika-char-hints"
-                    placeholder="Название"
+                    placeholder={tr('Название', 'Name')}
                     value={charName}
                     onChange={(e) => setCharName(e.target.value)}
                     style={{ flex: '1 1 120px', minWidth: 100 }}
@@ -921,7 +923,7 @@ export default function ItemDialog({
                     {charHints.map((hint) => <option key={hint} value={hint} />)}
                   </datalist>
                   <input
-                    placeholder="Значение"
+                    placeholder={tr('Значение', 'Value')}
                     value={charValue}
                     onChange={(e) => setCharValue(e.target.value)}
                     style={{ flex: '1 1 140px', minWidth: 100 }}
@@ -935,28 +937,28 @@ export default function ItemDialog({
                         setChars(await (window as any).api.upsertItemCharacteristic(item.id, charName, charValue));
                         setCharName('');
                         setCharValue('');
-                        onNotice('Характеристика сохранена');
+                        onNotice(tr('Характеристика сохранена', 'Attribute saved'));
                         (window as any).api.listCharacteristicHints?.().then((rows: string[]) => setCharHints(rows || [])).catch(() => {});
                       } catch (e: any) {
-                        setError(e?.message || 'Не удалось сохранить');
+                        setError(e?.message || tr('Не удалось сохранить', 'Failed to save'));
                       }
                     }}
                   >
-                    Сохранить
+                    {tr('Сохранить', 'Save')}
                   </button>
                 </div>
               )}
             </div>
             <div className="wizard-stock" style={{ marginTop: 12 }}>
-              <div className="section-label">Аналоги</div>
-              {analogs.length === 0 && <p className="subtext">Заменители не указаны.</p>}
+              <div className="section-label">{tr('Аналоги', 'Substitutes')}</div>
+              {analogs.length === 0 && <p className="subtext">{tr('Заменители не указаны.', 'No substitutes listed.')}</p>}
               {analogs.map((row) => (
                 <div className="wizard-stock-row" key={row.id}>
                   <span>
                     <button type="button" className="btn btn-text" style={{ padding: 0 }} onClick={() => void reloadItem(row.id)}>
                       {row.name}
                     </button>
-                    <small className="subtext">{row.sku || row.barcode || '—'} · на складе {row.on_hand}</small>
+                    <small className="subtext">{row.sku || row.barcode || '—'} · {tr('на складе', 'on hand')} {row.on_hand}</small>
                   </span>
                   {canEdit && (
                     <button
@@ -965,13 +967,13 @@ export default function ItemDialog({
                       onClick={async () => {
                         try {
                           setAnalogs(await (window as any).api.removeItemAnalog(item.id, row.id));
-                          onNotice('Аналог снят');
+                          onNotice(tr('Аналог снят', 'Substitute removed'));
                         } catch (e: any) {
-                          setError(e?.message || 'Не удалось снять аналог');
+                          setError(e?.message || tr('Не удалось снять аналог', 'Failed to remove substitute'));
                         }
                       }}
                     >
-                      Убрать
+                      {tr('Убрать', 'Remove')}
                     </button>
                   )}
                 </div>
@@ -979,7 +981,7 @@ export default function ItemDialog({
               {canEdit && (
                 <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
                   <select value={analogPick} onChange={(e) => setAnalogPick(e.target.value)} style={{ flex: 1 }}>
-                    <option value="">Добавить аналог…</option>
+                    <option value="">{tr('Добавить аналог…', 'Add substitute…')}</option>
                     {catalog
                       .filter((row) => row.id !== item.id && !analogs.some((a) => a.id === row.id))
                       .slice(0, 400)
@@ -995,41 +997,41 @@ export default function ItemDialog({
                       try {
                         setAnalogs(await (window as any).api.addItemAnalog(item.id, Number(analogPick)));
                         setAnalogPick('');
-                        onNotice('Аналог добавлен');
+                        onNotice(tr('Аналог добавлен', 'Substitute added'));
                       } catch (e: any) {
-                        setError(e?.message || 'Не удалось добавить аналог');
+                        setError(e?.message || tr('Не удалось добавить аналог', 'Failed to add substitute'));
                       }
                     }}
                   >
-                    Добавить
+                    {tr('Добавить', 'Add')}
                   </button>
                 </div>
               )}
             </div>
             <div className="wizard-actions">
-              <button className="btn btn-primary" onClick={() => openPanel('in')}>Приход</button>
-              <button className="btn btn-secondary" onClick={() => openPanel('out')}>Расход</button>
-              <button className="btn btn-secondary" onClick={() => openPanel('move')}>Переместить</button>
-              <button className="btn btn-secondary" onClick={() => openPanel('condition')}>Состояние</button>
-              <button className="btn btn-secondary" onClick={() => openPanel('ledger')}>Почему остаток такой?</button>
-              <button className="btn btn-secondary" onClick={printLabels}>Печать этикеток</button>
-              {canEdit && <button className="btn btn-text" onClick={() => openPanel('edit')}>Редактировать карточку</button>}
+              <button className="btn btn-primary" onClick={() => openPanel('in')}>{tr('Приход', 'Receipt')}</button>
+              <button className="btn btn-secondary" onClick={() => openPanel('out')}>{tr('Расход', 'Issue')}</button>
+              <button className="btn btn-secondary" onClick={() => openPanel('move')}>{tr('Переместить', 'Transfer')}</button>
+              <button className="btn btn-secondary" onClick={() => openPanel('condition')}>{tr('Состояние', 'Condition')}</button>
+              <button className="btn btn-secondary" onClick={() => openPanel('ledger')}>{tr('Почему остаток такой?', 'Why this balance?')}</button>
+              <button className="btn btn-secondary" onClick={printLabels}>{tr('Печать этикеток', 'Print labels')}</button>
+              {canEdit && <button className="btn btn-text" onClick={() => openPanel('edit')}>{tr('Редактировать карточку', 'Edit card')}</button>}
               {canEdit && (
                 <button
                   className="btn btn-danger"
                   onClick={async () => {
-                    if (!window.confirm(`Удалить товар «${item.name}»?`)) return;
+                    if (!window.confirm(tr(`Удалить товар «${item.name}»?`, `Delete item «${item.name}»?`))) return;
                     try {
                       await (window as any).api.deleteItem(item.id);
-                      onNotice(`Удалён: ${item.name}`);
+                      onNotice(tr(`Удалён: ${item.name}`, `Deleted: ${item.name}`));
                       onChanged();
                       onClose();
                     } catch (e: any) {
-                      setError(e?.message || 'Не удалось удалить');
+                      setError(e?.message || tr('Не удалось удалить', 'Failed to delete'));
                     }
                   }}
                 >
-                  Удалить
+                  {tr('Удалить', 'Delete')}
                 </button>
               )}
             </div>
