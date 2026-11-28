@@ -297,7 +297,7 @@ export default function ConfigEditorPage({ refreshToken, onNotice, standalone = 
                   <p className="subtext">
                     {selected.table ? `sqlite · ${selected.table}` : 'schema_meta · setting:*'}
                     {' · '}
-                    {total.toLocaleString('ru-RU')} записей
+                    {total.toLocaleString('ru-RU')} {tr('записей', 'records')}
                     {selected.writable === false ? tr(' · только чтение', ' · только чтение') : tr(' · запись разрешена', ' · запись разрешена')}
                   </p>
                 </div>
@@ -369,7 +369,7 @@ export default function ConfigEditorPage({ refreshToken, onNotice, standalone = 
                   >
                     {tr('← Назад', '← Back')}
                                       </button>
-                  <span className="subtext">Стр. {page + 1} / {Math.max(1, Math.ceil(total / pageSize))}</span>
+                  <span className="subtext">{tr('Стр.', 'Page')} {page + 1} / {Math.max(1, Math.ceil(total / pageSize))}</span>
                   <button
                     type="button"
                     className="btn btn-secondary"
