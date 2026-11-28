@@ -422,3 +422,151 @@ pub fn post_transfer_document(db_path: String, input: TransferDocInputJs) -> Res
     })
   })
 }
+
+#[napi(object)]
+pub struct BomOverrideJs {
+  #[napi(js_name = "primary_id")]
+  pub primary_id: i64,
+  #[napi(js_name = "alt_id")]
+  pub alt_id: i64,
+}
+
+#[napi(object)]
+pub struct ResolveKitBomInputJs {
+  #[napi(js_name = "kit_item_id")]
+  pub kit_item_id: i64,
+  #[napi(js_name = "kit_qty")]
+  pub kit_qty: f64,
+  #[napi(js_name = "auto_alt")]
+  pub auto_alt: Option<bool>,
+  #[napi(js_name = "location_id")]
+  pub location_id: Option<i64>,
+  #[napi(js_name = "bom_version_id")]
+  pub bom_version_id: Option<i64>,
+  pub overrides: Option<Vec<BomOverrideJs>>,
+}
+
+#[napi(object)]
+pub struct BomAltJs {
+  pub id: i64,
+  pub name: String,
+  #[napi(js_name = "quantity_factor")]
+  pub quantity_factor: f64,
+}
+
+#[napi(object)]
+pub struct BomLineJs {
+  #[napi(js_name = "primary_id")]
+  pub primary_id: i64,
+  #[napi(js_name = "item_id")]
+  pub item_id: i64,
+  pub name: String,
+  pub quantity: f64,
+  #[napi(js_name = "scrap_pct")]
+  pub scrap_pct: f64,
+  pub alt: Option<BomAltJs>,
+}
+
+#[napi]
+pub fn resolve_kit_bom_lines(db_path: String, input: ResolveKitBomInputJs) -> Result<Vec<BomLineJs>> {
+  with_db(db_path, |conn| {
+    let mut overrides = std::collections::HashMap::new();
+    if let Some(rows) = input.overrides {
+      for row in rows {
+        overrides.insert(row.primary_id, row.alt_id);
+      }
+    }
+    let lines = metrika_core::resolve_kit_bom_lines(
+      conn,
+      &metrika_core::ResolveKitBomInput {
+        kit_item_id: input.kit_item_id,
+        kit_qty: input.kit_qty,
+        auto_alt: input.auto_alt.unwrap_or(false),
+        location_id: input.location_id,
+        bom_version_id: input.bom_version_id,
+        overrides,
+      },
+    )?;
+    Ok(
+      lines
+        .into_iter()
+        .map(|l| BomLineJs {
+          primary_id: l.primary_id,
+          item_id: l.item_id,
+          name: l.name,
+          quantity: l.quantity,
+          scrap_pct: l.scrap_pct,
+          alt: l.alt.map(|a| BomAltJs {
+            id: a.id,
+            name: a.name,
+            quantity_factor: a.quantity_factor,
+          }),
+        })
+        .collect(),
+    )
+  })
+}
+
+#[napi(object)]
+pub struct ReserveProjectResultJs {
+  #[napi(js_name = "project_id")]
+  pub project_id: i64,
+  pub already: bool,
+}
+
+#[napi]
+pub fn reserve_project(
+  db_path: String,
+  project_id: i64,
+  user_name: Option<String>,
+) -> Result<ReserveProjectResultJs> {
+  with_db(db_path, |conn| {
+    let out = metrika_core::reserve_project(conn, project_id, user_name.as_deref())?;
+    Ok(ReserveProjectResultJs {
+      project_id: out.project_id,
+      already: out.already,
+    })
+  })
+}
+
+#[napi]
+pub fn release_project(db_path: String, project_id: i64, user_name: Option<String>) -> Result<()> {
+  with_db(db_path, |conn| {
+    metrika_core::release_project(conn, project_id, user_name.as_deref())
+  })
+}
+
+#[napi(object)]
+pub struct ConsumeProjectResultJs {
+  #[napi(js_name = "project_id")]
+  pub project_id: i64,
+  #[napi(js_name = "result_item_id")]
+  pub result_item_id: Option<i64>,
+  #[napi(js_name = "result_location_id")]
+  pub result_location_id: Option<i64>,
+  #[napi(js_name = "build_quantity")]
+  pub build_quantity: f64,
+}
+
+#[napi]
+pub fn consume_project(
+  db_path: String,
+  project_id: i64,
+  user_name: Option<String>,
+  skip_scan_check: Option<bool>,
+) -> Result<ConsumeProjectResultJs> {
+  with_db(db_path, |conn| {
+    let out = metrika_core::consume_project(
+      conn,
+      project_id,
+      user_name.as_deref(),
+      skip_scan_check.unwrap_or(false),
+    )?;
+    Ok(ConsumeProjectResultJs {
+      project_id: out.project_id,
+      result_item_id: out.result_item_id,
+      result_location_id: out.result_location_id,
+      build_quantity: out.build_quantity,
+    })
+  })
+}

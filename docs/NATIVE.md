@@ -72,9 +72,10 @@ CI `Native core (Rust)` job builds the addon and requires golden + stock-rust.
 - Multi-line `post_transfer_document` (capacity + reserve checks, document + lines, ledger moves)
 - TS `postTransferDocument` keeps ACL/audit and falls back when addon path is unavailable
 
-## Deferred (still TypeScript)
+## Phase 2d (opt-in via `core.engine=rust`)
 
-- Full `resolveKitBomLines` / project reserve mutation orchestration
+- `resolve_kit_bom_lines` (scrap%, alternatives, auto-alt by location)
+- Project `reserve_project` / `release_project` / `consume_project` (stock + reservations; TS keeps ACL/doc sync)
 
 ## Electron 31
 

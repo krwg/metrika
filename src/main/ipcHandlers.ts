@@ -157,7 +157,12 @@ import * as automation from './automation';
 import * as assetsHub from './assets';
 import * as partiesHub from './parties';
 import { syncCategoryTaxonomy } from './categoryTaxonomy';
-import { rustPostTransferDocument } from './nativeCore';
+import {
+  rustConsumeProject,
+  rustPostTransferDocument,
+  rustReleaseProject,
+  rustReserveProject,
+} from './nativeCore';
 import {
   backupOnSessionBoundary,
   exportOrganizationDatabase,
@@ -2994,6 +2999,14 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
     requirePerm('projects');
     const db = getDb();
     purgeStaleReservations();
+    const rust = rustReserveProject(Number(projectId), actorName());
+    if (rust) {
+      if (!rust.already) {
+        const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId) as any;
+        syncProjectDocument(projectId, 'draft', project?.description || 'Резерв компонентов');
+      }
+      return { projectId: Number(rust.project_id), already: Boolean(rust.already) };
+    }
     const reserve = db.transaction(() => {
       const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId) as any;
       if (!project) throw new Error('Заказ-наряд не найден');
@@ -3005,7 +3018,6 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
       if (!holding && project.status !== 'draft') {
         throw new Error('Зарезервировать можно только черновик');
       }
-      // Черновик или «битый» активный статус без строк — пересобираем резерв
       db.prepare('DELETE FROM project_reservations WHERE project_id = ?').run(projectId);
       const rows = db.prepare(`SELECT pi.item_id, pi.quantity * p.build_quantity AS required, i.name AS item_name
         FROM project_items pi JOIN projects p ON p.id = pi.project_id JOIN items i ON i.id = pi.item_id
@@ -3074,6 +3086,10 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
   ipcMain.handle('projects:release', (_e, projectId: number) => {
     requirePerm('projects');
     const db = getDb();
+    if (rustReleaseProject(Number(projectId), actorName())) {
+      syncProjectDocument(projectId, 'draft', 'Резерв снят');
+      return { projectId };
+    }
     const release = db.transaction(() => {
       const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId) as any;
       if (!project || !(ACTIVE_RESERVE_STATUSES as readonly string[]).includes(project.status)) {
@@ -3132,6 +3148,23 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
   ipcMain.handle('projects:consume', (_e, projectId: number) => {
     requirePerm('projects');
     const db = getDb();
+    const projectPre = db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId) as any;
+    if (projectPre) {
+      const allocationsPre = db.prepare('SELECT location_id FROM project_reservations WHERE project_id = ?').all(projectId) as any[];
+      for (const row of allocationsPre) {
+        registry.requireLocationAccess(Number(row.location_id));
+      }
+      if (projectPre.result_location_id) {
+        registry.requireLocationAccess(Number(projectPre.result_location_id));
+      } else if (allocationsPre[0]?.location_id) {
+        registry.requireLocationAccess(Number(allocationsPre[0].location_id));
+      }
+    }
+    const rustConsume = rustConsumeProject(Number(projectId), actorName(), false);
+    if (rustConsume) {
+      syncProjectDocument(projectId, 'posted', projectPre?.description || 'Списание по сборке');
+      return { projectId: Number(rustConsume.project_id) };
+    }
     const consume = db.transaction(() => {
       const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId) as any;
       if (!project || !(ACTIVE_RESERVE_STATUSES as readonly string[]).includes(project.status)) {

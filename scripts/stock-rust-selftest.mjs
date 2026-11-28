@@ -66,7 +66,22 @@ CREATE TABLE inventory (
   quantity REAL NOT NULL DEFAULT 0,
   PRIMARY KEY (item_id, location_id, lot_id)
 );
-CREATE TABLE projects (id INTEGER PRIMARY KEY AUTOINCREMENT, status TEXT NOT NULL DEFAULT 'draft');
+CREATE TABLE projects (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  status TEXT NOT NULL DEFAULT 'draft',
+  order_no TEXT,
+  description TEXT,
+  build_quantity REAL NOT NULL DEFAULT 1,
+  result_item_id INTEGER,
+  result_location_id INTEGER,
+  reserved_at TEXT
+);
+CREATE TABLE project_items (
+  project_id INTEGER NOT NULL,
+  item_id INTEGER NOT NULL,
+  quantity REAL NOT NULL DEFAULT 1,
+  PRIMARY KEY (project_id, item_id)
+);
 CREATE TABLE project_reservations (
   project_id INTEGER NOT NULL,
   item_id INTEGER NOT NULL,
@@ -126,14 +141,59 @@ CREATE TABLE document_series (
   last_period_key TEXT,
   last_seq INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE item_bom_versions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kit_item_id INTEGER NOT NULL,
+  code TEXT NOT NULL,
+  name TEXT,
+  is_default INTEGER NOT NULL DEFAULT 0,
+  is_active INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE item_kit_components (
+  kit_item_id INTEGER NOT NULL,
+  bom_version_id INTEGER NOT NULL,
+  component_item_id INTEGER NOT NULL,
+  quantity REAL NOT NULL,
+  scrap_pct REAL NOT NULL DEFAULT 0,
+  note TEXT,
+  PRIMARY KEY (kit_item_id, bom_version_id, component_item_id)
+);
+CREATE TABLE item_kit_alternatives (
+  kit_item_id INTEGER NOT NULL,
+  bom_version_id INTEGER NOT NULL,
+  component_item_id INTEGER NOT NULL,
+  alt_item_id INTEGER NOT NULL,
+  priority INTEGER NOT NULL DEFAULT 1,
+  quantity_factor REAL NOT NULL DEFAULT 1,
+  note TEXT,
+  PRIMARY KEY (kit_item_id, bom_version_id, component_item_id, alt_item_id)
+);
+CREATE TABLE item_conditions (
+  item_id INTEGER NOT NULL,
+  condition TEXT NOT NULL,
+  quantity REAL NOT NULL DEFAULT 0,
+  PRIMARY KEY (item_id, condition)
+);
+CREATE TABLE work_order_scans (
+  project_id INTEGER NOT NULL,
+  item_id INTEGER NOT NULL,
+  quantity REAL NOT NULL DEFAULT 0
+);
 INSERT INTO items (name, track_lots, lot_policy) VALUES ('Widget', 1, 'fifo');
 INSERT INTO items (name) VALUES ('Bolt');
+INSERT INTO items (name, item_type) VALUES ('Kit', 'kit');
 INSERT INTO locations (name, capacity_qty) VALUES ('A', NULL);
 INSERT INTO locations (name, capacity_qty) VALUES ('B', 12);
 INSERT INTO lots (id, item_id, lot_no, received_at) VALUES (1, 1, 'L1', '2024-01-01');
 INSERT INTO lots (id, item_id, lot_no, received_at) VALUES (2, 1, 'L2', '2024-02-01');
 INSERT INTO document_series (doc_type, label, prefix, pad, period, include_period, last_seq)
 VALUES ('transfer', 'Transfer', 'TR', 4, 'none', 0, 0);
+INSERT INTO item_bom_versions (id, kit_item_id, code, name, is_default, is_active)
+VALUES (1, 3, '1.0', 'Base', 1, 1);
+INSERT INTO item_kit_components (kit_item_id, bom_version_id, component_item_id, quantity, scrap_pct)
+VALUES (3, 1, 1, 2, 10);
+INSERT INTO item_kit_alternatives (kit_item_id, bom_version_id, component_item_id, alt_item_id, priority, quantity_factor)
+VALUES (3, 1, 1, 2, 1, 1.5);
 `);
 db.close();
 
@@ -253,6 +313,54 @@ if (typeof rust.postTransferDocument === 'function') {
   transferDoc = true;
 }
 
+let kitBom = false;
+let projectFlow = false;
+if (typeof rust.resolveKitBomLines === 'function') {
+  const lines = rust.resolveKitBomLines(dbPath, {
+    kit_item_id: 3,
+    kit_qty: 2,
+    auto_alt: false,
+    bom_version_id: 1,
+  });
+  assert(lines.length === 1, `bom lines ${JSON.stringify(lines)}`);
+  assert(lines[0].item_id === 1 && Math.abs(lines[0].quantity - 4.4) < 1e-9, `demand ${JSON.stringify(lines[0])}`);
+
+  rust.setStockAtLocation(dbPath, 1, 1, 0, 0);
+  rust.setStockAtLocation(dbPath, 2, 1, 20, 0);
+  const altLines = rust.resolveKitBomLines(dbPath, {
+    kit_item_id: 3,
+    kit_qty: 2,
+    auto_alt: true,
+    location_id: 1,
+    bom_version_id: 1,
+  });
+  assert(altLines[0].item_id === 2 && altLines[0].alt, `auto alt ${JSON.stringify(altLines[0])}`);
+  kitBom = true;
+}
+
+if (typeof rust.reserveProject === 'function' && typeof rust.consumeProject === 'function') {
+  const seed = new DatabaseSync(dbPath);
+  seed.prepare('DELETE FROM project_reservations').run();
+  seed.prepare('DELETE FROM project_items').run();
+  seed.prepare('DELETE FROM projects').run();
+  seed.prepare(`INSERT INTO projects (id, status, order_no, build_quantity, result_item_id, result_location_id)
+    VALUES (1, 'draft', 'WO-1', 1, 3, 2)`).run();
+  seed.prepare('INSERT INTO project_items (project_id, item_id, quantity) VALUES (1, 2, 2)').run();
+  seed.close();
+  rust.setStockAtLocation(dbPath, 2, 1, 10, 0);
+
+  const reserved = rust.reserveProject(dbPath, 1, 'selftest');
+  assert(reserved.already === false, `reserve ${JSON.stringify(reserved)}`);
+  rust.releaseProject(dbPath, 1, 'selftest');
+  const reserved2 = rust.reserveProject(dbPath, 1, 'selftest');
+  assert(reserved2.already === false, 're-reserve');
+  const consumed = rust.consumeProject(dbPath, 1, 'selftest', true);
+  assert(consumed.project_id === 1, `consume ${JSON.stringify(consumed)}`);
+  assert(rust.getStockAtLocation(dbPath, 2, 1) === 8, 'bolt after consume');
+  assert(rust.getStockAtLocation(dbPath, 3, 2) === 1, 'kit GP after consume');
+  projectFlow = true;
+}
+
 if (typeof rust.closeOrgDb === 'function') rust.closeOrgDb();
 console.log(JSON.stringify({
   ok: true,
@@ -261,4 +369,6 @@ console.log(JSON.stringify({
   owned: true,
   countDelta: true,
   transferDoc,
+  kitBom,
+  projectFlow,
 }));
