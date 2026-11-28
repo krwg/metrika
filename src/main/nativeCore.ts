@@ -85,7 +85,37 @@ type NativeAddon = {
     userName?: string | null,
     skipScanCheck?: boolean | null,
   ) => ConsumeProjectResultJs;
+  computeLedgerBalances?: (dbPath: string) => LedgerBalanceJs[];
+  listInventoryLedgerDrift?: (dbPath: string, limit?: number | null) => DriftRowJs[];
+  rebuildInventoryFromLedger?: (dbPath: string) => RebuildResultJs;
+  healLedgerDriftToInventory?: (
+    dbPath: string,
+    itemId?: number | null,
+    locationId?: number | null,
+    lotId?: number | null,
+  ) => HealResultJs;
+  monthMovementTotals?: (dbPath: string) => MonthMovementTotalsJs;
 };
+
+type LedgerBalanceJs = { item_id: number; location_id: number; lot_id: number; quantity: number };
+
+type DriftRowJs = {
+  item_id: number;
+  location_id: number;
+  lot_id: number;
+  inventory_qty: number;
+  ledger_qty: number;
+  delta: number;
+  item_name: string;
+  location_name: string;
+  lot_no: string;
+};
+
+type RebuildResultJs = { rewritten: number; before_drift: number; after_drift: number; ok: boolean };
+
+type HealResultJs = { adjusted: number; before_drift: number; after_drift: number; ok: boolean };
+
+type MonthMovementTotalsJs = { month_received: number; month_issued: number };
 
 type TransferLineJs = { item_id: number; quantity: number };
 
@@ -550,6 +580,50 @@ export function rustConsumeProject(
   const addon = tryLoadAddon();
   if (!addon || typeof addon.consumeProject !== 'function') return null;
   return addon.consumeProject(dbPath(), Number(projectId), userName ?? null, skipScanCheck);
+}
+
+export function rustComputeLedgerBalances(): LedgerBalanceJs[] | null {
+  if (!preferRust()) return null;
+  const addon = tryLoadAddon();
+  if (!addon || typeof addon.computeLedgerBalances !== 'function') return null;
+  return addon.computeLedgerBalances(dbPath());
+}
+
+export function rustListInventoryLedgerDrift(limit = 200): DriftRowJs[] | null {
+  if (!preferRust()) return null;
+  const addon = tryLoadAddon();
+  if (!addon || typeof addon.listInventoryLedgerDrift !== 'function') return null;
+  return addon.listInventoryLedgerDrift(dbPath(), Number(limit) || 200);
+}
+
+export function rustRebuildInventoryFromLedger(): RebuildResultJs | null {
+  if (!preferRust()) return null;
+  const addon = tryLoadAddon();
+  if (!addon || typeof addon.rebuildInventoryFromLedger !== 'function') return null;
+  return addon.rebuildInventoryFromLedger(dbPath());
+}
+
+export function rustHealLedgerDriftToInventory(filter?: {
+  item_id?: number;
+  location_id?: number;
+  lot_id?: number;
+}): HealResultJs | null {
+  if (!preferRust()) return null;
+  const addon = tryLoadAddon();
+  if (!addon || typeof addon.healLedgerDriftToInventory !== 'function') return null;
+  return addon.healLedgerDriftToInventory(
+    dbPath(),
+    filter?.item_id ?? null,
+    filter?.location_id ?? null,
+    filter?.lot_id ?? null,
+  );
+}
+
+export function rustMonthMovementTotals(): MonthMovementTotalsJs | null {
+  if (!preferRust()) return null;
+  const addon = tryLoadAddon();
+  if (!addon || typeof addon.monthMovementTotals !== 'function') return null;
+  return addon.monthMovementTotals(dbPath());
 }
 
 export function logNativeCoreStatus() {
