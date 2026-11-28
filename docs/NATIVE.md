@@ -82,6 +82,12 @@ CI `Native core (Rust)` job builds the addon and requires golden + stock-rust.
 - Ledger heal: `compute_ledger_balances`, drift list, `rebuild_inventory_from_ledger`, `heal_ledger_drift_to_inventory`
 - Dashboard hot aggregate: `month_movement_totals` (in/out since start of month)
 
+## Phase 2f (analytics)
+
+- `abc_by_days` — ABC ranking for a rolling day window (IPC `analytics:abc` days path; date-range stays TS)
+- `replenishment_suggestions` — min-stock / usage / PO open-qty suggestions (IPC `analytics:replenishment`)
+- Bench notes: [bench-month-movement.md](./bench-month-movement.md), [bench-abc-replenishment.md](./bench-abc-replenishment.md)
+
 ## Electron 31
 
 Node-API stable ABI; rebuild only if Electron drops N-API for the target.

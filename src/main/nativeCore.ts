@@ -95,6 +95,58 @@ type NativeAddon = {
     lotId?: number | null,
   ) => HealResultJs;
   monthMovementTotals?: (dbPath: string) => MonthMovementTotalsJs;
+  abcByDays?: (dbPath: string, days: number) => AbcRowJs[];
+  replenishmentSuggestions?: (
+    dbPath: string,
+    leadTime?: number | null,
+    safetyDays?: number | null,
+  ) => ReplenishmentRowJs[];
+};
+
+type AbcRowJs = {
+  id: number;
+  name: string;
+  barcode?: string | null;
+  category?: string | null;
+  used_qty: number;
+  total_stock: number;
+  last_out?: string | null;
+  running: number;
+  average_daily: number;
+  coverage_days?: number | null;
+  cumulative_share: number;
+  abc_class: string;
+};
+
+type ReplenishmentRowJs = {
+  id: number;
+  name: string;
+  sku?: string | null;
+  category?: string | null;
+  min_stock: number;
+  package_qty?: number | null;
+  moq?: number | null;
+  pack_multiple?: number | null;
+  lead_time_days?: number | null;
+  on_hand: number;
+  reserved: number;
+  blocked_qty: number;
+  ok_qty: number;
+  cost_price: number;
+  used_90d: number;
+  used_30d: number;
+  used_prev_30d: number;
+  average_daily: number;
+  recent_daily: number;
+  trend_pct: number;
+  seasonal_factor: number;
+  available: number;
+  already_ordered: number;
+  target_stock: number;
+  suggested_quantity: number;
+  estimated_cost: number;
+  coverage_days?: number | null;
+  lead_days_used: number;
 };
 
 type LedgerBalanceJs = { item_id: number; location_id: number; lot_id: number; quantity: number };
@@ -630,6 +682,23 @@ export function rustMonthMovementTotals(): MonthMovementTotalsJs | null {
   const addon = tryLoadAddon();
   if (!addon || typeof addon.monthMovementTotals !== 'function') return null;
   return addon.monthMovementTotals(dbPath());
+}
+
+export function rustAbcByDays(days: number): AbcRowJs[] | null {
+  if (!preferRust()) return null;
+  const addon = tryLoadAddon();
+  if (!addon || typeof addon.abcByDays !== 'function') return null;
+  return addon.abcByDays(dbPath(), Number(days) || 90);
+}
+
+export function rustReplenishmentSuggestions(
+  leadTime = 14,
+  safetyDays = 7,
+): ReplenishmentRowJs[] | null {
+  if (!preferRust()) return null;
+  const addon = tryLoadAddon();
+  if (!addon || typeof addon.replenishmentSuggestions !== 'function') return null;
+  return addon.replenishmentSuggestions(dbPath(), Number(leadTime) || 14, Number(safetyDays) || 0);
 }
 
 export function logNativeCoreStatus() {

@@ -1,3 +1,4 @@
+pub mod analytics;
 pub mod count_delta;
 pub mod dbutil;
 pub mod error;
@@ -15,6 +16,7 @@ pub mod stock;
 pub mod transfer;
 pub mod transfer_doc;
 
+pub use analytics::{abc_by_days, replenishment_suggestions, AbcRow, ReplenishmentRow};
 pub use count_delta::{apply_count_delta_at_location, CountDeltaInput, CountDeltaResult};
 pub use kit_bom::{resolve_kit_bom_lines, BomAltResolved, BomLineResolved, ResolveKitBomInput};
 pub use ledger_heal::{
