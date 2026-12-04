@@ -1,8 +1,9 @@
-﻿import CategoryPicker from '../CategoryPicker';
+import CategoryPicker from '../CategoryPicker';
 import FloatingWidget from '../FloatingWidget';
 import { applyCategoryTemplateToForm } from './categoryTemplate';
 import { isBomType } from './itemDialogShared';
 import { useI18n } from '../../i18n';
+import { askConfirm, askPrompt } from '../../confirm';
 
 export type ItemEditFormProps = {
   open: boolean;
@@ -52,7 +53,7 @@ export default function ItemEditForm(props: ItemEditFormProps) {
   if (!open) return null;
   return (
         <FloatingWidget
-          title={receipt ? tr('Оприходование товара', 'Receive item') : item ? `${tr('Редактирование', 'Editing')}: ${item.name || form.name || tr('товар', 'item')}` : tr('Новый товар', 'New item')}
+          title={receipt ? tr('Приход', 'Receipt') : item ? `${tr('Товар', 'Item')}: ${item.name || form.name || '—'}` : tr('Новый товар', 'New item')}
           open
           onClose={closeEditOrDialog}
           width={640}
@@ -62,7 +63,7 @@ export default function ItemEditForm(props: ItemEditFormProps) {
         >
           <form onSubmit={save}>
             <p className="subtext" style={{ marginTop: 0 }}>
-              {receipt ? tr('Добавьте количество в выбранную ячейку.', 'Add quantity to the selected bin.') : tr('Основные данные, штрихкоды и адрес хранения', 'Core data, barcodes, and storage location')}
+              {receipt ? tr('Количество на выбранную ячейку', 'Quantity into the selected bin') : tr('Карточка, штрихкоды и адрес хранения', 'Card, barcodes, and storage address')}
             </p>
             <div className="form-grid">
               {!item && (
@@ -77,8 +78,8 @@ export default function ItemEditForm(props: ItemEditFormProps) {
                 </label>
               )}
               <div className="barcode-list">
-                <div className="section-label">{tr('Штрихкоды товара (необязательно, может быть несколько)', 'Item barcodes (optional, multiple allowed)')}</div>
-                {!barcodes.some((code) => code.trim()) && <span className="item-unknown-status">{tr('Еще не определен · штрихкод не назначен', 'Not assigned yet · no barcode')}</span>}
+                <div className="section-label">{tr('Штрихкоды', 'Barcodes')}</div>
+                {!barcodes.some((code) => code.trim()) && <span className="item-unknown-status">{tr('Штрихкод не назначен', 'No barcode assigned')}</span>}
                 {barcodes.map((code, index) => (
                   <div className="barcode-row" key={index}>
                     <input value={code} onChange={(event) => updateBarcode(index, event.target.value)} placeholder={tr(`Штрихкод ${index + 1}${index === 0 ? ' (основной)' : ''}`, `Barcode ${index + 1}${index === 0 ? ' (primary)' : ''}`)} autoFocus={index === 0 && !code} />
@@ -86,10 +87,10 @@ export default function ItemEditForm(props: ItemEditFormProps) {
                     {barcodes.length > 1 && <button type="button" className="btn btn-danger" onClick={() => removeBarcode(index)}>{tr('Убрать', 'Remove')}</button>}
                   </div>
                 ))}
-                <button type="button" className="btn-barcode-add" onClick={addBarcode}>{tr('Добавить еще штрихкод', 'Add another barcode')}</button>
+                <button type="button" className="btn-barcode-add" onClick={addBarcode}>{tr('Ещё штрихкод', 'Add barcode')}</button>
               </div>
-              <label>{tr('Рабочее название', 'Working name')}<input value={form.name} onChange={(event) => update('name', event.target.value)} /></label>
-              <label>{tr('Наименование для печати', 'Print name')}<input value={form.print_name} onChange={(event) => update('print_name', event.target.value)} placeholder={tr('Если пусто, используется рабочее название', 'Uses working name when empty')} /></label>
+              <label>{tr('Название', 'Name')}<input value={form.name} onChange={(event) => update('name', event.target.value)} /></label>
+              <label>{tr('Наименование для печати', 'Print name')}<input value={form.print_name} onChange={(event) => update('print_name', event.target.value)} placeholder={tr('Если пусто — как в карточке', 'Empty uses card name')} /></label>
               <label className="field-wide">{tr('Описание', 'Description')}<textarea value={form.description} onChange={(event) => update('description', event.target.value)} /></label>
               <label>{tr('Артикул', 'SKU')}
                 <div style={{ display: 'flex', gap: 6 }}>
@@ -114,7 +115,7 @@ export default function ItemEditForm(props: ItemEditFormProps) {
                   <button
                     type="button"
                     className="btn btn-secondary"
-                    onClick={() => {
+                    onClick={async () => {
                       const selected = categories.find((entry) => entry.name === form.category);
                       if (!selected) return;
                       setForm((current) => applyCategoryTemplateToForm(current, selected, categories, false));
@@ -225,7 +226,7 @@ export default function ItemEditForm(props: ItemEditFormProps) {
               )}
               <label>{tr('Происхождение / поставщик', 'Origin / supplier')}<input value={form.origin} onChange={(event) => update('origin', event.target.value)} placeholder={tr('Поставщик, страна или заказ', 'Supplier, country, or order')} /></label>
               <label>{tr('Артикул поставщика', 'Supplier SKU')}<input value={form.supplier_sku} onChange={(event) => update('supplier_sku', event.target.value)} placeholder={tr('Код у поставщика', 'Supplier code')} /></label>
-              <label>{tr('Ссылка на закупку', 'Purchase link')}<input value={form.purchase_url} onChange={(event) => update('purchase_url', event.target.value)} placeholder="https://…" /></label>
+              <label>{tr('Ссылка на закупку', 'Purchase link')}<input value={form.purchase_url} onChange={(event) => update('purchase_url', event.target.value)} placeholder="https://" /></label>
               <label>{tr('Срок поставки, дни', 'Lead time, days')}<input type="number" min="0" value={form.lead_time_days} onChange={(event) => update('lead_time_days', event.target.value)} placeholder="14" /></label>
               <label>{tr('Минимальная партия', 'MOQ')}<input type="number" min="0" value={form.moq} onChange={(event) => update('moq', event.target.value)} placeholder="20" /></label>
               <label>{tr('Кратность заказа', 'Order multiple')}<input type="number" min="1" value={form.pack_multiple} onChange={(event) => update('pack_multiple', event.target.value)} placeholder={tr('Как в упаковке', 'As in pack')} /></label>
@@ -307,7 +308,7 @@ export default function ItemEditForm(props: ItemEditFormProps) {
                         className="photo-remove"
                         title={tr('Удалить', 'Delete')}
                         onClick={async () => {
-                          if (!window.confirm(tr('Удалить фотографию?', 'Delete photo?'))) return;
+                          if (!(await askConfirm(tr('Удалить фотографию?', 'Delete photo?')))) return;
                           await (window as any).api.deleteItemPhoto(photo.id);
                           setPhotos(await (window as any).api.getItemPhotos(item.id));
                           onChanged();

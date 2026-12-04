@@ -1,6 +1,6 @@
 # Security Policy
 
-Metrika is a **local-first** desktop application for Windows. The primary assets are the SQLite database on the user’s disk and access to the app windows on that machine.
+Metrika is a desktop warehouse application for Windows. The primary assets are the SQLite database on the user’s disk and access to the app windows on that machine.
 
 ## Supported versions
 
@@ -8,7 +8,7 @@ Metrika is a **local-first** desktop application for Windows. The primary assets
 | --- | --- |
 | 0.5.x (Home) | Yes — current public line |
 | `main` / milestone **0.6** | Yes — active development |
-| Older local builds | Best-effort only; please reproduce on 0.5.x or `main` when possible |
+| Older builds | Best-effort only; please reproduce on 0.5.x or `main` when possible |
 
 ## Threat model (summary)
 
@@ -17,9 +17,9 @@ Metrika is a **local-first** desktop application for Windows. The primary assets
 | Data leaving via “the cloud” | Daily use does not require an account or hosted server |
 | Arbitrary code from the UI | Renderer talks through a narrow preload bridge — no full Node/`fs` in the page |
 | Accidental data loss | Full DB export/import; automatic safety copy before import |
-| Local network exposure | Optional APIs (MIAPI, CRM remote) start only when enabled; **MIAPI defaults to `127.0.0.1`**; LAN bind is opt-in (`setting:miapi.lan`) |
+| Network API exposure | Optional APIs start only when enabled; default bind is `127.0.0.1`; LAN bind is opt-in |
 | Raw SQL from admin UI | `db:run` cannot touch ledger tables; other mutations need `security.allowRawSql=1` and are audited |
-| Cross-location stock ops | Non-admin users with a location scope are checked per location id (see [docs/ACL.md](docs/ACL.md)) |
+| Cross-location stock ops | Non-admin users with a location scope are checked per location id |
 
 ## What Metrika is not
 
@@ -52,5 +52,4 @@ For critical inventory, keep backups on separate media — not only on the worki
 
 ## Related
 
-- [docs/ACL.md](docs/ACL.md) — roles, permissions, location scope
 - [SUPPORT.md](SUPPORT.md) — where to ask for help

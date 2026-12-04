@@ -1,253 +1,404 @@
 <p align="center">
-  <a href="README.md">🇺🇸 English</a> · 🇷🇺 Русский
+  <img src="docs/assets/readme/logo.png" width="88" height="88" alt="Metrika" />
+</p>
+
+<h1 align="center">Metrika</h1>
+
+<p align="center">
+  <strong>Складской учёт для Windows.</strong>
+  <br />
+  Каталог, хранение, складские операции и сборка в одном настольном приложении.
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/wordmark-dark.svg" />
-    <img src="docs/assets/readme/wordmark.svg" alt="Metrika Home" width="480" />
-  </picture>
+  <a href="README.md">🇺🇸 English</a> ·
+  <a href="https://github.com/krwg/metrika/releases">Скачать</a> ·
+  <a href="docs/USER_GUIDE.md">Документация</a>
 </p>
 
 <p align="center">
-  <strong>Локальный складской учёт для Windows</strong><br />
-  Каталог · штрихкоды · адресное хранение · сборка · аналитика<br />
-  Без облачного аккаунта. Пустой первый запуск. Данные остаются на вашем ПК.
+  <img src="https://img.shields.io/badge/license-GPL--3.0-555?style=flat-square&labelColor=2F6FED" alt="GPL-3.0" />
+  <img src="https://img.shields.io/badge/version-0.6.0-555?style=flat-square&labelColor=0B57D0" alt="Version 0.6.0" />
+  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-555?style=flat-square&labelColor=0078D6&logo=windows&logoColor=white" alt="Windows 10/11" />
+  <img src="https://img.shields.io/badge/Electron-31-555?style=flat-square&labelColor=47848F&logo=electron&logoColor=white" alt="Electron" />
+  <img src="https://img.shields.io/badge/React-18-555?style=flat-square&labelColor=20232A&logo=react&logoColor=61DAFB" alt="React" />
+  <img src="https://img.shields.io/badge/SQLite-555?style=flat-square&labelColor=003B57&logo=sqlite&logoColor=white" alt="SQLite" />
+  <img src="https://img.shields.io/badge/TypeScript-5-555?style=flat-square&labelColor=3178C6&logo=typescript&logoColor=white" alt="TypeScript" />
 </p>
 
-<p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-555.svg?style=flat-square&amp;labelColor=2F6FED" alt="Лицензия GPL-3.0" /></a>
-  <a href="package.json"><img src="https://img.shields.io/badge/version-0.5.0-555.svg?style=flat-square&amp;labelColor=0B57D0" alt="Версия 0.5.0" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-555.svg?style=flat-square&amp;labelColor=0078D6&amp;logo=windows&amp;logoColor=white" alt="Windows" />
-  <img src="https://img.shields.io/badge/offline--first-yes-555.svg?style=flat-square&amp;labelColor=188038" alt="Offline-first" />
-  <img src="https://img.shields.io/badge/Electron-31-555.svg?style=flat-square&amp;labelColor=47848F&amp;logo=electron&amp;logoColor=white" alt="Electron" />
-  <img src="https://img.shields.io/badge/React-18-555.svg?style=flat-square&amp;labelColor=20232A&amp;logo=react&amp;logoColor=61DAFB" alt="React" />
-  <img src="https://img.shields.io/badge/SQLite-local-555.svg?style=flat-square&amp;labelColor=003B57&amp;logo=sqlite&amp;logoColor=white" alt="SQLite" />
-  <img src="https://img.shields.io/badge/TypeScript-5-555.svg?style=flat-square&amp;labelColor=3178C6&amp;logo=typescript&amp;logoColor=white" alt="TypeScript" />
-</p>
-
-<p align="center">
-  <a href="https://krwg.github.io/metrika/demo/"><strong>▶ Онлайн-демо</strong></a> ·
-  <a href="https://github.com/krwg/metrika/releases/tag/v0.5.0"><strong>Скачать установщик Windows</strong></a> ·
-  <a href="#быстрый-старт">Быстрый старт</a> ·
-  <a href="docs/USER_GUIDE.md">Руководство</a> ·
-  <a href="docs/ARCHITECTURE.md">Архитектура</a>
-</p>
-
-<p align="center">
-  <img src="docs/assets/readme/divider.svg" alt="" width="520" />
-</p>
+---
 
 ## Обзор
 
-**Metrika Home** — настольная система складского учёта для мастерских, лабораторий, малых складов и домашней кладовой комплектующих. Она связывает каталог, сканер штрихкодов, карту ячеек, складские операции, ревизии, сборочные проекты, пополнение и аналитику в одной **локальной базе SQLite**.
+Metrika — настольное приложение для Windows для учёта физических остатков.
 
-**0.5 Home** — линейка offline-first: для ежедневной работы не нужны сервер и облачный вход. Расширенный контур (организации, документы, CRM, внутренний ЭДО) работает на той же машине — это не hosted SaaS.
+Оно объединяет каталог, адресное хранение, сканирование штрихкодов, складские движения, закупки, сборку и отчёты в одной системе на SQLite.
 
-| Для кого | Чем не является |
-| --- | --- |
-| Один ПК как источник правды по остаткам | Обязательный облачный SaaS |
-| Размещение товара сканером | Замена сертифицированного оператора ЭДО / УКЭП |
-| Небольшие команды и личные склады | Мультисайтовый ERP без своего сервера |
+Приложение рассчитано на малые склады, мастерские, лаборатории, кладовые комплектующих и компании, которым нужен структурированный складской учёт без обязательного облачного SaaS.
 
-### Что нового в публичном установщике Home [0.5]
+Та же информация подробнее доступна **внутри приложения**: **Система → Информация** (у оператора — кнопка **Справка** в шапке АРМ).
 
-- **Свежая установка = пустой лаунчер** — без демо-организации, без предзасеянных пользователей и паролей  
-- **Первого администратора задаёте вы** при создании организации (имя, логин, пароль)  
-- **Новая иконка** — ярлык, панель задач, трей и установщик  
-- **Брендинг установщика** — продукт **Metrika**, файл `Metrika-Setup-0.5.0.exe`, путь установки без кириллицы  
+### Принципы
+
+| Принцип | Реализация |
+|:--|:--|
+| Хранение в SQLite | Данные склада лежат в базах SQLite на компьютере установки. |
+| Единый источник правды | Один ПК — основной носитель данных приложения. |
+| Ориентация на сканер | Штрихкоды закрывают и идентификацию товара, и размещение в ячейке. |
+| Контроль доступа | Организации, роли и права с привязкой к складам. |
+| Расширяемость | Опциональные интеграции и автоматизация на том же хосте. |
+
+### Границы
+
+Metrika заточена под складские операции, а не под замену всех бизнес-систем.
+
+| Входит в контур | Вне контура |
+|:--|:--|
+| Учёт на одном ПК | Обязательная облачная инфраструктура |
+| Небольшие команды и самостоятельные операторы | Мультисайтовый ERP без своего сервера |
+| Внутренние документные сценарии | Сервисы сертифицированного оператора ЭДО / УКЭП |
+| Складские операции по штрихкоду | Внешняя регуляторная сертификация |
 
 ## Возможности
 
-### Ядро склада (реализовано)
+### Каталог и хранение
 
-| Область | Что умеет |
-| --- | --- |
-| **Каталог** | Несколько штрихкодов на товар, артикулы, вложенные категории с цветами, мин./макс. остатки, доп. поля, варианты, комплекты |
-| **Поиск** | Префиксы: `#` штрихкод, `@` название, `!` категория, `=` ячейка, `<` остаток меньше N |
-| **Хранение** | Склад → подсклад → карта ячеек, зоны, вместимость |
-| **Операции** | Приёмка, расход, перемещение, пакетные акты, журнал ledger |
-| **Сканер** | COM через `serialport`; режим «товар + ячейка (+1)» в любом порядке |
-| **Ревизия** | Обход ячеек, факт vs учёт, корректировка расхождений |
-| **Сборка** | Спецификация (BOM), тираж, резерв по ячейкам, комплектация ТСД, списание комплекта |
-| **Закупки** | Поставщики, заказы, частичная приёмка, трекинг отправлений |
-| **Импорт** | CSV с предпросмотром; существующие штрихкоды не перезаписываются |
-| **Печать** | Этикетки Code 128 (`bwip-js`), печатные формы, опция ZPL |
-| **Пополнение** | Расход 90 дней, срок поставки, страховой запас → CSV-план |
-| **Аналитика** | Низкие остатки, ABC / XYZ, покрытие, сохранённые отчёты |
-| **Бэкап** | Экспорт/импорт полной БД со страховкой перед заменой |
+| Модуль | Функции |
+|:--|:--|
+| Каталог | Артикулы, несколько штрихкодов на позицию, вложенные категории, доп. поля, варианты и комплекты |
+| Поиск | Префиксы по штрихкоду, названию, категории, ячейке и низкому остатку |
+| Хранение | Склады, подуровни, карта ячеек, зоны и вместимость |
+| Движения | Приход, расход, перемещение, пакетные акты и история |
+| Ревизия | Обход ячеек, сравнение с учётом, пакетная корректировка расхождений |
+| Импорт | CSV с предпросмотром; существующие штрихкоды пропускаются |
+| Печать | Этикетки Code 128, печатные формы, опционально ZPL |
+| Резервные копии | Полный экспорт/импорт БД со страховкой перед заменой |
 
-### Расширенный локальный контур (0.5)
+### Складская автоматизация
 
-В той же desktop-сборке, по-прежнему локально:
+**Сканирование штрихкодов**
 
-- Организации, пользователи, роли и права с привязкой к складам  
-- Журнал документов (draft → posted → cancelled)  
-- Окна CRM / клиентского портала (локальный транспорт; Remote HTTP — опционально и в рамках машины)  
-- Внутренний журнал ЭДО и пакеты для оператора — **не** замена внешнего оператора УКЭП  
-- MIAPI / webhooks / правила автоматизации для интеграций на вашем хосте  
+COM-сканеры подключаются через `serialport`. Режим «товар + ячейка» принимает коды в любом порядке: оператор фиксирует размещение с корректировкой остатка на единицу.
 
-<details>
-<summary>Честные границы продукта</summary>
+**Сборка и производство**
 
-- Ежедневный offline-режим не требует аккаунта.  
-- Открытые порты локальных API (MIAPI, CRM remote) — под вашим контролем на этом ПК.  
-- Шифрование диска (BitLocker и аналоги) — зона ОС; см. [SECURITY.md](SECURITY.md).
+- Спецификация (BOM).
+- Настраиваемый тираж.
+- Резервы материалов по ячейкам.
+- Отбор с ТСД.
+- Списание комплектующих и закрытие комплекта.
 
-</details>
+**Закупки и пополнение**
 
-## Превью интерфейса
+- Справочник поставщиков.
+- Заказы поставщику.
+- Частичная приёмка.
+- Трекинг отправлений.
+- План пополнения по расходу за 90 дней, сроку поставки и страховому запасу.
+- Выгрузка плана в CSV.
 
-Превью рабочих мест в визуальном языке приложения (иллюстративные; подписи как в русской UI по умолчанию).
+### Отчёты и аналитика
 
-<table>
-  <tr>
-    <td width="50%">
-      <img src="docs/assets/readme/preview-overview.svg" alt="Обзор: KPI и складские операции" />
-      <p align="center"><sub>Обзор — KPI и операции</sub></p>
-    </td>
-    <td width="50%">
-      <img src="docs/assets/readme/preview-locations.svg" alt="Карта адресного хранения" />
-      <p align="center"><sub>Хранение — склад → ячейки и вместимость</sub></p>
-    </td>
-  </tr>
-  <tr>
-    <td colspan="2">
-      <p align="center">
-        <img src="docs/assets/readme/preview-assembly.svg" alt="Проект сборки: BOM и статусы резерва" width="720" />
-      </p>
-      <p align="center"><sub>Проекты — BOM, доступность и резервирование</sub></p>
-    </td>
-  </tr>
-</table>
+- Контроль низких остатков.
+- Классификация ABC / XYZ.
+- Покрытие запасом.
+- Сохранённые отчёты.
 
-> **Попробовать в браузере:** [онлайн-демо](https://krwg.github.io/metrika/demo/) (каталог · ячейки · размещение сканером).  
-> Полный продукт: установщик Windows из [Releases](https://github.com/krwg/metrika/releases/tag/v0.5.0).
+### Организации и доступ
+
+Metrika поддерживает несколько организаций, у каждой — свои пользователи, роли и права по складам.
+
+Журнал документов идёт по жизненному циклу:
+
+`Черновик → Проведён → Отменён`
+
+Внутренний журнал ЭДО и пакеты для оператора предназначены для внутренних сценариев и **не** заменяют внешнего сертифицированного оператора ЭДО / УКЭП.
+
+### Синтаксис поиска
+
+| Префикс | Цель |
+|:--:|:--|
+| `#` | Штрихкод |
+| `@` | Название |
+| `!` | Категория |
+| `=` | Ячейка |
+| `<` | Остаток ниже заданного значения |
 
 ## Архитектура
 
+Metrika использует Electron как оболочку, React для интерфейса и SQLite для хранения.
+
+Интерфейс, привилегированные операции desktop и доступ к БД разделены.
+
 ```mermaid
 flowchart TB
-  subgraph Renderer["Renderer — React + Vite"]
-    UI[Workspace pages]
-    CRM[CRM / Client / Config windows]
-  end
+    subgraph Renderer["Renderer · React + Vite"]
+        UI["Рабочие страницы"]
+    end
 
-  subgraph Preload["Preload"]
-    Bridge["contextBridge API"]
-  end
+    subgraph Preload["Preload"]
+        Bridge["contextBridge API"]
+    end
 
-  subgraph Main["Electron main"]
-    IPC[IPC handlers]
-    Reg[("registry · metrika-registry.db")]
-    DB[("org warehouse · SQLite")]
-    COM[serialport scanner]
-    Print[bwip-js / print forms]
-    Ext[MIAPI · CRM remote · automation]
-  end
+    subgraph Main["Electron main"]
+        IPC["IPC-обработчики"]
+        Registry[("Реестр")]
+        DB[("БД организации")]
+        Scanner["serialport"]
+        Printing["bwip-js / печатные формы"]
+    end
 
-  UI --> Bridge
-  CRM --> Bridge
-  Bridge --> IPC
-  IPC --> Reg
-  IPC --> DB
-  IPC --> COM
-  IPC --> Print
-  IPC --> Ext
+    UI --> Bridge
+    Bridge --> IPC
+    IPC --> Registry
+    IPC --> DB
+    IPC --> Scanner
+    IPC --> Printing
 ```
 
-Путь данных по умолчанию (Windows): `%APPDATA%\metrika\`  
-(реестр организаций + отдельная БД на организацию). Свежая установка открывает **пустой** список организаций.
+### Организация данных
+
+Данные приложения:
+
+```text
+%APPDATA%\metrika\
+```
+
+В каталоге — реестр установки и отдельные складские БД по организациям.
+
+Свежая установка открывает **пустой** список организаций. Демо-организация, предзасеянные пользователи и пароль администратора по умолчанию не создаются.
+
+### Типовой сценарий
+
+```mermaid
+sequenceDiagram
+    participant Operator as Оператор
+    participant UI as Metrika
+    participant Main as Electron main
+    participant DB as SQLite
+
+    Operator->>UI: Сканирует товар и ячейку
+    UI->>Main: IPC корректировка остатка (+1)
+    Main->>DB: Пишет леджер и баланс
+
+    Operator->>UI: Создаёт заказ на сборку
+    UI->>Main: Резерв BOM по ячейкам
+    Main->>DB: Обновляет регистр резервов
+
+    Operator->>UI: Отбор / списание комплекта
+    Main->>DB: Фиксирует расход и статус проекта
+```
+
+### Развёртывание
+
+Для ежедневной работы не нужны аккаунт и hosted-бэкенд.
+
+Опциональные API-порты и интеграции остаются под контролем хоста.
+
+Шифрование диска — зона ОС. Подробности: [SECURITY.md](SECURITY.md).
 
 ## Стек
 
-| Роль | Технология | Назначение |
-| --- | --- | --- |
-| Оболочка | [Electron](https://www.electronjs.org/) 31 | Окна, NSIS-пакет |
-| UI | [React](https://react.dev/) 18 + [Vite](https://vitejs.dev/) | Рабочее место, темы, i18n RU/EN |
-| Язык | [TypeScript](https://www.typescriptlang.org/) 5 | Main + renderer |
-| Данные | [better-sqlite3](https://github.com/WiseLibs/better-sqlite3) | Локальный учёт и каталог |
-| Устройства | [serialport](https://serialport.io/) | COM-сканеры / весы |
+| Слой | Технология | Назначение |
+|:--|:--|:--|
+| Оболочка | [Electron 31](https://www.electronjs.org/) | Окна и пакет Windows |
+| UI | [React 18](https://react.dev/) + [Vite](https://vitejs.dev/) | Рабочее место, темы, i18n |
+| Язык | [TypeScript 5](https://www.typescriptlang.org/) | Main и renderer |
+| БД | [better-sqlite3](https://github.com/WiseLibs/better-sqlite3) | Каталог, леджер, хранение |
+| Native-движок | Rust + N-API | Движок складских операций |
+| Оборудование | [serialport](https://serialport.io/) | COM-сканеры и весы |
 | Штрихкоды | [bwip-js](https://github.com/metafloor/bwip-js) | Этикетки Code 128 |
 | CSV | [Papa Parse](https://www.papaparse.com/) | Импорт с предпросмотром |
 
 ## Быстрый старт
 
-### Пользователям (Windows)
+### Установка
 
-1. Скачайте **[Metrika-Setup-0.5.0.exe](https://github.com/krwg/metrika/releases/download/v0.5.0/Metrika-Setup-0.5.0.exe)**.  
-2. Установите **Metrika Home** (ярлык и меню Пуск с новой иконкой).  
-3. При первом запуске список организаций пуст — **Добавить…**, реквизиты и **ваш** администратор (имя, логин, пароль).  
-4. Создайте склад и ячейки, затем товары (вручную или CSV).  
-5. При желании укажите COM-сканер в Настройках.
+**Требования**
 
-Если переустанавливаете на том же ПК и всё ещё видите старые организации — очистите `%APPDATA%\metrika` (это локальные данные, не содержимое установщика).
+- Windows 10 или Windows 11.
+- Для установщика отдельный runtime не нужен.
 
-### Требования (разработка)
+**Установка Metrika**
 
-- Windows 10 / 11  
-- [Node.js](https://nodejs.org/) **20+** (LTS) и npm  
-- Опционально: USB COM-сканер (клавиатурные сканеры тоже работают через поле ввода)
+1. Скачайте [установщик Windows](https://github.com/krwg/metrika/releases).
+2. Запустите установщик.
+3. Откройте Metrika из меню Пуск или с ярлыка.
+4. Нажмите **Добавить…**, чтобы создать первую организацию.
+5. Укажите название организации и создайте учётную запись администратора.
+6. Создайте склад, подуровни и ячейки.
+7. Добавьте товары вручную или через CSV.
 
-### Установка и запуск (разработка)
+Первый запуск — с пустым списком организаций. Учётные данные администратора задаются при создании организации.
+
+**Данные предыдущей установки**
+
+Если после переустановки остаются старые организации, каталог данных можно очистить вручную:
+
+```text
+%APPDATA%\metrika\
+```
+
+Это данные пользователя; установщик их сам не затирает. Перед очисткой сделайте резервную копию.
+
+### Среда разработки
+
+**Предусловия**
+
+- Windows 10 / 11.
+- [Node.js 20+](https://nodejs.org/) (LTS).
+- npm.
+- По желанию: USB COM-сканер.
+
+Клавиатурный wedge тоже работает через поле ввода приложения.
+
+**Клонирование и установка**
 
 ```powershell
 git clone https://github.com/krwg/metrika.git
 cd metrika
+
 npm install
 npm run rebuild
+npm run build:native
 npm run dev
 ```
 
-`rebuild` собирает нативные модули (`better-sqlite3`, `serialport`) под Electron.
+Назначение native-шагов:
 
-### Сборка установщика Windows
+| Команда | Назначение |
+|:--|:--|
+| `npm run rebuild` | Пересборка native-модулей Electron (`better-sqlite3`, `serialport`). |
+| `npm run build:native` | Сборка Rust-движка (`metrika-napi`). |
+
+Rust-движок предпочтителен для целостности леджера. Если native недоступен, используется TypeScript-реализация.
+
+Подготовка одним шагом:
+
+```powershell
+npm run dev:prepare
+```
+
+### Первичная настройка склада
+
+Типичный порядок:
+
+1. **Хранение** — склад, подуровни и ячейки; по возможности адресные штрихкоды.
+2. **Категории** — структура каталога и цвета для карты хранения.
+3. **Товары** — вручную или импорт CSV.
+4. **Сканер** — COM-порт и скорость в Настройках.
+
+Документация:
+
+- [Быстрый старт](docs/GETTING_STARTED.md)
+- [Руководство пользователя](docs/USER_GUIDE.md)
+- В приложении: **Система → Информация**
+
+## Сборка
+
+### Установщик Windows
 
 ```powershell
 npm run build
 npm run dist:win
 ```
 
-Артефакт: `release/Metrika-Setup-<version>.exe` (в git не входит).
+Артефакт:
 
-## Структура проекта
+```text
+release/Metrika-Setup-<version>.exe
+```
+
+Сборочные артефакты в Git не входят.
+
+### Портативный пакет
+
+Распакованный пакет без NSIS:
+
+```powershell
+npm run package:win
+```
+
+### Самопроверки
+
+```powershell
+npm run test:all
+```
+
+Headless-тесты SQLite, ACL и складских операций в `scripts/`.
+
+## Структура репозитория
 
 ```text
 metrika/
-├── .github/            Шаблоны issue/PR, CI, Dependabot
-├── src/main/           Electron main: БД, IPC, устройства, интеграции
-├── src/renderer/       React UI, страницы, i18n, темы
-├── scripts/            Headless self-tests (*-selftest.mjs)
-├── docs/               Гайды + ACL + архитектура
-├── build/              Иконки приложения (ICO / PNG / SVG / tray)
-├── package.json        Скрипты, Electron Builder (NSIS → Metrika Home)
-└── index.html          Вход Vite
+├── .github/           Шаблоны issue/PR, CI, Dependabot
+├── src/
+│   ├── main/          Electron main, БД, IPC, устройства
+│   └── renderer/      React UI, страницы, i18n, темы
+├── crates/            Rust stock engine и N-API addon
+├── scripts/           Headless self-tests
+├── docs/              Быстрый старт и руководство
+├── build/             Иконки и лицензии
+├── package.json       Скрипты и Electron Builder
+└── index.html         Вход Vite
 ```
-
-## Roadmap
-
-| Горизонт | Фокус |
-| --- | --- |
-| **0.5 Home** | Стабильный локальный склад, пустой first-run, брендированный установщик, бэкапы, CSV, этикетки |
-| **0.6 (активно)** | Корректность остатков, ACL, hardening MIAPI/tray, self-tests/CI; далее распил модулей + частичный Rust |
-| **Позже** | Опциональный server-контур портала; богаче печать; честные внешние адаптеры |
-| **Не цели 0.x** | Облачный SaaS как обязательный режим; имитация оператора ЭДО; перепись UI без продуктовой нужды |
-
-Полные заметки: [docs/ROADMAP.md](docs/ROADMAP.md) · [milestone 0.6](https://github.com/krwg/metrika/milestone/1)
 
 ## Участие
 
-См. [CONTRIBUTING.md](CONTRIBUTING.md), [SUPPORT.md](SUPPORT.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). ACL: [docs/ACL.md](docs/ACL.md). Канонический язык README — английский; при смене структуры синхронизируйте `README.ru.md`.
+Приветствуются вклад в:
+
+- складские и сканерные сценарии;
+- онбординг и удобство;
+- автотесты;
+- документацию и локализацию.
+
+Крупные архитектурные изменения — сначала issue, потом реализация.
+
+### Рабочий процесс
+
+1. Форк и ветка от `main`.
+2. Установка зависимостей и native-модулей:
+
+   ```powershell
+   npm install
+   npm run rebuild
+   npm run dev
+   ```
+
+3. Нужные `npm run test:*` или полный набор:
+
+   ```powershell
+   npm run test:all
+   ```
+
+4. Pull request с мотивацией, реализацией и шагами проверки.
+
+Политики:
+
+- [CONTRIBUTING.md](CONTRIBUTING.md)
+- [SUPPORT.md](SUPPORT.md)
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+
+Канонический язык README — английский. При смене структуры или формулировок синхронизируйте [README.ru.md](README.ru.md).
+
+## Безопасность
+
+Уязвимости — через закрытый [GitHub Security Advisory](https://github.com/krwg/metrika/security/advisories).
+
+Подробности: [SECURITY.md](SECURITY.md).
 
 ## Лицензия
 
-[GNU General Public License v3.0](LICENSE).
+Metrika распространяется под [GNU General Public License v3.0](LICENSE).
 
-Сообщения о безопасности: [GitHub Security Advisory](https://github.com/krwg/metrika/security/advisories) или [krwg](https://github.com/krwg). Подробности: [SECURITY.md](SECURITY.md).
+Использование, изучение, изменение и распространение — на условиях GPL-3.0.
 
 ---
 
 <p align="center">
-  <img src="docs/assets/readme/logo.svg" alt="" width="40" height="40" /><br />
-  <sub>Metrika Home [0.5] · локальный склад · <a href="https://github.com/krwg">krwg</a></sub>
+  <img src="docs/assets/readme/logo.png" width="36" height="36" alt="Metrika" />
+  <br />
+  <sub>Metrika · Складской учёт для Windows</sub>
+  <br />
+  <sub><a href="https://github.com/krwg">krwg</a></sub>
 </p>

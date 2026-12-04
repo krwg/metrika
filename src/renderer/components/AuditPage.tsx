@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
 import FloatingWidget from './FloatingWidget';
+import ThemedSelect from './ThemedSelect';
+import DateField from './DateField';
 
 type TrFn = (ru: string, en: string) => string;
 
@@ -22,6 +24,14 @@ function buildActionLabels(tr: TrFn): Record<string, string> {
     'purchase.receive': tr('Приёмка PO', 'PO receipt'),
     'purchase.unreceive': tr('Отмена приёмки', 'Receipt cancelled'),
     'inventory.accept': tr('Ревизия принята', 'Stocktake accepted'),
+    'settings.set': tr('Настройка изменена', 'Setting changed'),
+    'ui.notify': tr('Уведомление', 'Notice'),
+    'ui.warn': tr('Предупреждение UI', 'UI warning'),
+    'ui.error': tr('Ошибка UI', 'UI error'),
+    'ui.procedure': tr('Процедура', 'Procedure'),
+    'ui.print': tr('Печать', 'Print'),
+    'scanner.ports': tr('Порты сканера', 'Scanner ports'),
+    'app.info': tr('Сообщение', 'Message'),
     'user.create': tr('Пользователь создан', 'User created'),
     'user.update': tr('Пользователь изменён', 'User updated'),
     'user.delete': tr('Пользователь удалён', 'User deleted'),
@@ -76,7 +86,26 @@ type Props = {
 };
 
 function isErrorAction(action: string) {
-  return action === 'app.error' || action === 'app.warn' || /\.error$/i.test(action);
+  return action === 'app.error'
+    || action === 'app.warn'
+    || action === 'ui.error'
+    || action === 'ui.warn'
+    || /\.(error|warn)$/i.test(action);
+}
+
+function isStockAction(action: string) {
+  return /^stock\./i.test(String(action || ''));
+}
+
+function actionKind(action: string): 'session' | 'settings' | 'error' | 'notify' | 'catalog' | 'admin' | 'other' {
+  const a = String(action || '');
+  if (a.startsWith('session.')) return 'session';
+  if (a.startsWith('settings.') || a === 'scanner.ports') return 'settings';
+  if (isErrorAction(a)) return 'error';
+  if (a.startsWith('ui.') || a === 'app.info') return 'notify';
+  if (/^(item|unit|category|location|supplier|counterparty)\./.test(a)) return 'catalog';
+  if (/^(user|group|backup|db|edo|automation)\./.test(a)) return 'admin';
+  return 'other';
 }
 
 function pluralFields(tr: TrFn, n: number) {
@@ -138,10 +167,10 @@ function humanizeDetail(tr: TrFn, action: string, detail: string, row: any): str
     const head = d.split(':')[0]?.trim();
     const changes = tr('Изменения', 'Changes');
     const pf = pluralFields(tr, n);
-    return n > 1 ? tr(`${head || changes} · ${n} ${pf}`, `${head || changes} · ${n} ${pf}`) : d.slice(0, 72) + '…';
+    return n > 1 ? tr(`${head || changes} — ${n} ${pf}`, `${head || changes} — ${n} ${pf}`) : d.slice(0, 72);
   }
 
-  return d.length > 100 ? `${d.slice(0, 96)}…` : d;
+  return d.length > 100 ? d.slice(0, 96) : d;
 }
 
 function parseDetailFieldLines(detail: string): FieldDiff[] {
@@ -205,7 +234,10 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
   const [search, setSearch] = useState('');
   const [actionFilter, setActionFilter] = useState('all');
   const [entityFilter, setEntityFilter] = useState('all');
-  const [kindFilter, setKindFilter] = useState<'all' | 'errors' | 'ops'>('all');
+  const [kindFilter, setKindFilter] = useState<'all' | 'session' | 'settings' | 'error' | 'notify' | 'catalog' | 'admin'>('all');
+  const [userFilter, setUserFilter] = useState('all');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [selected, setSelected] = useState<any | null>(null);
   const [fieldDiff, setFieldDiff] = useState<FieldDiff[]>([]);
   const [diffLoading, setDiffLoading] = useState(false);
@@ -216,7 +248,9 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
       if (typeof api.listAudit !== 'function') {
         setRows([]);
       } else {
-        setRows((await api.listAudit(400)) || []);
+        const raw = (await api.listAudit(1200)) || [];
+        // Stock movements belong in the warehouse journal, not here.
+        setRows(raw.filter((row: any) => !isStockAction(String(row.action || ''))));
       }
       if (typeof api.listEntityHistory === 'function') {
         setFieldRows((await api.listEntityHistory({ limit: 300 })) || []);
@@ -237,6 +271,18 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
     return [...set].sort();
   }, [rows]);
 
+  const users = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const row of rows) {
+      const login = String(row.user_login || '').trim();
+      const name = String(row.user_name || '').trim();
+      const key = login || name;
+      if (!key) continue;
+      if (!map.has(key)) map.set(key, name && login && name !== login ? `${name} (${login})` : (name || login));
+    }
+    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1], locale === 'en' ? 'en' : 'ru'));
+  }, [rows, locale]);
+
   const entities = useMemo(() => {
     const set = new Set(fieldRows.map((row) => row.entity).filter(Boolean));
     return [...set].sort();
@@ -246,13 +292,24 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
     const q = search.trim().toLowerCase();
     return rows.filter((row) => {
       if (actionFilter !== 'all' && row.action !== actionFilter) return false;
-      if (kindFilter === 'errors' && !isErrorAction(String(row.action || ''))) return false;
-      if (kindFilter === 'ops' && isErrorAction(String(row.action || ''))) return false;
+      if (kindFilter !== 'all' && actionKind(String(row.action || '')) !== kindFilter) return false;
+      if (userFilter !== 'all') {
+        const login = String(row.user_login || '').trim();
+        const name = String(row.user_name || '').trim();
+        if (login !== userFilter && name !== userFilter) return false;
+      }
+      if (fromDate || toDate) {
+        const created = row.created_at ? new Date(row.created_at) : null;
+        if (!created || Number.isNaN(created.getTime())) return false;
+        const day = `${created.getFullYear()}-${String(created.getMonth() + 1).padStart(2, '0')}-${String(created.getDate()).padStart(2, '0')}`;
+        if (fromDate && day < fromDate) return false;
+        if (toDate && day > toDate) return false;
+      }
       if (!q) return true;
       const comment = humanize(String(row.action || ''), String(row.detail || ''), row);
       return `${row.action} ${row.user_name || ''} ${row.user_login || ''} ${row.entity || ''} ${row.entity_id || ''} ${row.detail || ''} ${comment}`.toLowerCase().includes(q);
     });
-  }, [rows, search, actionFilter, kindFilter, humanize]);
+  }, [rows, search, actionFilter, kindFilter, userFilter, fromDate, toDate, humanize]);
 
   const visibleFields = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -313,10 +370,16 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
           <div className="section-label">{tr('Отладка и контроль', 'Debug and control')}</div>
           <h1>{tr('Журнал действий', 'Action log')}</h1>
           <p>
-            {tr('Кто и что сделал в программе: вход, правки, удаление контрагентов, выравнивание учёта, ошибки. Фильтр «Ошибки» — только сбои. Клик по строке — подробности и изменение полей.', 'Who did what in the app: sign-in, edits, counterparty removal, ledger alignment, errors. Errors filter shows failures only. Click a row for details and field changes.')}
+            {tr(
+              'Системный журнал: входы и выходы с логином, уведомления интерфейса, настройки, правки справочников, ошибки. Движения остатков сюда не пишутся.',
+              'System journal: sign-in/out with login, UI notices, settings, catalog edits, errors. Stock movements are not recorded here.',
+            )}
           </p>
           <p className="subtext">
-            {tr('Движения остатков смотрите в «Журнале склада». Живой лог и команды — в терминале внизу (help).', 'Stock movements are in the warehouse journal. Live log and commands are in the bottom terminal (help).')}
+            {tr(
+              'Приход, расход, перемещение, резерв — в «Журнале склада». Клик по строке открывает карточку события и дифф полей.',
+              'Receipt, issue, transfer, reserve — in the Warehouse journal. Click a row for the event card and field diff.',
+            )}
           </p>
         </div>
         <div className="table-actions">
@@ -333,18 +396,61 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
             <span className="table-caption">{visible.length} {tr('из', 'of')} {rows.length}</span>
           </div>
           <div className="analytics-list-tools compact-filters">
-            <input placeholder={tr('Поиск: пользователь, объект, комментарий…', 'Search: user, object, comment…')} value={search} onChange={(e) => setSearch(e.target.value)} />
-            <select value={actionFilter} onChange={(e) => setActionFilter(e.target.value)}>
-              <option value="all">{tr('Все действия', 'All actions')}</option>
-              {actions.map((action) => (
-                <option key={action} value={action}>{ACTION_LABELS[action] || action}</option>
-              ))}
-            </select>
-            <select value={kindFilter} onChange={(e) => setKindFilter(e.target.value as any)}>
-              <option value="all">{tr('Все типы', 'All types')}</option>
-              <option value="ops">{tr('Операции', 'Operations')}</option>
-              <option value="errors">{tr('Ошибки и предупреждения', 'Errors and warnings')}</option>
-            </select>
+            <input placeholder={tr('Поиск: пользователь, объект, комментарий', 'Search: user, object, comment')} value={search} onChange={(e) => setSearch(e.target.value)} />
+            <ThemedSelect
+              aria-label={tr('Все действия', 'All actions')}
+              value={actionFilter}
+              onChange={setActionFilter}
+              options={[
+                { value: 'all', label: tr('Все действия', 'All actions') },
+                ...actions.map((action) => ({ value: action, label: ACTION_LABELS[action] || action })),
+              ]}
+            />
+            <ThemedSelect
+              aria-label={tr('Тип события', 'Event type')}
+              value={kindFilter}
+              onChange={(next) => setKindFilter(next as any)}
+              options={[
+                { value: 'all', label: tr('Все типы', 'All types') },
+                { value: 'session', label: tr('Вход / выход', 'Sign-in / out') },
+                { value: 'notify', label: tr('Уведомления', 'Notices') },
+                { value: 'error', label: tr('Ошибки и предупреждения', 'Errors and warnings') },
+                { value: 'settings', label: tr('Настройки', 'Settings') },
+                { value: 'catalog', label: tr('Справочники', 'Catalog') },
+                { value: 'admin', label: tr('Админ / backup', 'Admin / backup') },
+              ]}
+            />
+            <ThemedSelect
+              aria-label={tr('Пользователь', 'User')}
+              value={userFilter}
+              onChange={setUserFilter}
+              options={[
+                { value: 'all', label: tr('Все пользователи', 'All users') },
+                ...users.map(([key, label]) => ({ value: key, label })),
+              ]}
+            />
+            <div className="compact-date">
+              <DateField label={tr('С', 'From')} value={fromDate} onChange={setFromDate} />
+            </div>
+            <div className="compact-date">
+              <DateField label={tr('По', 'To')} value={toDate} onChange={setToDate} />
+            </div>
+            {(fromDate || toDate || userFilter !== 'all' || kindFilter !== 'all' || actionFilter !== 'all' || search) && (
+              <button
+                type="button"
+                className="btn btn-text"
+                onClick={() => {
+                  setSearch('');
+                  setActionFilter('all');
+                  setKindFilter('all');
+                  setUserFilter('all');
+                  setFromDate('');
+                  setToDate('');
+                }}
+              >
+                {tr('Сбросить фильтры', 'Reset filters')}
+              </button>
+            )}
           </div>
           <div className="table-scroll">
             <table className="ledger-table">
@@ -406,7 +512,7 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
             <span className="table-caption">{visibleFields.length} {tr('из', 'of')} {fieldRows.length}</span>
           </div>
           <div className="analytics-list-tools compact-filters">
-            <input placeholder={tr('Поиск по полю, значению, объекту…', 'Search by field, value, object…')} value={search} onChange={(e) => setSearch(e.target.value)} />
+            <input placeholder={tr('Поиск по полю, значению, объекту', 'Search by field, value, object')} value={search} onChange={(e) => setSearch(e.target.value)} />
             <select value={entityFilter} onChange={(e) => setEntityFilter(e.target.value)}>
               <option value="all">{tr('Все объекты', 'All objects')}</option>
               {entities.map((entity) => (
@@ -482,7 +588,7 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
           <div style={{ marginTop: 16 }}>
             <div className="section-label">{tr('Изменения полей', 'Field changes')}</div>
             {diffLoading ? (
-              <p className="subtext" style={{ marginTop: 8 }}>{tr('Загрузка диффа…', 'Loading diff…')}</p>
+              <p className="subtext" style={{ marginTop: 8 }}>{tr('Загрузка диффа', 'Loading diff')}</p>
             ) : fieldDiff.length === 0 ? (
               <p className="subtext" style={{ marginTop: 8 }}>
                 {String(selected.action || '').endsWith('.update')

@@ -256,7 +256,7 @@ pub fn post_transfer_document(conn: &Connection, input: &TransferDocInput) -> Re
   let actor = input
     .user_name
     .clone()
-    .unwrap_or_else(|| "Локальный оператор".into());
+    .unwrap_or_else(|| "Оператор".into());
   let note = input.note.clone().unwrap_or_else(|| {
     format!("Перемещение · {} поз.", unique_lines.len())
   });

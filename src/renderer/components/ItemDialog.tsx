@@ -7,6 +7,8 @@ import ItemEditForm from './itemDialog/ItemEditForm';
 import ItemStockPanels from './itemDialog/ItemStockPanels';
 import { offsetFor, isBomType, itemTypeLabel, type Panel } from './itemDialog/itemDialogShared';
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
+import { categoriesWithPaths } from '../categoryTree';
 
 type Props = {
   item?: any;
@@ -304,23 +306,7 @@ export default function ItemDialog({
     item?.on_hand, item?.available, item?.reserved, item?.total_qty,
   ]);
 
-  const categoryOptions = (() => {
-    const map = new Map(categories.map((category) => [category.id, category]));
-    const pathOf = (category: any): string => {
-      const chain: string[] = [];
-      let current = category;
-      const seen = new Set<number>();
-      while (current && !seen.has(current.id)) {
-        seen.add(current.id);
-        chain.unshift(current.name);
-        current = current.parent_id ? map.get(current.parent_id) : null;
-      }
-      return chain.join(' / ');
-    };
-    return [...categories]
-      .map((category) => ({ ...category, path: pathOf(category) }))
-      .sort((left, right) => left.path.localeCompare(right.path, 'ru'));
-  })();
+  const categoryOptions = categoriesWithPaths(categories);
 
   const update = (field: string, value: string | number | boolean) => setForm((current) => ({ ...current, [field]: value }));
   const updateBarcode = (index: number, value: string) => setBarcodes((current) => current.map((code, i) => i === index ? value : code));
@@ -421,7 +407,7 @@ export default function ItemDialog({
     setError('');
     if (!canEdit) { setError(tr('Недостаточно прав для изменения товара', 'Insufficient rights to edit item')); return; }
     if (!form.name.trim()) { setError(tr('Заполните рабочее название товара', 'Enter the working item name')); return; }
-    if (skuWarning && !window.confirm(tr(`${skuWarning}. Сохранить всё равно?`, `${skuWarning}. Save anyway?`))) return;
+    if (skuWarning && !(await askConfirm(tr(`${skuWarning}. Сохранить всё равно?`, `${skuWarning}. Save anyway?`)))) return;
     try {
       const data = payload();
       const result = item ? await (window as any).api.updateItem(item.id, data) : await (window as any).api.createItem(data);
@@ -885,7 +871,7 @@ export default function ItemDialog({
             />
             <div className="wizard-stock" style={{ marginTop: 12 }}>
               <div className="section-label">{tr('Характеристики', 'Attributes')}</div>
-              {chars.length === 0 && <p className="subtext">{tr('Свойства не заданы (цвет, размер, материал…).', 'No attributes set (color, size, material…).')}</p>}
+              {chars.length === 0 && <p className="subtext">{tr('Свойства не заданы (цвет, размер, материал).', 'No attributes set (color, size, material).')}</p>}
               {chars.map((row) => (
                 <div className="wizard-stock-row" key={row.id}>
                   <span>
@@ -981,7 +967,7 @@ export default function ItemDialog({
               {canEdit && (
                 <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
                   <select value={analogPick} onChange={(e) => setAnalogPick(e.target.value)} style={{ flex: 1 }}>
-                    <option value="">{tr('Добавить аналог…', 'Add substitute…')}</option>
+                    <option value="">{tr('Добавить аналог', 'Add substitute')}</option>
                     {catalog
                       .filter((row) => row.id !== item.id && !analogs.some((a) => a.id === row.id))
                       .slice(0, 400)
@@ -1020,7 +1006,7 @@ export default function ItemDialog({
                 <button
                   className="btn btn-danger"
                   onClick={async () => {
-                    if (!window.confirm(tr(`Удалить товар «${item.name}»?`, `Delete item «${item.name}»?`))) return;
+                    if (!(await askConfirm(tr(`Удалить товар «${item.name}»?`, `Delete item «${item.name}»?`)))) return;
                     try {
                       await (window as any).api.deleteItem(item.id);
                       onNotice(tr(`Удалён: ${item.name}`, `Deleted: ${item.name}`));
@@ -1042,14 +1028,14 @@ export default function ItemDialog({
 
       <ItemEditForm
         open={panels.has('edit')}
-        item={item}
+              item={item}
         receipt={receipt}
         form={form}
         barcodes={barcodes}
         templates={templates}
         categories={categories}
         units={units}
-        locations={locations}
+              locations={locations}
         customFields={customFields}
         customValues={customValues}
         setCustomValues={setCustomValues}
@@ -1078,7 +1064,7 @@ export default function ItemDialog({
       />
       <ItemStockPanels
         panels={panels}
-        item={item}
+              item={item}
         unit={unit}
         conditions={conditions}
         setConditions={setConditions}
@@ -1088,7 +1074,7 @@ export default function ItemDialog({
         ledger={ledger}
         ledgerFilter={ledgerFilter}
         setLedgerFilter={setLedgerFilter}
-        locations={locations}
+              locations={locations}
         reloadItem={reloadItem}
         onChanged={onChanged}
         onNotice={onNotice}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useI18n } from '../i18n';
+import { bundledShortVersion, useI18n } from '../i18n';
 import { useCurrency } from '../currency';
 import type { Page } from './WorkspaceChrome';
 
@@ -52,7 +52,7 @@ const HELP = [
   '  1) Эта панель → вкладка «Ошибки»',
   '     Сюда попадают тексты красных/жёлтых уведомлений.',
   '  2) Эта панель → вкладка «Консоль»',
-  '     Полный лог main-процесса: строки вида [main] …',
+  '     Полный лог main-процесса: строки вида [main] ',
   '     Сюда же пишутся ответы ваших команд.',
   '  3) Раздел «Журнал склада»',
   '     Что меняло остатки: приход, расход, перемещение,',
@@ -119,7 +119,7 @@ function dumpError(push: (level: LogLine['level'], text: string) => void, error:
 export default function ConsoleDock({
   open, height, onHeight, onClose, onNotice, onOpenPage, onReload, appErrors = [], onClearAppErrors,
 }: Props) {
-  const { t, locale } = useI18n();
+  const { t, tr, locale } = useI18n();
   const { symbol } = useCurrency();
   const [lines, setLines] = useState<LogLine[]>([]);
   const [input, setInput] = useState('');
@@ -144,7 +144,7 @@ export default function ConsoleDock({
     if (!open) return;
     if (lines.length === 0) {
       push('accent', tr(`┌─ ${t('appTitle')} · терминал и отладка ─┐`, `┌─ ${t('appTitle')} · терминал и отладка ─┐`));
-      push('muted', tr('Консоль: команды и полный лог программы ([main] …).', 'Console: команды и полный лог программы ([main] …).'));
+      push('muted', tr('Консоль: команды и полный лог программы ([main]).', 'Console: commands and full program log ([main]).'));
       push('muted', tr('Вкладка «Ошибки»: тексты из всплывающих уведомлений.', 'Вкладка «Errors»: тексты из всплывающих увunitомлений.'));
       push('muted', tr('Справка: команда help · Журнал склада · Аудит · Центр качества.', 'Fromправка: command help · Журнал склада · Аудит · Центр качества.'));
     }
@@ -231,7 +231,7 @@ export default function ConsoleDock({
       if (lower === 'help' || lower === '?') { HELP.forEach((line) => push(/[╔╚║═]/.test(line) ? 'accent' : 'info', line)); return; }
       if (lower === 'clear' || lower === 'cls') { setLines([]); return; }
       if (lower === 'exit' || lower === 'close') { onClose(); return; }
-      if (lower === 'version') { push('ok', `${t('appTitle')} / ${t('appNameShort')} · 0.5`); return; }
+      if (lower === 'version') { push('ok', `${t('appTitle')} / ${t('appNameShort')} · ${bundledShortVersion()}`); return; }
       if (lower === 'reload') { onReload?.(); push('ok', tr('GUI обновлён', 'GUI обновлён')); return; }
 
       if (lower === 'whoami') {
@@ -280,7 +280,7 @@ export default function ConsoleDock({
         (list || []).slice(0, 40).forEach((item: any) => {
           push('info', tr(`#${item.id}  ${item.name}  ·  ${item.sku || '—'}  ·  ост. ${item.total_quantity ?? item.quantity ?? 0}`, `#${item.id}  ${item.name}  ·  ${item.sku || '—'}  ·  qty. ${item.total_quantity ?? item.quantity ?? 0}`));
         });
-        if ((list || []).length > 40) push('muted', tr(`… ещё ${(list || []).length - 40}`, `… ещё ${(list || []).length - 40}`));
+        if ((list || []).length > 40) push('muted', tr(`ещё ${(list || []).length - 40}`, `and ${(list || []).length - 40} more`));
         return;
       }
       if (lower === 'find') {
@@ -462,18 +462,15 @@ export default function ConsoleDock({
       }
       if (lower === 'theme') {
         const map: Record<string, string> = {
-          base: 'light', blue: 'light', light: 'light', синяя: 'light',
-          dark: 'dark', 'base-dark': 'dark',
+          auto: 'auto', авт: 'auto', system: 'auto',
+          light: 'light', светлая: 'light', yellow: 'light',
+          dark: 'dark', тёмная: 'dark', темная: 'dark',
           oled: 'oled',
-          aurora: 'aurora', аврора: 'aurora',
-          '1c': '1c-light', yellow: '1c-light', желтая: '1c-light', '1c-light': '1c-light',
-          '1c-dark': '1c-dark',
         };
         const key = (arg || '').toLowerCase();
         const next = map[key];
-        if (!next) { push('warn', 'theme base|dark|oled|aurora|1c|1c-dark'); return; }
+        if (!next) { push('warn', 'theme auto|light|dark|oled'); return; }
         await api.setSetting('theme', next);
-        document.documentElement.dataset.theme = next;
         window.dispatchEvent(new CustomEvent('metrika:theme', { detail: next }));
         push('ok', tr(`Тема: ${next}`, `Theme: ${next}`));
         onNotice(tr(`Тема: ${next}`, `Theme: ${next}`));
@@ -587,7 +584,7 @@ export default function ConsoleDock({
                 onClose();
               }
             }}
-            placeholder={locale === 'ru' ? tr('Команда… Enter — выполнить, Shift+Enter — строка', 'Command… Enter — выполнить, Shift+Enter — строка') : 'Command…'}
+            placeholder={locale === 'ru' ? tr('Команда. Enter — выполнить, Shift+Enter — строка', 'Command. Enter runs, Shift+Enter newline') : 'Command'}
             spellCheck={false}
             autoComplete="off"
           />

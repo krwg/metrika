@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import CategoryPicker from './CategoryPicker';
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
 
 export default function TemplatesPage({ refreshToken }: { refreshToken: number }) {
   const { tr } = useI18n();
@@ -49,7 +50,7 @@ export default function TemplatesPage({ refreshToken }: { refreshToken: number }
   }
 
   async function remove(template: any) {
-    if (!window.confirm(tr(`Удалить шаблон «${template.name}»?`, `Delete template "${template.name}"?`))) return;
+    if (!(await askConfirm(tr(`Удалить шаблон «${template.name}»?`, `Delete template "${template.name}"?`)))) return;
     try {
       await (window as any).api.deleteTemplate(template.id);
       if (editId === template.id) resetForm();

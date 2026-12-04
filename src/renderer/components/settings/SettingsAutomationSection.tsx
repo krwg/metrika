@@ -1,4 +1,6 @@
 import { useI18n } from '../../i18n';
+import { askConfirm, askPrompt } from '../../confirm';
+import ThemedSelect from '../ThemedSelect';
 export default function SettingsAutomationSection(props: {
   autoForm: any;
   autoIntervalDraft: any;
@@ -108,7 +110,7 @@ export default function SettingsAutomationSection(props: {
                           webhook_secret: rule.action?.secret || '',
                         })}>{tr('Изменить', 'Edit')}</button>{' '}
                         <button type="button" className="btn btn-secondary" onClick={async () => {
-                          if (!window.confirm(tr('Удалить правило?', 'Delete rule?'))) return;
+                          if (!(await askConfirm(tr('Удалить правило?', 'Delete rule?')))) return;
                           await (window as any).api.deleteAutomationRule(rule.id);
                           await loadAutomation();
                         }}>{tr('Удалить', 'Delete')}</button>
@@ -151,26 +153,32 @@ export default function SettingsAutomationSection(props: {
                 <input value={autoForm.name} onChange={(e) => setAutoForm({ ...autoForm, name: e.target.value })} required />
               </label>
               <label>{tr('Если', 'If')}
-                <select value={autoForm.trigger_type} onChange={(e) => setAutoForm({ ...autoForm, trigger_type: e.target.value })}>
-                  {(autoMeta.triggers.length ? autoMeta.triggers : [
+                <ThemedSelect
+                  aria-label={tr('Если', 'If')}
+                  value={autoForm.trigger_type}
+                  onChange={(v) => setAutoForm({ ...autoForm, trigger_type: v })}
+                  options={(autoMeta.triggers.length ? autoMeta.triggers : [
                     { id: 'stock_below_min', label: 'Остаток ≤ минимума' },
                     { id: 'stock_zero', label: 'Остаток = 0' },
                     { id: 'lot_expiring', label: 'Партия истекает' },
                     { id: 'wo_overdue', label: 'Просрочен WO' },
                     { id: 'po_overdue', label: 'Просрочен PO' },
                     { id: 'reserve_stale', label: 'Зависший резерв' },
-                  ]).map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-                </select>
+                  ]).map((t: { id: string; label: string }) => ({ value: t.id, label: t.label }))}
+                />
               </label>
               <label>{tr('То', 'Then')}
-                <select value={autoForm.action_type} onChange={(e) => setAutoForm({ ...autoForm, action_type: e.target.value })}>
-                  {(autoMeta.actions.length ? autoMeta.actions : [
+                <ThemedSelect
+                  aria-label={tr('То', 'Then')}
+                  value={autoForm.action_type}
+                  onChange={(v) => setAutoForm({ ...autoForm, action_type: v })}
+                  options={(autoMeta.actions.length ? autoMeta.actions : [
                     { id: 'notify', label: 'Уведомление' },
                     { id: 'desktop_notify', label: 'Системное уведомление' },
                     { id: 'audit', label: 'Журнал действий' },
                     { id: 'webhook', label: 'Webhook (HTTP POST)' },
-                  ]).map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-                </select>
+                  ]).map((a: { id: string; label: string }) => ({ value: a.id, label: a.label }))}
+                />
               </label>
               <label>{tr('Пауза (мин)', 'Cooldown (min)')}
                 <input type="number" min={0} max={1440} value={autoForm.cooldown_minutes}

@@ -23,6 +23,16 @@ export type BuiltinScannerProfile = {
   defaults: Omit<ScannerProfileConfig, 'profileId'>;
 };
 
+export type ScannerStatus = {
+  connected: boolean;
+  port?: string;
+  message?: string;
+  profileId?: string;
+  baudRate?: number;
+  reconnectDelayMs?: number;
+  reconnecting?: boolean;
+};
+
 export const BUILTIN_SCANNER_PROFILES: BuiltinScannerProfile[] = [
   {
     id: 'generic-cr',
@@ -71,8 +81,9 @@ export const BUILTIN_SCANNER_PROFILES: BuiltinScannerProfile[] = [
   },
 ];
 
-const RECONNECT_MIN_MS = 2500;
-const RECONNECT_MAX_MS = 30000;
+/** Fast recovery after Prolific/USB blips that often follow a scan. */
+const RECONNECT_MIN_MS = 400;
+const RECONNECT_MAX_MS = 12000;
 
 export function resolveScannerProfile(
   profileId: string | null | undefined,
@@ -114,6 +125,9 @@ export class ScannerManager extends EventEmitter {
   private reconnectDelayMs = RECONNECT_MIN_MS;
   private lastBarcode = '';
   private lastBarcodeAt = 0;
+  /** Ignores close/error from a port that was already replaced. */
+  private sessionId = 0;
+  private lastStatus: ScannerStatus = { connected: false, message: 'Выберите COM-порт' };
 
   constructor(portPath = '', baudRate = 9600) {
     super();
@@ -125,6 +139,10 @@ export class ScannerManager extends EventEmitter {
     return { ...this.profile };
   }
 
+  getStatus(): ScannerStatus {
+    return { ...this.lastStatus };
+  }
+
   applyProfile(config: Partial<ScannerProfileConfig> & { profileId?: string }) {
     this.profile = resolveScannerProfile(config.profileId || this.profile.profileId, {
       ...this.profile,
@@ -132,36 +150,48 @@ export class ScannerManager extends EventEmitter {
     });
   }
 
+  private pushStatus(status: ScannerStatus) {
+    this.lastStatus = { ...status };
+    this.emit('status', this.lastStatus);
+  }
+
   connect() {
     if (!this.portPath) {
-      this.emit('status', { connected: false, message: 'Выберите COM-порт' });
+      this.pushStatus({ connected: false, message: 'Выберите COM-порт' });
       return;
     }
 
     this.stopped = false;
     this.clearReconnectTimer();
-    this.disconnect(false);
-    this.emit('status', {
+    this.closePort(false);
+
+    const sessionId = ++this.sessionId;
+    this.pushStatus({
       connected: false,
-      message: `Подключение к ${this.portPath}...`,
+      message: `Подключение к ${this.portPath}…`,
       profileId: this.profile.profileId,
       reconnectDelayMs: this.reconnectDelayMs,
+      reconnecting: this.reconnectDelayMs > RECONNECT_MIN_MS,
     });
 
-    this.port = new SerialPort({
+    const port = new SerialPort({
       path: this.portPath,
       baudRate: this.profile.baudRate,
       dataBits: this.profile.dataBits,
       stopBits: this.profile.stopBits,
       parity: this.profile.parity,
       autoOpen: false,
-    });
+      // Avoid DTR hangup that drops some Prolific adapters right after traffic.
+      hupcl: false,
+    } as ConstructorParameters<typeof SerialPort>[0]);
 
-    this.parser = this.port.pipe(new ReadlineParser({ delimiter: this.profile.delimiter }));
+    this.port = port;
+    this.parser = port.pipe(new ReadlineParser({ delimiter: this.profile.delimiter }));
 
-    this.port.on('open', () => {
+    port.on('open', () => {
+      if (sessionId !== this.sessionId) return;
       this.reconnectDelayMs = RECONNECT_MIN_MS;
-      this.emit('status', {
+      this.pushStatus({
         connected: true,
         port: this.portPath,
         profileId: this.profile.profileId,
@@ -170,18 +200,26 @@ export class ScannerManager extends EventEmitter {
       console.log('[Scanner] Connected to', this.portPath, this.profile.profileId, this.profile.baudRate);
     });
 
-    this.port.on('error', (err) => {
-      this.emit('status', { connected: false, message: 'Ошибка: ' + err.message });
+    port.on('error', (err) => {
+      if (sessionId !== this.sessionId) return;
+      this.pushStatus({ connected: false, message: 'Ошибка: ' + err.message, port: this.portPath });
       console.error('[Scanner] Error:', err.message);
       this.scheduleReconnect();
     });
 
-    this.port.on('close', () => {
-      this.emit('status', { connected: false, message: this.stopped ? 'Порт закрыт' : 'Соединение потеряно' });
+    port.on('close', () => {
+      if (sessionId !== this.sessionId) return;
+      this.pushStatus({
+        connected: false,
+        message: this.stopped ? 'Порт закрыт' : 'Соединение потеряно',
+        port: this.portPath,
+        reconnecting: !this.stopped,
+      });
       if (!this.stopped) this.scheduleReconnect();
     });
 
     this.parser.on('data', (data: string) => {
+      if (sessionId !== this.sessionId) return;
       let barcode = stripAffixes(String(data || '').trim(), this.profile.prefixStrip, this.profile.suffixStrip).trim();
       if (!barcode) return;
       const now = Date.now();
@@ -198,9 +236,10 @@ export class ScannerManager extends EventEmitter {
       this.emit('scan', barcode);
     });
 
-    this.port.open((err) => {
+    port.open((err) => {
+      if (sessionId !== this.sessionId) return;
       if (err) {
-        this.emit('status', { connected: false, message: 'Не удалось открыть: ' + err.message });
+        this.pushStatus({ connected: false, message: 'Не удалось открыть: ' + err.message, port: this.portPath });
         this.scheduleReconnect();
       }
     });
@@ -219,12 +258,31 @@ export class ScannerManager extends EventEmitter {
     if (stop) {
       this.clearReconnectTimer();
       this.reconnectDelayMs = RECONNECT_MIN_MS;
+      this.sessionId += 1;
     }
-    if (this.port?.isOpen) {
-      try { this.port.close(); } catch { /* ignore */ }
+    this.closePort(stop);
+    if (stop) {
+      this.pushStatus({ connected: false, message: 'Порт закрыт', port: this.portPath || undefined });
     }
+  }
+
+  private closePort(stop: boolean) {
+    const port = this.port;
+    const parser = this.parser;
     this.port = null;
     this.parser = null;
+    if (parser) {
+      try { parser.removeAllListeners(); } catch { /* ignore */ }
+    }
+    if (!port) return;
+    try { port.removeAllListeners(); } catch { /* ignore */ }
+    if (port.isOpen) {
+      try {
+        port.close((err) => {
+          if (err && !stop) console.warn('[Scanner] close:', err.message);
+        });
+      } catch { /* ignore */ }
+    }
   }
 
   private clearReconnectTimer() {
@@ -237,14 +295,16 @@ export class ScannerManager extends EventEmitter {
   private scheduleReconnect() {
     if (this.stopped || this.reconnectTimer) return;
     const delay = this.reconnectDelayMs;
-    this.emit('status', {
+    this.pushStatus({
       connected: false,
       message: `Повтор через ${Math.round(delay / 100) / 10} с`,
+      port: this.portPath,
       reconnectDelayMs: delay,
+      reconnecting: true,
     });
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      this.reconnectDelayMs = Math.min(RECONNECT_MAX_MS, Math.max(RECONNECT_MIN_MS, Math.floor(delay * 2)));
+      this.reconnectDelayMs = Math.min(RECONNECT_MAX_MS, Math.max(RECONNECT_MIN_MS, Math.floor(delay * 1.8)));
       if (!this.stopped && this.portPath) this.connect();
     }, delay);
   }

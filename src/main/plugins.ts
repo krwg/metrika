@@ -99,7 +99,7 @@ export function reloadPlugins() {
   const builtin: PluginManifest = {
     id: 'metrika.builtin.sample',
     name: 'Метрика · встроенный пример',
-    version: '0.5',
+    version: require('../../package.json').version as string,
     contributes: {
       commands: [
         { id: 'builtin.ping', label: 'Шина: ping', event: 'plugin.ping' },

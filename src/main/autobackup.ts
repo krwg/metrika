@@ -35,7 +35,7 @@ export function autoBackupDirForSession() {
   return path.join(autoBackupRoot(), slug);
 }
 
-export function runAutoBackup(options?: { keep?: number; reason?: string }) {
+export async function runAutoBackup(options?: { keep?: number; reason?: string }) {
   const dbPath = getDatabasePath();
   if (!dbPath) return null;
   if (!getSession()) return null;
@@ -44,7 +44,7 @@ export function runAutoBackup(options?: { keep?: number; reason?: string }) {
   const dir = autoBackupDirForSession();
   fs.mkdirSync(dir, { recursive: true });
   const filePath = path.join(dir, stampName('auto'));
-  backupDatabase(filePath);
+  await backupDatabase(filePath);
 
   const files = fs.readdirSync(dir)
     .filter((file) => file.endsWith('.db'))
@@ -90,13 +90,13 @@ export async function openAutoBackupFolder() {
   return dir;
 }
 
-export function exportOrganizationDatabase(destination: string) {
+export async function exportOrganizationDatabase(destination: string) {
   const dbPath = getDatabasePath();
   if (!dbPath) throw new Error('База организации не открыта');
   const session = getSession();
   const orgId = session?.organization?.id;
   const org = orgId ? (getOrganization(orgId) || session?.organization) : null;
-  backupDatabase(destination);
+  await backupDatabase(destination);
   const metaPath = destination.replace(/\.db$/i, '') + '.meta.json';
   fs.writeFileSync(metaPath, JSON.stringify({
     exported_at: new Date().toISOString(),
@@ -125,11 +125,9 @@ export function startAutoBackupScheduler(intervalHours = 6, keep = DEFAULT_KEEP)
   const hours = Math.max(1, Math.min(72, Number(intervalHours) || 6));
   const ms = hours * 60 * 60 * 1000;
   timer = setInterval(() => {
-    try {
-      runAutoBackup({ keep, reason: 'interval' });
-    } catch (error) {
+    void runAutoBackup({ keep, reason: 'interval' }).catch((error) => {
       console.warn('[Metrika] Interval auto-backup failed:', error);
-    }
+    });
   }, ms);
 
   if (typeof timer.unref === 'function') timer.unref();
@@ -142,9 +140,9 @@ export function stopAutoBackupScheduler() {
   }
 }
 
-export function backupOnSessionBoundary(keep = DEFAULT_KEEP) {
+export async function backupOnSessionBoundary(keep = DEFAULT_KEEP) {
   try {
-    return runAutoBackup({ keep, reason: 'session' });
+    return await runAutoBackup({ keep, reason: 'session' });
   } catch (error) {
     console.warn('[Metrika] Session auto-backup failed:', error);
     return null;

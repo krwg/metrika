@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import AdvancedFilters from './AdvancedFilters';
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
 
 type Props = {
   refreshToken: number;
@@ -100,7 +101,7 @@ export default function HistoryPage({ refreshToken, onOpenItem, onChanged, initi
   }
 
   async function undo() {
-    if (!window.confirm(tr('Отменить последнее движение склада? Остаток будет скорректирован обратной операцией.', 'Undo the last warehouse movement? Stock will be adjusted with a reversing entry.'))) return;
+    if (!(await askConfirm(tr('Отменить последнее движение склада? Остаток будет скорректирован обратной операцией.', 'Undo the last warehouse movement? Stock will be adjusted with a reversing entry.')))) return;
     try {
       await (window as any).api.undoLastTransaction();
       setNotice(tr('Последняя операция отменена', 'Last movement undone'));
@@ -139,18 +140,18 @@ export default function HistoryPage({ refreshToken, onOpenItem, onChanged, initi
   return <>
     <div className="page-header">
       <div>
-        <div className="section-label">{tr('Отладка склада', 'Warehouse trace')}</div>
+        <div className="section-label">{tr('Склад', 'Warehouse')}</div>
         <h1>{t('warehouseJournal')}</h1>
         <p>
           {tr(
-            'Здесь видно каждое изменение остатка: приход, расход, перемещение, корректировка. Строки с источником «Система» и комментарием про выравнивание — это Центр качества («Выровнять»).',
-            'Every stock change appears here: receipt, issue, transfer, adjustment. Rows with source “System” and an alignment comment are from Quality center (“Reconcile”).',
+            'Журнал склада: приход, расход, перемещение, корректировка, резерв и снятие. Каждая строка — изменение остатка. Строки с источником «Система» и комментарием про выравнивание — из Центра качества.',
+            'Warehouse journal: receipt, issue, transfer, adjustment, reserve and release. Every row is a stock change. Rows with source “System” and an alignment comment come from Quality center.',
           )}
         </p>
         <p className="subtext">
           {tr(
-            'Ищите по товару, ячейке или документу. «Отменить последнюю» откатывает только самое свежее движение. Ошибки программы смотрите в терминале внизу (вкладка «Ошибки») и в разделе «Аудит».',
-            'Search by item, bin or document. “Undo last” rolls back only the newest movement. App errors appear in the bottom terminal (Errors tab) and in Audit.',
+            'Ищите по товару, ячейке или документу. «Отменить последнюю» откатывает только самое свежее движение. Входы, ошибки и уведомления — в «Отладка и контроль → Журнал действий».',
+            'Search by item, bin or document. “Undo last” rolls back only the newest movement. Sign-ins, errors and notices are in Debug and control → Action log.',
           )}
         </p>
       </div>
@@ -220,7 +221,7 @@ export default function HistoryPage({ refreshToken, onOpenItem, onChanged, initi
               { value: 'SYSTEM', label: tr('Система', 'System') },
             ],
           },
-          { key: 'operator', label: tr('Оператор', 'Operator'), type: 'text', placeholder: tr('Локальный оператор', 'Local operator') },
+          { key: 'operator', label: tr('Оператор', 'Operator'), type: 'text', placeholder: tr('Оператор', 'Operator') },
           { key: 'document', label: tr('Документ / заказ', 'Document / order'), type: 'text', placeholder: 'REV- · WO-' },
         ]}
       />

@@ -72,8 +72,6 @@ type Props = {
   splitPage?: Page | null;
   onPickSplit?: (page: Page) => void;
   onClearSplit?: () => void;
-  onOpenCrm?: () => void;
-  canOpenCrm?: boolean;
 
   detached?: boolean;
 };
@@ -100,8 +98,6 @@ export default function WorkspaceChrome({
   splitPage = null,
   onPickSplit,
   onClearSplit,
-  onOpenCrm,
-  canOpenCrm = false,
   detached = false,
 }: Props) {
   const { t, locale } = useI18n();
@@ -167,12 +163,12 @@ export default function WorkspaceChrome({
           { id: 'reload-hint', label: isRu ? 'Обновить данные раздела' : 'Refresh section' },
         ];
       }
-      return [
+      const strip: ContextMenuItem[] = [
         { id: 'close-all', label: isRu ? 'Закрыть все вкладки' : 'Close all tabs', disabled: tabs.length <= 1 },
         { id: 'sep1', label: '', separator: true },
-        { id: 'open-crm', label: isRu ? 'Открыть CRM' : 'Open CRM', disabled: !canOpenCrm },
-        { id: 'split-menu', label: isRu ? 'Разделить экран…' : 'Split screen…' },
+        { id: 'split-menu', label: isRu ? 'Разделить экран' : 'Split screen' },
       ];
+      return strip;
     }
     const tabId = ctx.tabId || activeTabId;
     const index = tabs.findIndex((tab) => tab.id === tabId);
@@ -211,7 +207,7 @@ export default function WorkspaceChrome({
       { id: 'sep3', label: '', separator: true },
       { id: 'reload-hint', label: isRu ? 'Обновить данные раздела' : 'Refresh section', disabled: false },
     ];
-  }, [ctx, tabs, activeTabId, splitPage, canOpenCrm, favoriteSet, isRu, t, detached, onDetachTab]);
+  }, [ctx, tabs, activeTabId, splitPage, favoriteSet, isRu, t, detached, onDetachTab]);
 
   function runCtx(id: string) {
     const tabId = ctx?.tabId || activeTabId;
@@ -248,9 +244,6 @@ export default function WorkspaceChrome({
         break;
       case 'split-clear':
         onClearSplit?.();
-        break;
-      case 'open-crm':
-        onOpenCrm?.();
         break;
       case 'split-menu':
         setMenu('split');
@@ -350,7 +343,7 @@ export default function WorkspaceChrome({
         <div className="workspace-search">
           <input
             aria-label={isRu ? 'Глобальный поиск' : 'Global search'}
-            placeholder={isRu ? 'Товар, ревизия, расход, списание…' : 'Item, stocktake, issue…'}
+            placeholder={isRu ? 'Товар, ревизия, расход, списание' : 'Item, stocktake, issue'}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onFocus={() => { if (results.length || query.trim()) setMenu('search'); }}
@@ -460,12 +453,6 @@ export default function WorkspaceChrome({
             {isRu ? 'Снять разделение' : 'Clear split'}
           </button>
         )}
-        {canOpenCrm && onOpenCrm && (
-          <button type="button" className="btn btn-secondary" onClick={() => onOpenCrm()} title={isRu ? 'Открыть клиентское окно CRM' : 'Open CRM window'}>
-            CRM
-          </button>
-        )}
-
         {menu === 'recent' && (
           <div className="workspace-menu workspace-menu-fixed">
             {recent.length === 0 ? <div className="workspace-menu-empty">{isRu ? 'Пока пусто' : 'Empty'}</div> : recent.map((page) => (

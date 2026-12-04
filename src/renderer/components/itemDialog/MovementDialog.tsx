@@ -1,7 +1,8 @@
-﻿import { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import FloatingWidget from '../FloatingWidget';
 import { offsetFor } from './itemDialogShared';
 import { useI18n } from '../../i18n';
+import { askConfirm, askPrompt } from '../../confirm';
 
 export default function MovementDialog({ item, action, locations, onClose, onSaved }: any) {
   const { tr, locale } = useI18n();
@@ -45,7 +46,7 @@ export default function MovementDialog({ item, action, locations, onClose, onSav
       }
       if (action === 'move') {
         if (!destinationId) throw new Error(tr('Выберите ячейку назначения', 'Select destination bin'));
-        if (!window.confirm(tr(`Переместить ${effectiveQty} ${unit} товара «${item.name}»?`, `Move ${effectiveQty} ${unit} of «${item.name}»?`))) return;
+        if (!(await askConfirm(tr(`Переместить ${effectiveQty} ${unit} товара «${item.name}»?`, `Move ${effectiveQty} ${unit} of «${item.name}»?`)))) return;
         await (window as any).api.moveInventory({
           item_id: item.id,
           from_location_id: locationId,
@@ -54,7 +55,7 @@ export default function MovementDialog({ item, action, locations, onClose, onSav
           serials: trackSerials ? serialList : undefined,
         });
       } else {
-        if (action === 'out' && !window.confirm(tr(`Списать ${effectiveQty} ${unit} товара «${item.name}»?`, `Issue ${effectiveQty} ${unit} of «${item.name}»?`))) return;
+        if (action === 'out' && !(await askConfirm(tr(`Списать ${effectiveQty} ${unit} товара «${item.name}»?`, `Issue ${effectiveQty} ${unit} of «${item.name}»?`)))) return;
         const reasonLabel = OUT_REASONS.find((r) => r.id === outReason)?.label || outReason;
         const outComment = [reasonLabel, outNote.trim()].filter(Boolean).join(' · ') || tr('Расход', 'Issue');
         await (window as any).api.adjustInventory({
@@ -113,7 +114,7 @@ export default function MovementDialog({ item, action, locations, onClose, onSav
                 </select>
               </label>
               <label className="field-wide">{tr('Комментарий', 'Comment')}
-                <input value={outNote} onChange={(e) => setOutNote(e.target.value)} placeholder={tr('проект, тест, подарок…', 'project, test, gift…')} />
+                <input value={outNote} onChange={(e) => setOutNote(e.target.value)} placeholder={tr('проект, тест, подарок', 'project, test, gift')} />
               </label>
             </>
           )}
@@ -148,7 +149,7 @@ export default function MovementDialog({ item, action, locations, onClose, onSav
                   setQuantity(parts.length + 1);
                 }}
               >
-                <option value="">{tr('+ из остатка…', '+ from stock…')}</option>
+                <option value="">{tr('+ из остатка', '+ from stock')}</option>
                 {serialOptions.map((row: any) => (
                   <option key={row.id} value={row.serial_no}>{row.serial_no}</option>
                 ))}

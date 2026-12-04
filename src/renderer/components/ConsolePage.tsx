@@ -185,7 +185,7 @@ export default function ConsolePage({ refreshToken, onNotice, onOpenPage }: Prop
           <input
             value={input}
             onChange={(event) => setInput(event.target.value)}
-            placeholder={tr('Команда…', 'Command…')}
+            placeholder={tr('Команда', 'Command')}
             autoComplete="off"
             spellCheck={false}
             onKeyDown={(event) => {

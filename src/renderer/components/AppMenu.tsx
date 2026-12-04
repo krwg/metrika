@@ -3,7 +3,7 @@ import { useI18n } from '../i18n';
 import type { Page } from './WorkspaceChrome';
 
 type Props = {
-  onOpenPage: (page: Page) => void;
+  onOpenPage: (page: Page, opts?: { settingsSection?: string; historyType?: string; split?: boolean }) => void;
   onNotice: (message: string) => void;
   onReload: () => void;
   onNewItem: () => void;
@@ -66,6 +66,10 @@ export default function AppMenu({ onOpenPage, onNotice, onReload, onNewItem, onU
         { label: t('menuImportCsv'), action: () => { onOpenPage('items'); onImportCsv(); } },
         { label: t('menuExportPdf'), action: async () => { const f = await (window as any).api.exportPdf(); if (f) onNotice(f); } },
         { label: t('menuBackup'), action: () => { void backup(); } },
+        {
+          label: t('menuUpdateApp'),
+          action: () => onOpenPage('settings', { settingsSection: 'updates' }),
+        },
         { label: t('menuRestore'), action: () => { void restore(); } },
         { label: tr('Сменить организацию', 'Switch organization'), action: () => { onLogout?.(); } },
         { label: t('menuExit'), action: () => { (window as any).api.quitApp?.(); window.close(); }, danger: true },

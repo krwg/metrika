@@ -50,7 +50,7 @@ pub fn insert_ledger(conn: &Connection, entry: &LedgerEntry) -> Result<i64> {
       entry
         .user_name
         .clone()
-        .unwrap_or_else(|| "Локальный оператор".into()),
+        .unwrap_or_else(|| "Оператор".into()),
       lot_id,
     ],
   )?;

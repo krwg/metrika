@@ -1,5 +1,5 @@
 ﻿import { app, BrowserWindow, dialog, ipcMain, Notification, shell } from 'electron';
-import { openConfiguratorWindow, openCrmWindow, openClientWindow, listAppWindows } from './configWindow';
+import { applyWindowMode } from './windowMode';
 import { broadcastDataChanged } from './uiBroadcast';
 import fs from 'fs';
 import path from 'path';
@@ -157,6 +157,8 @@ import * as automation from './automation';
 import * as assetsHub from './assets';
 import * as partiesHub from './parties';
 import { syncCategoryTaxonomy } from './categoryTaxonomy';
+import { ensureCategory, listCategories, normalizeCategoryName, reconcileCategories } from './categoryService';
+import { ensureUnit, listUnits, reconcileUnits } from './unitService';
 import {
   rustAbcByDays,
   rustConsumeProject,
@@ -191,8 +193,6 @@ import {
   ensureCounterpartyForSupplier,
   registerModernIpcHandlers,
 } from './ipcModern';
-import { maybeAutostartCrmRemoteServer, stopCrmRemoteServer } from './crmRemoteServer';
-import { maybeAutostartMiapiServer, stopMiapiServer } from './miapiServer';
 import {
   applyProjectScan,
   enqueueTsdOp,
@@ -202,6 +202,8 @@ import {
 } from './tsdOutbox';
 import { ensurePluginsLoaded } from './plugins';
 import { ensureDefaultWorkflowSeed } from './workflow';
+import { titleBarOverlayOptions, titleBarWindowBackground } from './titlebarTheme';
+import { registerHandler } from './ipcWrap';
 function readBackupPrefs() {
   try {
     const db = getDb();
@@ -402,8 +404,7 @@ export function registerIpcHandlers(scanner: ScannerManager) {
       if (!String(data.name || '').trim()) throw new Error('Заполните рабочее название товара');
       const sku = String(data.sku || '').trim();
       if (sku && db.prepare('SELECT 1 FROM items WHERE upper(trim(sku)) = upper(trim(?)) LIMIT 1').get(sku)) throw new Error(`Артикул «${sku}» уже используется`);
-      const unitId = Number(data.unit_id) || Number((db.prepare('SELECT id FROM units WHERE symbol = ?').get('шт.') as any)?.id);
-      if (!db.prepare('SELECT 1 FROM units WHERE id = ? AND is_active = 1').get(unitId)) throw new Error('Выберите действующую единицу измерения');
+      const unitId = ensureUnit(db, { unitId: data.unit_id, symbol: data.unit_symbol }).id;
       const price = data.sale_price === '' || data.sale_price == null ? null : Number(data.sale_price);
       const cost = data.cost_price === '' || data.cost_price == null ? null : Number(data.cost_price);
       if (price != null && (!Number.isFinite(price) || price < 0)) throw new Error('Цена должна быть положительным числом');
@@ -424,7 +425,8 @@ export function registerIpcHandlers(scanner: ScannerManager) {
         : 'fifo';
       const create = db.transaction(() => {
         assertBarcodesAvailable(barcodes);
-        const result = db.prepare(`INSERT INTO items (barcode, name, sku, category, min_stock, description, print_name, unit_id, sale_price, cost_price, origin, manufacturer, package_qty, weight_g, storage_note, supplier_sku, purchase_url, lead_time_days, moq, pack_multiple, item_type, track_lots, lot_policy) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(barcodes[0] || null, String(data.name).trim(), sku || null, data.category || null, Number(data.min_stock) || 0, String(data.description || '').trim() || null, String(data.print_name || '').trim() || null, unitId, price, cost, String(data.origin || '').trim() || null, String(data.manufacturer || '').trim() || null, packageQty, weight, String(data.storage_note || '').trim() || null, String(data.supplier_sku || '').trim() || null, String(data.purchase_url || '').trim() || null, lead, moq, packMultiple, itemType, trackLots, lotPolicy);
+        const categoryName = ensureCategory(db, data.category)?.name || null;
+        const result = db.prepare(`INSERT INTO items (barcode, name, sku, category, min_stock, description, print_name, unit_id, sale_price, cost_price, origin, manufacturer, package_qty, weight_g, storage_note, supplier_sku, purchase_url, lead_time_days, moq, pack_multiple, item_type, track_lots, lot_policy) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(barcodes[0] || null, String(data.name).trim(), sku || null, categoryName, Number(data.min_stock) || 0, String(data.description || '').trim() || null, String(data.print_name || '').trim() || null, unitId, price, cost, String(data.origin || '').trim() || null, String(data.manufacturer || '').trim() || null, packageQty, weight, String(data.storage_note || '').trim() || null, String(data.supplier_sku || '').trim() || null, String(data.purchase_url || '').trim() || null, lead, moq, packMultiple, itemType, trackLots, lotPolicy);
         if (barcodes.length) syncItemBarcodes(Number(result.lastInsertRowid), barcodes);
         return { id: result.lastInsertRowid };
       });
@@ -446,8 +448,7 @@ export function registerIpcHandlers(scanner: ScannerManager) {
       if (!String(data.name || '').trim()) throw new Error('Заполните рабочее название товара');
       const sku = String(data.sku || '').trim();
       if (sku && db.prepare('SELECT 1 FROM items WHERE upper(trim(sku)) = upper(trim(?)) AND id != ? LIMIT 1').get(sku, id)) throw new Error(`Артикул «${sku}» уже используется`);
-      const unitId = Number(data.unit_id) || Number((db.prepare('SELECT id FROM units WHERE symbol = ?').get('шт.') as any)?.id);
-      if (!db.prepare('SELECT 1 FROM units WHERE id = ?').get(unitId)) throw new Error('Выберите единицу измерения');
+      const unitId = ensureUnit(db, { unitId: data.unit_id, symbol: data.unit_symbol }).id;
       const price = data.sale_price === '' || data.sale_price == null ? null : Number(data.sale_price);
       const cost = data.cost_price === '' || data.cost_price == null ? null : Number(data.cost_price);
       if (price != null && (!Number.isFinite(price) || price < 0)) throw new Error('Цена должна быть положительным числом');
@@ -470,7 +471,7 @@ export function registerIpcHandlers(scanner: ScannerManager) {
         barcode: barcodes[0] || null,
         name: String(data.name).trim(),
         sku: sku || null,
-        category: data.category || null,
+        category: ensureCategory(db, data.category)?.name || null,
         min_stock: Number(data.min_stock) || 0,
         description: String(data.description || '').trim() || null,
         print_name: String(data.print_name || '').trim() || null,
@@ -659,20 +660,14 @@ export function registerIpcHandlers(scanner: ScannerManager) {
     requirePerm('items_edit');
     const db = getDb();
     const rows = Array.isArray(inputRows) ? inputRows.slice(0, 5000) : [];
-    const palette = ['#397c74', '#4f6f9f', '#9b5d65', '#9a7134', '#705c9c', '#497d50'];
     const importOne = db.transaction((row: any) => {
       const barcode = String(row.barcode || '').trim();
       const name = String(row.name || '').trim();
       if (!name) throw new Error('Нужно название товара');
       const duplicate = barcode ? db.prepare('SELECT 1 FROM items WHERE barcode = ? UNION SELECT 1 FROM item_barcodes WHERE barcode = ? LIMIT 1').get(barcode, barcode) : null;
       if (duplicate) return false;
-      const category = String(row.category || '').trim();
-      if (category && !db.prepare('SELECT 1 FROM categories WHERE name = ?').get(category)) {
-        db.prepare('INSERT INTO categories (name, color) VALUES (?, ?)').run(category, palette[Math.abs(category.length) % palette.length]);
-      }
-      const unitSymbol = String(row.unit_symbol || 'шт.').trim();
-      const unit = db.prepare('SELECT id FROM units WHERE symbol = ?').get(unitSymbol) as any;
-      const unitId = unit ? unit.id : (db.prepare('SELECT id FROM units WHERE symbol = ?').get('шт.') as any).id;
+      const category = ensureCategory(db, row.category)?.name || '';
+      const unitId = ensureUnit(db, row.unit_symbol || 'шт.').id;
       const minStock = Math.max(0, Number.parseInt(String(row.min_stock || '0'), 10) || 0);
       const salePrice = row.sale_price !== undefined && row.sale_price !== '' ? Number(row.sale_price) : null;
       const costPrice = row.cost_price !== undefined && row.cost_price !== '' ? Number(row.cost_price) : null;
@@ -1039,12 +1034,23 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
       db.prepare('UPDATE items SET category = ? WHERE category = ?').run(target.name, source.name);
       db.prepare('UPDATE item_templates SET category = ? WHERE category = ?').run(target.name, source.name);
       db.prepare('UPDATE categories SET parent_id = ? WHERE parent_id = ?').run(targetId, sourceId);
-      return db.prepare('DELETE FROM categories WHERE id = ?').run(sourceId).changes;
+      const changes = db.prepare('DELETE FROM categories WHERE id = ?').run(sourceId).changes;
+      reconcileCategories(db);
+      return changes;
     });
     return { changes: merge() };
   });
 
-  ipcMain.handle('units:list', () => getDb().prepare(`SELECT u.*, (SELECT COUNT(*) FROM items i WHERE i.unit_id = u.id) AS item_count FROM units u WHERE u.is_active = 1 ORDER BY u.id`).all());
+  ipcMain.handle('categories:reconcile', () => {
+    requirePerm('categories_edit');
+    return reconcileCategories(getDb());
+  });
+
+  ipcMain.handle('units:list', () => listUnits(getDb()));
+  ipcMain.handle('units:reconcile', () => {
+    requirePerm('units_edit');
+    return reconcileUnits(getDb());
+  });
   ipcMain.handle('units:create', (_e, data: any) => {
     requirePerm('units_edit');
     const name = String(data.name || '').trim();
@@ -1097,18 +1103,20 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
   ipcMain.handle('templates:list', () => getDb().prepare('SELECT * FROM item_templates ORDER BY name').all());
   ipcMain.handle('templates:create', (_e, data: any) => {
     requirePerm('templates_edit');
-    return getDb().prepare('INSERT INTO item_templates (name, category, sku_prefix, min_stock, description) VALUES (?, ?, ?, ?, ?)').run(data.name.trim(), data.category || null, data.sku_prefix || null, Number(data.min_stock) || 0, data.description || null);
+    const categoryName = ensureCategory(getDb(), data.category)?.name || null;
+    return getDb().prepare('INSERT INTO item_templates (name, category, sku_prefix, min_stock, description) VALUES (?, ?, ?, ?, ?)').run(data.name.trim(), categoryName, data.sku_prefix || null, Number(data.min_stock) || 0, data.description || null);
   });
   ipcMain.handle('templates:update', (_e, id: number, data: any) => {
     requirePerm('templates_edit');
     registry.requireSession();
     const name = String(data?.name || '').trim();
     if (!name) throw new Error('Введите название шаблона');
+    const categoryName = ensureCategory(getDb(), data.category)?.name || null;
     return getDb().prepare(
       'UPDATE item_templates SET name = ?, category = ?, sku_prefix = ?, min_stock = ?, description = ? WHERE id = ?',
     ).run(
       name,
-      data.category || null,
+      categoryName,
       data.sku_prefix || null,
       Number(data.min_stock) || 0,
       data.description || null,
@@ -1117,15 +1125,11 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
   });
 
 
-  ipcMain.handle('categories:list', () => getDb().prepare(
-    `SELECT c.*, (SELECT COUNT(*) FROM items i WHERE i.category = c.name) AS item_count,
-      (SELECT COUNT(*) FROM categories child WHERE child.parent_id = c.id) AS child_count
-     FROM categories c ORDER BY c.name COLLATE NOCASE`
-  ).all());
+  ipcMain.handle('categories:list', () => listCategories(getDb()));
 
   ipcMain.handle('categories:create', (_e, data: any) => {
     requirePerm('categories_edit');
-    const name = String(data.name || '').trim();
+    const name = normalizeCategoryName(data.name);
     const color = String(data.color || '#4f7c68');
     const parentId = data.parent_id ? Number(data.parent_id) : null;
     const skuPrefix = String(data.sku_prefix || '').trim().toUpperCase() || null;
@@ -1150,7 +1154,7 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
 
   ipcMain.handle('categories:update', (_e, id: number, data: any) => {
     requirePerm('categories_edit');
-    const name = String(data.name || '').trim();
+    const name = normalizeCategoryName(data.name);
     const color = String(data.color || '#4f7c68');
     const parentId = data.parent_id ? Number(data.parent_id) : null;
     const skuPrefix = String(data.sku_prefix || '').trim().toUpperCase() || null;
@@ -1939,7 +1943,6 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
       lines,
     });
     if (rust) {
-      audit('stock.transfer', 'document', rust.document_id, `${rust.doc_no}: ${rust.lines} поз. · ${rust.quantity} ед.`);
       touchUi('stock');
       return {
         document_id: Number(rust.document_id),
@@ -2016,7 +2019,6 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
       }
     });
     run();
-    audit('stock.transfer', 'document', docId, `${docNo}: ${uniqueLines.length} поз. · ${totalQty} ед.`);
     touchUi('stock');
     return { document_id: docId, doc_no: docNo, lines: uniqueLines.length, quantity: totalQty };
   }
@@ -2266,7 +2268,6 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
       return { id: doc.id, doc_no: docNo, kind, lines: linesToSave.length };
     })();
 
-    audit(`stock.${kind}`, 'document', result.id, result.doc_no);
     return result;
   });
 
@@ -2398,7 +2399,6 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
         return { reversed: txs.length };
       })();
 
-      audit('stock.cancel', 'document', doc.id, `${doc.doc_no}: отмена ${result.reversed} движений${cascaded.length ? ` · каскад: ${cascaded.join(', ')}` : ''}`);
       return { id: doc.id, doc_no: doc.doc_no, reversed: result.reversed, cascaded };
     }
 
@@ -2697,24 +2697,45 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
   });
   ipcMain.handle('settings:set', (_e, key: string, value: string) => {
     const k = String(key || '');
-    if (!k.startsWith('workspace.') && k !== 'theme' && k !== 'locale' && k !== 'ui.pageSize') {
+    if (!k.startsWith('workspace.') && k !== 'theme' && k !== 'locale' && k !== 'ui.pageSize' && k !== 'ui.closeToTray') {
       requirePerm('settings');
     }
     try {
       if (registry.getSession()) {
         getDb().prepare("INSERT INTO schema_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(`setting:${key}`, value);
-        if (ORG_ONLY_SETTINGS.has(key)) return value;
+        if (ORG_ONLY_SETTINGS.has(key)) {
+          for (const win of BrowserWindow.getAllWindows()) {
+            if (!win.isDestroyed()) try { win.webContents.send('settings:changed', { key: k, value: String(value) }); } catch { /* ignore */ }
+          }
+          if (k === 'theme' || k === 'locale' || k === 'ui.closeToTray' || k.startsWith('ui.')) {
+            try { audit('settings.set', 'settings', null, `${k}=${String(value).slice(0, 80)}`); } catch { /* ignore */ }
+          }
+          return value;
+        }
       }
     } catch { /* ignore */ }
     if (!ORG_ONLY_SETTINGS.has(key)) {
       registry.getRegistryDb().prepare("INSERT INTO registry_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(`setting:${key}`, value);
     }
+    if (registry.getSession() && (k === 'theme' || k === 'locale' || k === 'ui.closeToTray' || k.startsWith('ui.'))) {
+      try { audit('settings.set', 'settings', null, `${k}=${String(value).slice(0, 80)}`); } catch { /* ignore */ }
+    }
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed()) try { win.webContents.send('settings:changed', { key: k, value: String(value) }); } catch { /* ignore */ }
+    }
     return value;
   });
+  ipcMain.handle('audit:log', (_e, action: string, detail?: string, entity?: string, entityId?: string | number | null) => {
+    try {
+      registry.requireSession();
+      audit(String(action || 'ui.event'), entity || 'ui', entityId ?? null, String(detail || '').slice(0, 400));
+      return true;
+    } catch {
+      return false;
+    }
+  });
 
-  ipcMain.handle('inventory:start', (_e, locationId: number) => {
-    requirePerm('inventory');
-    requirePerm('post_revision');
+  registerHandler('inventory:start', { session: true, perm: ['inventory', 'post_revision'] }, (_e, locationId: number) => {
     registry.requireLocationAccess(Number(locationId));
     const db = getDb();
     const result = db.prepare('INSERT INTO inventory_sessions (location_id) VALUES (?)').run(locationId);
@@ -3917,6 +3938,8 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
     defaults: p.defaults,
   })));
 
+  ipcMain.handle('scanner:status', () => scanner.getStatus());
+
   ipcMain.handle('scanner:reconnect', (_e, portPath?: string, baudOrOpts: number | Record<string, any> = 9600) => {
     const opts = typeof baudOrOpts === 'object' && baudOrOpts != null
       ? baudOrOpts
@@ -3978,7 +4001,7 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
     requirePerm('backup');
     const result = await dialog.showSaveDialog({ defaultPath: path.join(app.getPath('documents'), stampedFileName('metrika-backup', 'db')), filters: [{ name: 'SQLite database', extensions: ['db'] }] });
     if (result.canceled || !result.filePath) return null;
-    backupDatabase(result.filePath);
+    await backupDatabase(result.filePath);
     audit('backup.create', 'backup', null, result.filePath);
     return result.filePath;
   });
@@ -4002,10 +4025,10 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
     return safety;
   });
 
-  ipcMain.handle('backup:autoNow', () => {
+  ipcMain.handle('backup:autoNow', async () => {
     requirePerm('backup');
     const prefs = readBackupPrefs();
-    const result = runAutoBackup({ keep: prefs.keep, reason: 'manual' });
+    const result = await runAutoBackup({ keep: prefs.keep, reason: 'manual' });
     if (!result) throw new Error('Не удалось создать автокопию');
     audit('backup.auto', 'backup', null, result.path);
     return result;
@@ -4028,7 +4051,7 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
       filters: [{ name: 'SQLite database', extensions: ['db'] }],
     });
     if (result.canceled || !result.filePath) return null;
-    const exported = exportOrganizationDatabase(result.filePath);
+    const exported = await exportOrganizationDatabase(result.filePath);
     audit('backup.exportOrg', 'organization', registry.getSession()?.organization?.id ?? null, exported.db);
     return exported;
   });
@@ -4038,11 +4061,11 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
     return true;
   });
   ipcMain.handle('auth:session', () => registry.getSession());
-  ipcMain.handle('session:open', (event, organizationId: number, userId: number, password?: string) => {
+  registerHandler('session:open', {}, async (event, organizationId: number, userId: number, password?: string) => {
     const session = registry.openSession(Number(organizationId), Number(userId), password);
     try {
       const prefs = readBackupPrefs();
-      backupOnSessionBoundary(prefs.keep);
+      await backupOnSessionBoundary(prefs.keep);
       startAutoBackupScheduler(prefs.intervalHours, prefs.keep);
     } catch (error) {
       console.warn('[Metrika] Auto-backup on open failed:', error);
@@ -4056,16 +4079,6 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
       console.warn('[Metrika] Automation/link on open failed:', error);
     }
     try {
-      maybeAutostartCrmRemoteServer();
-    } catch (error) {
-      console.warn('[Metrika] CRM remote autostart failed:', error);
-    }
-    try {
-      maybeAutostartMiapiServer();
-    } catch (error) {
-      console.warn('[Metrika] MIAPI autostart failed:', error);
-    }
-    try {
       ensurePluginsLoaded();
       ensureDefaultWorkflowSeed();
       flushTsdOutbox(50);
@@ -4073,51 +4086,42 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
       console.warn('[Metrika] plugins/workflow/tsd on open failed:', error);
     }
     const win = BrowserWindow.fromWebContents(event.sender);
-    if (win) {
-      win.setMinimumSize(720, 560);
-      win.setSize(1400, 900, true);
-      win.center();
-    }
+    applyWindowMode(win, 'workspace');
+    try {
+      const db = getDb();
+      const fromSettings = db.prepare('SELECT value FROM settings WHERE key = ?').get('theme') as { value?: string } | undefined;
+      const fromMeta = db.prepare('SELECT value FROM schema_meta WHERE key = ?').get('setting:theme') as { value?: string } | undefined;
+      const theme = String(fromSettings?.value || fromMeta?.value || 'dark');
+      if (win && typeof win.setTitleBarOverlay === 'function') {
+        const key = theme === 'auto' ? 'dark' : theme;
+        win.setTitleBarOverlay(titleBarOverlayOptions(key));
+        win.setBackgroundColor(titleBarWindowBackground(key));
+      }
+    } catch { /* theme optional on open */ }
     return session;
   });
-  ipcMain.handle('session:close', (event) => {
+  registerHandler('session:close', {}, async (event) => {
     try {
       const prefs = readBackupPrefs();
-      backupOnSessionBoundary(prefs.keep);
+      await backupOnSessionBoundary(prefs.keep);
     } catch { /* ignore */ }
     stopAutoBackupScheduler();
     try { automation.stopAutomationScheduler(); } catch { /* ignore */ }
-    try {
-      stopCrmRemoteServer();
-    } catch { /* ignore */ }
-    try {
-      stopMiapiServer();
-    } catch { /* ignore */ }
     registry.closeSession();
-    const win = BrowserWindow.fromWebContents(event.sender);
-    if (win) {
-      win.setMinimumSize(520, 480);
-      win.setSize(640, 520, true);
-      win.center();
-    }
+    applyWindowMode(BrowserWindow.fromWebContents(event.sender), 'launcher');
     return true;
   });
   ipcMain.handle('ui:titlebar', (event, theme: string) => {
     const win = BrowserWindow.fromWebContents(event.sender);
     if (!win || typeof win.setTitleBarOverlay !== 'function') return false;
-    const map: Record<string, { color: string; symbolColor: string }> = {
-      light: { color: '#ffffff', symbolColor: '#202124' },
-      dark: { color: '#202124', symbolColor: '#f1f3f4' },
-      '1c-light': { color: '#ffd83d', symbolColor: '#2a2a2a' },
-      '1c-dark': { color: '#3a3a30', symbolColor: '#ffd83d' },
-    };
-    const next = map[theme] || map['1c-light'];
-    win.setTitleBarOverlay({ color: next.color, symbolColor: next.symbolColor, height: 32 });
+    win.setTitleBarOverlay(titleBarOverlayOptions(theme));
+    try { win.setBackgroundColor(titleBarWindowBackground(theme)); } catch { /* ignore */ }
     return true;
   });
+  ipcMain.handle('app:getVersion', () => app.getVersion());
   ipcMain.handle('orgs:list', () => registry.listOrganizations());
   ipcMain.handle('orgs:create', (_e, data: any) => registry.createOrganization(data));
-  // С лаунчера сессии ещё нет — CRUD организаций доступен локально.
+  // С лаунчера сессии ещё нет — CRUD организаций без сессии.
   // Внутри сессии нужен org_edit (админ).
   ipcMain.handle('orgs:update', (_e, id: number, data: any) => {
     if (registry.getSession()) requirePerm('org_edit');
@@ -4147,13 +4151,10 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
     audit('user.delete', 'user', id, 'Удалён');
     return result;
   });
-  ipcMain.handle('audit:list', (_e, limit = 200) => {
+  ipcMain.handle('audit:list', (_e, limit = 800) => {
     registry.requireSession();
-    if (!registry.hasPerm('users') && !registry.hasPerm('org_edit')) {
-      registry.requirePerm('users');
-    }
     const orgId = registry.getSession()?.organization?.id;
-    return registry.listAudit(orgId ? Number(orgId) : undefined, Number(limit) || 200);
+    return registry.listAudit(orgId ? Number(orgId) : undefined, Number(limit) || 800);
   });
   ipcMain.handle('console:log', (_e, level = 'info', source = 'app', message = '') => {
     try {
@@ -4882,7 +4883,7 @@ th{background:#f7f3e3} .footer{margin-top:36px;color:#5f6368;font-size:12px;disp
           <b>Email</b><div>${esc(org.email || '—')}</div>
           <b>Банк</b><div>${esc((org as any).bank_details || '—')}</div>
         </div>
-        <div class="footer"><span></span><span>Метрика 0.5</span></div>
+        <div class="footer"><span></span><span>Метрика ${app.getVersion()}</span></div>
       </body></html>`;
       return savePdfHtml(html, org.code || 'organization');
     }
@@ -5110,8 +5111,11 @@ th{background:#f7f3e3} .footer{margin-top:36px;color:#5f6368;font-size:12px;disp
     const sets: string[] = [];
     const params: any[] = [];
     if (patch.category !== undefined) {
+      const categoryName = patch.category === '__clear__' || patch.category === ''
+        ? null
+        : (ensureCategory(db, patch.category)?.name || null);
       sets.push('category = ?');
-      params.push(String(patch.category || '').trim() || null);
+      params.push(categoryName);
     }
     if (patch.brand !== undefined) {
       sets.push('brand = ?');

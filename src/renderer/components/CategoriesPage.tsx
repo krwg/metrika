@@ -2,7 +2,9 @@ import React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import CategoryPicker from './CategoryPicker';
 import FloatingWidget from './FloatingWidget';
+import { categoryPathOf } from '../categoryTree';
 import { useI18n } from '../i18n';
+import { askAlert, askConfirm } from '../confirm';
 
 const PALETTE = ['#397c74', '#4f6f9f', '#9b5d65', '#9a7134', '#705c9c', '#497d50', '#397b91', '#a35d37'];
 
@@ -172,13 +174,13 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
     if (!dialog?.category) return;
     const count = dialog.category.item_count || 0;
     if (!count) {
-      window.alert(tr('В категории пока нет товаров', 'No items in this category yet'));
+      await askAlert(tr('В категории нет товаров', 'No items in this category'));
       return;
     }
     const label = mode === 'all'
       ? tr(`Перезаписать шаблоном все ${count} товаров категории «${dialog.category.name}»?`, `Overwrite all ${count} items in «${dialog.category.name}» with template?`)
       : tr(`Заполнить пустые поля у ${count} товаров категории «${dialog.category.name}»?`, `Fill empty fields for ${count} items in «${dialog.category.name}»?`);
-    if (!window.confirm(label)) return;
+    if (!(await askConfirm(label))) return;
     setApplyBusy(true);
     try {
 
@@ -187,7 +189,7 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
       setError('');
       await load();
       onChanged();
-      window.alert(tr(`Готово: обновлено ${result.updated}, пропущено ${result.skipped} из ${result.total}`, `Done: updated ${result.updated}, skipped ${result.skipped} of ${result.total}`));
+      await askAlert(tr(`Готово: обновлено ${result.updated}, пропущено ${result.skipped} из ${result.total}`, `Done: updated ${result.updated}, skipped ${result.skipped} of ${result.total}`));
     } catch (applyError: any) {
       setError(applyError?.message || tr('Не удалось применить шаблон', 'Could not apply template'));
     } finally {
@@ -196,7 +198,7 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
   }
 
   async function archive(category: Category) {
-    if (!window.confirm(tr(`Архивировать категорию «${category.name}»? Товары сохранят привязку.`, `Archive category «${category.name}»? Items keep their link.`))) return;
+    if (!(await askConfirm(tr(`Архивировать «${category.name}»? Товары останутся привязаны.`, `Archive «${category.name}»? Items stay linked.`)))) return;
     try {
       await (window as any).api.archiveCategory(category.id);
       await load();
@@ -220,7 +222,7 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
   }
 
   async function remove(category: Category) {
-    if (!window.confirm(tr(`Удалить категорию «${category.name}»?`, `Delete category «${category.name}»?`))) return;
+    if (!(await askConfirm(tr(`Удалить категорию «${category.name}»?`, `Delete category «${category.name}»?`)))) return;
     try {
       await (window as any).api.deleteCategory(category.id);
       setError('');
@@ -232,21 +234,9 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
   }
 
   const categoryPath = useMemo(() => {
-    const map = new Map<number, Category>();
-    categories.forEach((category) => map.set(category.id, category));
-    const getPath = (id: number): string => {
-      const chain: string[] = [];
-      let current: Category | undefined = map.get(id);
-      const seen = new Set<number>();
-      while (current && !seen.has(current.id)) {
-        seen.add(current.id);
-        chain.unshift(current.name);
-        current = current.parent_id ? map.get(current.parent_id) : undefined;
-      }
-      return chain.join(' / ');
-    };
+    const byId = new Map<number, Category>(categories.map((category) => [category.id, category]));
     const result = new Map<number, string>();
-    categories.forEach((category) => result.set(category.id, getPath(category.id)));
+    categories.forEach((category) => result.set(category.id, categoryPathOf(category, byId)));
     return result;
   }, [categories]);
 
@@ -328,9 +318,9 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
   return <>
     <div className="page-header">
       <div>
-        <div className="section-label">{tr('Классификация каталога', 'Catalog classification')}</div>
-        <h1>{tr('Категории товаров', 'Product categories')}</h1>
-        <p>{tr('Иерархия, префиксы SKU и шаблон свойств для новых товаров категории.', 'Hierarchy, SKU prefixes and default properties for new items in the category.')}</p>
+        <div className="section-label">{tr('Каталог', 'Catalog')}</div>
+        <h1>{t('categories')}</h1>
+        <p>{tr('Дерево, префикс артикула и шаблон полей для новых товаров', 'Tree, SKU prefix, and field defaults for new items')}</p>
       </div>
       <div style={{ display: 'flex', gap: 8 }}>
         <button className="btn btn-secondary" onClick={() => setShowArchived(!showArchived)}>
@@ -344,13 +334,13 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
               setError('');
               await load();
               onChanged();
-              window.alert(tr(`Иерархия обновлена.\nКорни: ${(result.roots || []).join(', ')}\nТоваров перепривязано: ${result.updated}`, `Hierarchy updated.\nRoots: ${(result.roots || []).join(', ')}\nItems re-linked: ${result.updated}`));
+              await askAlert(tr(`Иерархия обновлена.\nКорни: ${(result.roots || []).join(', ')}\nТоваров перепривязано: ${result.updated}`, `Hierarchy updated.\nRoots: ${(result.roots || []).join(', ')}\nItems re-linked: ${result.updated}`));
             } catch (e: any) {
               setError(e?.message || tr('Не удалось синхронизировать категории', 'Could not sync categories'));
             }
           }}
         >
-          {tr('Синхронизировать иерархию', 'Sync hierarchy')}
+          {tr('Синхронизировать', 'Sync')}
         </button>
         <button className="btn btn-primary" onClick={() => openCreate()}>{tr('Новая категория', 'New category')}</button>
       </div>
@@ -360,18 +350,19 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
 
     <section className="table-wrap">
       <div className="table-header">
-        <div><h2>{tr('Дерево категорий', 'Category tree')}</h2></div>
-        <span className="table-caption">{visibleCount} {tr('из', 'of')} {categories.length}</span>
-      </div>
-
-      <div style={{ padding: '12px 20px 0' }}>
-        <input
-          aria-label={tr('Поиск категории', 'Search categories')}
-          placeholder={tr('Найти по названию или пути', 'Find by name or path')}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          style={{ maxWidth: 420 }}
-        />
+        <div>
+          <h2>{tr('Дерево', 'Tree')}</h2>
+          <span className="table-caption">{visibleCount} {tr('из', 'of')} {categories.length}</span>
+        </div>
+        <div className="table-actions">
+          <input
+            className="search-input"
+            aria-label={tr('Поиск категории', 'Search categories')}
+            placeholder={tr('Название или путь', 'Name or path')}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
       </div>
 
       {categories.length ? (
@@ -380,7 +371,7 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
             <thead>
               <tr>
                 <th>{t('categories')}</th>
-                <th>{tr('Полный путь', 'Full path')}</th>
+                <th>{tr('Путь', 'Path')}</th>
                 <th style={{ width: 100 }}>{tr('Товаров', 'Items')}</th>
                 <th style={{ width: 360 }}>{tr('Действия', 'Actions')}</th>
               </tr>
@@ -392,23 +383,23 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
         </div>
       ) : (
         <div className="empty">
-          <h3>{tr('Категорий пока нет', 'No categories yet')}</h3>
-          <p>{tr('Создайте первую категорию, чтобы строить иерархию каталога.', 'Create the first category to build the catalog hierarchy.')}</p>
-          <button className="btn btn-primary" onClick={() => openCreate()}>{tr('Создать категорию', 'Create category')}</button>
+          <h3>{tr('Категорий нет', 'No categories')}</h3>
+          <p>{tr('Создайте корневую категорию, затем подкатегории.', 'Create a root category, then subcategories.')}</p>
+          <button className="btn btn-primary" onClick={() => openCreate()}>{tr('Новая категория', 'New category')}</button>
         </div>
       )}
     </section>
 
     {dialog && (
       <FloatingWidget
-        title={dialog.mode === 'edit' ? `${t('categories')}: ${dialog.category?.name || form.name || '…'}` : tr('Новая категория', 'New category')}
+        title={dialog.mode === 'edit' ? `${t('categories')}: ${dialog.category?.name || form.name || '—'}` : tr('Новая категория', 'New category')}
         open
         onClose={closeDialog}
         width={640}
         zIndex={1750}
       >
         <form onSubmit={save}>
-          <p className="subtext" style={{ marginTop: 0 }}>{tr('Цвет и префикс SKU — в каталоге и генераторе артикулов. Шаблон подставляет свойства новым товарам.', 'Color and SKU prefix appear in the catalog and SKU generator. Template fills defaults for new items.')}</p>
+          <p className="subtext" style={{ marginTop: 0 }}>{tr('Цвет и префикс видны в каталоге и при генерации артикула. Шаблон заполняет поля новых товаров.', 'Color and prefix show in the catalog and SKU generator. The template fills fields on new items.')}</p>
           <div className="form-grid">
             <label>{tr('Название', 'Name')}
               <input autoFocus required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
@@ -441,8 +432,8 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
                 )}
               </div>
             </label>
-            <label className="field-wide">{tr('Описание / правила хранения', 'Description / storage rules')}
-              <textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder={tr('Назначение категории, условия учёта', 'Category purpose, accounting rules')} />
+            <label className="field-wide">{tr('Описание', 'Description')}
+              <textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder={tr('Назначение и правила учёта', 'Purpose and accounting rules')} />
             </label>
             <label>{tr('Цвет категории', 'Category color')}
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 4 }}>
@@ -470,8 +461,8 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
           </div>
 
           <div style={{ marginTop: 16 }}>
-            <h3 style={{ margin: '0 0 8px', fontSize: 15 }}>{tr('Шаблон категории', 'Category template')}</h3>
-            <p className="subtext" style={{ marginTop: 0 }}>{tr('Пустое поле = не задано. У подкатегории свой шаблон перекрывает родителя; пустые поля берутся с предка.', 'Empty field = not set. Subcategory template overrides parent; empty fields inherit from ancestor.')}</p>
+            <h3 style={{ margin: '0 0 8px', fontSize: 15 }}>{tr('Шаблон', 'Template')}</h3>
+            <p className="subtext" style={{ marginTop: 0 }}>{tr('Пустое поле не задано. Заполненные значения у подкатегории перекрывают родителя, пустые берутся с предка.', 'Empty means not set. Filled subcategory values override the parent; empty ones inherit.')}</p>
             <div className="form-grid">
               <label>{tr('Мин. остаток', 'Min. stock')}
                 <input type="number" min="0" value={form.default_min_stock} onChange={(event) => setForm({ ...form, default_min_stock: event.target.value })} placeholder={tr('Для новых товаров', 'For new items')} />
@@ -525,8 +516,8 @@ export default function CategoriesPage({ refreshToken, onChanged }: { refreshTok
                   <option value="manual">{tr('Вручную', 'Manual')}</option>
                 </select>
               </label>
-              <label className="field-wide">{tr('Условия хранения (по умолчанию)', 'Storage conditions (default)')}
-                <textarea value={form.default_storage_note} onChange={(event) => setForm({ ...form, default_storage_note: event.target.value })} placeholder={tr('Температура, влажность…', 'Temperature, humidity…')} />
+              <label className="field-wide">{tr('Условия хранения', 'Storage conditions')}
+                <textarea value={form.default_storage_note} onChange={(event) => setForm({ ...form, default_storage_note: event.target.value })} placeholder={tr('Температура, влажность', 'Temperature, humidity')} />
               </label>
             </div>
             {dialog.mode === 'edit' && dialog.category && (

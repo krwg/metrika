@@ -30,7 +30,7 @@ export default function Dashboard({ refreshToken, session, onCreate, onOpenItem,
 
   useEffect(() => {
     let active = true;
-    (window as any).api.getDashboardAnalytics().then((result: any) => { if (active) { setData(result); setError(''); } }).catch(() => { if (active) setError(tr('Не удалось загрузить обзор склада', 'Could not load warehouse overview')); });
+    (window as any).api.getDashboardAnalytics().then((result: any) => { if (active) { setData(result); setError(''); } }).catch(() => { if (active) setError(tr('Не удалось загрузить сводку', 'Could not load summary')); });
     return () => { active = false; };
   }, [refreshToken, tr]);
 
@@ -57,6 +57,7 @@ export default function Dashboard({ refreshToken, session, onCreate, onOpenItem,
   const dateLocale = locale === 'ru' ? 'ru-RU' : 'en-US';
 
   const trend = data?.movementTrend || [];
+  const trendHasMotion = trend.some((row: any) => (Number(row.received) || 0) > 0 || (Number(row.issued) || 0) > 0);
   const maxMovement = Math.max(1, ...trend.map((row: any) => Math.max(Number(row.received) || 0, Number(row.issued) || 0)));
   const cellN = Number(data?.cell_count) || Number(data?.location_count) || 0;
   const occN = Number(data?.occupied_cells) || Number(data?.occupied_locations) || 0;
@@ -64,8 +65,46 @@ export default function Dashboard({ refreshToken, session, onCreate, onOpenItem,
     ? Number(data.occupancy_pct)
     : (cellN ? Math.round((occN / cellN) * 100) : 0);
   const fillHint = Number(data?.capacity_total) > 0
-    ? `${Number(data.filled_capacity || 0).toLocaleString(dateLocale)} / ${Number(data.capacity_total).toLocaleString(dateLocale)} ${tr('по вместимости', 'by capacity')}`
-    : (cellN > 0 ? tr(`${occN} из ${cellN} ячеек занято`, `${occN} of ${cellN} bins occupied`) : (occN > 0 ? tr(`${occN} адресов с остатком`, `${occN} locations with stock`) : tr('ячейки не заданы', 'bins not configured')));
+    ? `${Number(data.filled_capacity || 0).toLocaleString(dateLocale)} / ${Number(data.capacity_total).toLocaleString(dateLocale)} ${tr('по ёмкости', 'by capacity')}`
+    : (cellN > 0 ? tr(`${occN} из ${cellN} ячеек занято`, `${occN} of ${cellN} bins occupied`) : (occN > 0 ? tr(`${occN} адресов с остатком`, `${occN} locations with stock`) : tr('ячейки не заданы', 'no bins yet')));
+  const shelfLife = Number(data?.expired_count || 0) + Number(data?.expiring_count || 0);
+  const categoryStock = (data?.categoryStock || []) as any[];
+  const signalCards = [
+    { key: 'low', value: Number(data?.low_stock_count) || 0, node: (
+      <StatCard key="low" label={tr('Ниже минимума', 'Below minimum')} value={data?.low_stock_count || 0} hint={tr('к пополнению', 'to replenish')} warning={Number(data?.low_stock_count) > 0} onClick={() => onOpenPage?.('replenishment')} />
+    ) },
+    { key: 'in', value: Number(data?.month_received) || 0, node: (
+      <StatCard key="in" label={tr('Приход за месяц', 'Receipts this month')} value={data?.month_received || 0} hint={tr('принято', 'received')} onClick={() => onOpenPage?.('history', { historyType: 'in' })} />
+    ) },
+    { key: 'out', value: Number(data?.month_issued) || 0, node: (
+      <StatCard key="out" label={tr('Расход за месяц', 'Issues this month')} value={data?.month_issued || 0} hint={tr('списано', 'issued')} onClick={() => onOpenPage?.('history', { historyType: 'out' })} />
+    ) },
+    { key: 'projects', value: Number(data?.active_projects) || 0, node: (
+      <StatCard key="projects" label={tr('Активные проекты', 'Active projects')} value={data?.active_projects || 0} hint={tr('черновики и резервы', 'drafts and reserves')} onClick={() => onOpenPage?.('projects')} />
+    ) },
+    { key: 'overdue', value: Number(data?.overdue_projects) || 0, node: (
+      <StatCard key="overdue" label={tr('Просроченные проекты', 'Overdue projects')} value={data?.overdue_projects || 0} hint={tr('срок вышел', 'past due')} warning={Number(data?.overdue_projects) > 0} onClick={() => onOpenPage?.('projects')} />
+    ) },
+    { key: 'shelf', value: shelfLife, node: (
+      <StatCard
+        key="shelf"
+        label={tr('Срок годности', 'Shelf life')}
+        value={shelfLife}
+        hint={`${data?.expired_count || 0} ${tr('просроч.', 'expired')}, ${data?.expiring_count || 0} ${tr('истекает', 'expiring')}`}
+        warning={shelfLife > 0}
+        onClick={() => onOpenPage?.('quality')}
+      />
+    ) },
+    { key: 'move', value: Number(data?.month_moved) || 0, node: (
+      <StatCard key="move" label={tr('Перемещения за месяц', 'Transfers this month')} value={data?.month_moved || 0} hint={tr('перемещено', 'moved')} onClick={() => onOpenPage?.('history', { historyType: 'move' })} />
+    ) },
+    { key: 'docs', value: Number(data?.open_documents) || 0, node: (
+      <StatCard key="docs" label={tr('Черновики документов', 'Draft documents')} value={data?.open_documents || 0} hint={tr('не проведены', 'unposted')} onClick={() => onOpenPage?.('documents')} />
+    ) },
+    { key: 'po', value: Number(data?.open_purchase_orders) || 0, node: (
+      <StatCard key="po" label={tr('Заказы поставщику', 'Purchase orders')} value={data?.open_purchase_orders || 0} hint={tr('в работе', 'in progress')} onClick={() => onOpenPage?.('purchases')} />
+    ) },
+  ].filter((card) => card.value > 0);
 
   function toggle(key: string) {
     setExpanded((current) => ({ ...current, [key]: !current[key] }));
@@ -121,7 +160,7 @@ export default function Dashboard({ refreshToken, session, onCreate, onOpenItem,
       <div>
         <div className="section-label">{role}</div>
         <h1>{hello}, {name}</h1>
-        <p>{tr('Операционная панель · статистика, остатки, пополнение и движение за текущий месяц', 'Operations panel · stats, stock, replenishment and movement for the current month')}</p>
+        <p>{tr('Остатки, движение и риски по складу за текущий месяц', 'Stock, movement, and warehouse risks for this month')}</p>
       </div>
       <div className="table-actions">
         <button className="btn btn-secondary" onClick={() => onOpenPage?.('documents')}>{t('documents')}</button>
@@ -144,32 +183,19 @@ export default function Dashboard({ refreshToken, session, onCreate, onOpenItem,
     </button>
     {expanded.stats && (
       <div className="dashboard-grid dashboard-summary-grid">
-        <StatCard label={t('items')} value={data?.item_count || 0} hint={tr('активных позиций каталога', 'active catalog lines')} onClick={() => onOpenPage?.('items')} />
-        <StatCard label={t('units')} value={data?.total_units || 0} hint={tr('физический запас по складу', 'physical stock in warehouse')} onClick={() => onOpenPage?.('locations')} />
-        <StatCard label={tr('Заполненность', 'Utilization')} value={`${occupancy}%`} hint={fillHint} onClick={() => onOpenPage?.('locations')} />
-        <StatCard label={tr('Ниже минимума', 'Below minimum')} value={data?.low_stock_count || 0} hint={tr('позиций для пополнения', 'lines to replenish')} warning={Number(data?.low_stock_count) > 0} onClick={() => onOpenPage?.('replenishment')} />
-        <StatCard label={tr('Приход за месяц', 'Receipts this month')} value={data?.month_received || 0} hint={tr('единиц принято', 'units received')} onClick={() => onOpenPage?.('history', { historyType: 'in' })} />
-        <StatCard label={tr('Расход за месяц', 'Issues this month')} value={data?.month_issued || 0} hint={tr('единиц списано', 'units issued')} onClick={() => onOpenPage?.('history', { historyType: 'out' })} />
-        <StatCard label={tr('Активные проекты', 'Active projects')} value={data?.active_projects || 0} hint={tr('черновики и резервы', 'drafts and reserves')} onClick={() => onOpenPage?.('projects')} />
-        <StatCard label={tr('Просроченные', 'Overdue')} value={data?.overdue_projects || 0} hint={tr('проектов с истекшим сроком', 'projects past due')} warning={Number(data?.overdue_projects) > 0} onClick={() => onOpenPage?.('projects')} />
-        <StatCard
-          label={tr('Срок годности', 'Shelf life')}
-          value={Number(data?.expired_count || 0) + Number(data?.expiring_count || 0)}
-          hint={`${data?.expired_count || 0} ${tr('просроч.', 'expired')} · ${data?.expiring_count || 0} ${tr('истекает', 'expiring')}`}
-          warning={Number(data?.expired_count || 0) + Number(data?.expiring_count || 0) > 0}
-          onClick={() => onOpenPage?.('quality')}
-        />
-        <StatCard label={tr('Перемещения за месяц', 'Transfers this month')} value={data?.month_moved || 0} hint={tr('единиц перемещено', 'units moved')} onClick={() => onOpenPage?.('history', { historyType: 'move' })} />
-        <StatCard label={tr('Черновики документов', 'Draft documents')} value={data?.open_documents || 0} hint={tr('непроведённых документов', 'unposted documents')} onClick={() => onOpenPage?.('documents')} />
-        <StatCard label={tr('Заказы поставщику', 'Purchase orders')} value={data?.open_purchase_orders || 0} hint={tr('черновики и в работе', 'drafts and in progress')} onClick={() => onOpenPage?.('purchases')} />
+        <StatCard label={t('items')} value={data?.item_count || 0} hint={tr('в каталоге', 'in catalog')} onClick={() => onOpenPage?.('items')} />
+        <StatCard label={tr('Остаток', 'On hand')} value={data?.total_units || 0} hint={tr('по всем ячейкам', 'across all bins')} onClick={() => onOpenPage?.('locations')} />
+        <StatCard label={tr('Заполненность', 'Fill rate')} value={`${occupancy}%`} hint={fillHint} onClick={() => onOpenPage?.('locations')} />
+        {signalCards.map((card) => card.node)}
       </div>
     )}
 
     <div className="dashboard-insights dashboard-ops-grid">
+      {trendHasMotion && (
       <section className="card dashboard-chart">
         <div className="table-header">
           <button type="button" className="dashboard-section-toggle inline" onClick={() => toggle('chart')}>
-            <div><div className="section-label">{tr('Динамика склада', 'Warehouse trend')}</div><h2>{tr('Движение за 14 дней', 'Movement over 14 days')}</h2></div>
+            <div><div className="section-label">{tr('Склад', 'Warehouse')}</div><h2>{tr('Движение за 14 дней', 'Last 14 days')}</h2></div>
             <strong>{expanded.chart ? '▾' : '▸'}</strong>
           </button>
           <div className="chart-legend"><span className="legend-in">{tr('Приход', 'Receipt')}</span><span className="legend-out">{tr('Расход', 'Issue')}</span></div>
@@ -188,15 +214,17 @@ export default function Dashboard({ refreshToken, session, onCreate, onOpenItem,
           </div>
         )}
       </section>
+      )}
 
+      {categoryStock.length > 0 && (
       <section className="card dashboard-categories">
         <button type="button" className="dashboard-section-toggle inline" onClick={() => toggle('categories')}>
-          <div><div className="section-label">{tr('Структура остатков', 'Stock structure')}</div><h2>{tr('По категориям', 'By category')}</h2></div>
+          <div><div className="section-label">{tr('Остатки', 'Stock')}</div><h2>{tr('По категориям', 'By category')}</h2></div>
           <strong>{expanded.categories ? '▾' : '▸'}</strong>
         </button>
         {expanded.categories && (
-          (data?.categoryStock || []).length ? data.categoryStock.map((category: any, index: number) => {
-            const max = Math.max(1, ...data.categoryStock.map((entry: any) => Number(entry.total_units) || 0));
+          categoryStock.map((category: any, index: number) => {
+            const max = Math.max(1, ...categoryStock.map((entry: any) => Number(entry.total_units) || 0));
             return (
               <div className="dashboard-category clickable-row" key={category.name} onClick={() => onOpenPage?.('categories')}>
                 <div>
@@ -208,16 +236,18 @@ export default function Dashboard({ refreshToken, session, onCreate, onOpenItem,
                 <b>{category.total_units}</b>
               </div>
             );
-          }) : <div className="empty"><p>{tr('Добавьте категории и товары.', 'Add categories and items.')}</p></div>
+          })
         )}
       </section>
+      )}
 
+      {Number(data?.low_stock_count) > 0 && (
       <section className="card dashboard-ops-card">
         <div className="table-header">
           <button type="button" className="dashboard-section-toggle inline" onClick={() => toggle('low')}>
             <div>
-              <div className="section-label">{tr('Контроль запасов', 'Stock control')}</div>
-              <h2>{tr('Ниже минимума', 'Below minimum')} · {data?.low_stock_count || 0}</h2>
+              <div className="section-label">{tr('Запасы', 'Stock')}</div>
+              <h2>{tr('Ниже минимума', 'Below minimum')}: {data?.low_stock_count || 0}</h2>
             </div>
             <strong>{expanded.low ? '▾' : '▸'}</strong>
           </button>
@@ -225,28 +255,28 @@ export default function Dashboard({ refreshToken, session, onCreate, onOpenItem,
         </div>
         {expanded.low && (
           <div className="dashboard-ops-body">
-            {(data?.lowStock || []).length
-              ? data.lowStock.slice(0, 8).map((item: any) => (
-                <div className="replenishment-row clickable-row" key={item.id} onClick={() => onOpenItem(item.barcode || String(item.id))}>
-                  <div><strong>{item.name}</strong><small>{item.category || tr('Без категории', 'Uncategorized')}</small></div>
-                  <span>{item.available ?? item.total_qty} {tr('доступно', 'available')}</span>
-                  <b>{tr('мин.', 'min.')} {item.min_stock}</b>
-                  <span className="shortage-value">−{Math.max(0, Number(item.min_stock) - Number(item.available ?? item.total_qty))}</span>
-                </div>
-              ))
-              : <div className="empty"><h3>{tr('Пополнение не требуется', 'No replenishment needed')}</h3><p>{tr('Все товары на уровне минимума или выше.', 'All items are at or above minimum.')}</p></div>}
+            {(data?.lowStock || []).slice(0, 8).map((item: any) => (
+              <div className="replenishment-row clickable-row" key={item.id} onClick={() => onOpenItem(item.barcode || String(item.id))}>
+                <div><strong>{item.name}</strong><small>{item.category || tr('Без категории', 'Uncategorized')}</small></div>
+                <span>{item.available ?? item.total_qty} {tr('доступно', 'available')}</span>
+                <b>{tr('мин.', 'min.')} {item.min_stock}</b>
+                <span className="shortage-value">−{Math.max(0, Number(item.min_stock) - Number(item.available ?? item.total_qty))}</span>
+              </div>
+            ))}
           </div>
         )}
       </section>
+      )}
 
+      {((data?.expiryLots || []).length > 0 || (data?.recent || []).length > 0) && (
       <section className="card dashboard-ops-card">
         <div className="table-header">
           <button type="button" className="dashboard-section-toggle inline" onClick={() => toggle('lots')}>
             <div>
-              <div className="section-label">{tr('Партии и журнал', 'Lots and journal')}</div>
+              <div className="section-label">{tr('Контроль', 'Control')}</div>
               <h2>
-                {tr('Сроки', 'Expiry')} · {(Number(data?.expired_count) || 0) + (Number(data?.expiring_count) || 0)}
-                {' · '}
+                {tr('Сроки', 'Expiry')}: {(Number(data?.expired_count) || 0) + (Number(data?.expiring_count) || 0)}
+                {', '}
                 {tr('операции', 'movements')}
               </h2>
             </div>
@@ -270,7 +300,7 @@ export default function Dashboard({ refreshToken, session, onCreate, onOpenItem,
                   >
                     <div>
                       <strong>{row.item_name}</strong>
-                      <small>{row.lot_no || tr('без №', 'no #')} · {row.location_name}</small>
+                      <small>{row.lot_no || tr('без №', 'no #')}, {row.location_name}</small>
                     </div>
                     <span>{row.on_hand}</span>
                     <b className={row.status === 'expired' ? 'shortage-value' : ''}>
@@ -278,7 +308,7 @@ export default function Dashboard({ refreshToken, session, onCreate, onOpenItem,
                     </b>
                   </div>
                 ))
-                : <div className="empty"><p>{tr('Сроки в норме.', 'Expiry dates OK.')}</p></div>}
+                : <div className="empty"><p>{tr('Сроки в норме', 'Dates are fine')}</p></div>}
             </div>
             <div>
               <div className="section-label" style={{ marginBottom: 6 }}>{tr('Последние операции', 'Recent movements')}</div>
@@ -297,11 +327,12 @@ export default function Dashboard({ refreshToken, session, onCreate, onOpenItem,
                     <b>{entry.type === 'out' ? '−' : entry.type === 'in' ? '+' : ''}{entry.quantity}</b>
                   </div>
                 ))
-                : <div className="empty"><p>{tr('Операций пока нет.', 'No movements yet.')}</p></div>}
+                : <div className="empty"><p>{tr('Операций пока нет', 'No movements yet')}</p></div>}
             </div>
           </div>
         )}
       </section>
+      )}
     </div>
     <PrintJobDialog
       open={printOpen}

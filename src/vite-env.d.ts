@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+/// <reference path="./shared/metrikaApi.d.ts" />
 
 declare module '*.css' {
   const content: { [className: string]: string };

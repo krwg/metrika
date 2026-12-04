@@ -3,6 +3,7 @@ import FloatingWidget from './FloatingWidget';
 import ItemPickerDialog from './ItemPickerDialog';
 import { useCurrency } from '../currency';
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
 
 type Props = {
   refreshToken: number;
@@ -137,7 +138,7 @@ export default function SuppliersPanel({ refreshToken, onChanged, onNotice }: Pr
 
   async function removeSupplier() {
     if (!selectedId || !selected) return;
-    if (!window.confirm(tr(`Удалить поставщика «${selected.name}»?`, `Delete supplier «${selected.name}»?`))) return;
+    if (!(await askConfirm(tr(`Удалить поставщика «${selected.name}»?`, `Delete supplier «${selected.name}»?`)))) return;
     try {
       await (window as any).api.deleteSupplier(selectedId);
       onNotice(tr('Поставщик удалён', 'Supplier deleted'));
@@ -207,7 +208,7 @@ export default function SuppliersPanel({ refreshToken, onChanged, onNotice }: Pr
           <button type="button" className="btn btn-primary" onClick={startCreate}>{tr('Новый', 'New')}</button>
         </div>
         <div className="project-list-tools">
-          <input placeholder={tr('Поиск: название, контакт, ИНН…', 'Search: name, contact, tax ID…')} value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input placeholder={tr('Поиск: название, контакт, ИНН', 'Search: name, contact, tax ID')} value={search} onChange={(e) => setSearch(e.target.value)} />
           <label className="smart-check" style={{ display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
             <input type="checkbox" checked={onlyActive} onChange={(e) => setOnlyActive(e.target.checked)} />
             {tr('Активные', 'Active only')}
@@ -261,7 +262,7 @@ export default function SuppliersPanel({ refreshToken, onChanged, onNotice }: Pr
               <input value={form.contact} onChange={(e) => setForm({ ...form, contact: e.target.value })} placeholder={tr('ФИО / отдел', 'Name / department')} />
             </label>
             <label>{tr('Телефон', 'Phone')}
-              <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+7…" />
+              <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+7" />
             </label>
             <label>Email
               <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="mail@example.com" />
@@ -330,7 +331,7 @@ export default function SuppliersPanel({ refreshToken, onChanged, onNotice }: Pr
                             type="button"
                             className="btn btn-danger"
                             onClick={async () => {
-                              if (!window.confirm(tr(`Убрать «${line.item_name}» из прайса?`, `Remove «${line.item_name}» from price list?`))) return;
+                              if (!(await askConfirm(tr(`Убрать «${line.item_name}» из прайса?`, `Remove «${line.item_name}» from price list?`)))) return;
                               try {
                                 await (window as any).api.deleteSupplierItem(line.id);
                                 setLines((await (window as any).api.getSupplierItems(selectedId)) || []);

@@ -1,7 +1,7 @@
 
 
 
-import { net, Notification } from 'electron';
+import { app, net, Notification } from 'electron';
 import { getDb, getExpiryWarnDays, getReserveStaleDays, listExpiringLots, listHungReserves } from './db';
 import * as registry from './registry';
 
@@ -206,7 +206,7 @@ async function deliverWebhook(rule: any, action: any, text: string, entity?: str
   };
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    'User-Agent': 'Metrika-Automation/0.5',
+    'User-Agent': `Metrika-Automation/${app.getVersion()}`,
     ...(action.headers && typeof action.headers === 'object' ? action.headers : {}),
   };
   if (action.secret) headers['X-Metrika-Secret'] = String(action.secret);

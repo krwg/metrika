@@ -1,4 +1,5 @@
 import { useI18n } from '../../i18n';
+import { askConfirm, askPrompt } from '../../confirm';
 export default function SettingsBackupSection(props: {
   autoBackups: any;
   backup: any;
@@ -93,14 +94,14 @@ export default function SettingsBackupSection(props: {
                   }}
                 >
                   {diagnoseBusy
-                    ? (tr('Проверка…', 'Checking…'))
+                    ? (tr('Проверка', 'Checking'))
                     : (tr('Проверить целостность БД', 'Run integrity check'))}
                 </button>
                 <button
                   className="btn btn-danger"
                   disabled={diagnoseBusy}
                   onClick={async () => {
-                    if (!window.confirm(tr('Пересчитать все остатки из журнала движений? Таблица inventory будет перезаписана суммой ledger. Рекомендуется сделать backup.', 'Rebuild all stock from the ledger? Inventory will be overwritten. Make a backup first.'))) return;
+                    if (!(await askConfirm(tr('Пересчитать все остатки из журнала движений? Таблица inventory будет перезаписана суммой ledger. Рекомендуется сделать backup.', 'Rebuild all stock from the ledger? Inventory will be overwritten. Make a backup first.')))) return;
                     setDiagnoseBusy(true);
                     try {
                       const result = await (window as any).api.rebuildInventoryFromLedger();

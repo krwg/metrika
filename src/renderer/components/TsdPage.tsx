@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
 
 type Props = { refreshToken: number; taskId: number | null; onTask: (id: number | null) => void };
 
@@ -84,8 +85,8 @@ export default function TsdPage({ refreshToken, taskId, onTask }: Props) {
     const totalScanned = rows.reduce((sum, row) => sum + (Number(row.scanned) || 0), 0);
     const totalRequired = rows.reduce((sum, row) => sum + (Number(row.required) || 0), 0);
     if (totalRequired > 0 && totalScanned < totalRequired) {
-      if (!window.confirm(tr('Комплектация неполная. Всё равно отметить как скомплектованную?', 'Picking is incomplete. Mark as picked anyway?'))) return;
-    } else if (!window.confirm(tr('Отметить комплектацию завершённой?', 'Mark picking as complete?'))) return;
+      if (!(await askConfirm(tr('Комплектация неполная. Всё равно отметить как скомплектованную?', 'Picking is incomplete. Mark as picked anyway?')))) return;
+    } else if (!(await askConfirm(tr('Отметить комплектацию завершённой?', 'Mark picking as complete?')))) return;
     try {
       setError('');
       if (selected.status === 'reserved' || selected.status === 'picking') {
@@ -113,13 +114,13 @@ export default function TsdPage({ refreshToken, taskId, onTask }: Props) {
       <>
         <div className="page-header">
           <div>
-            <div className="section-label">{t('tsd')}</div>
-            <h1>{tr('Выберите задание', 'Select a task')}</h1>
-            <p>{tr('Показаны только зарезервированные заказы. Сначала закрепите компоненты в «Проектах».', 'Only reserved work orders are listed. Reserve components in Projects first.')}</p>
+            <div className="section-label">{tr('Склад', 'Warehouse')}</div>
+            <h1>{t('tsd')}</h1>
+            <p>{tr('Зарезервированные заказ-наряды. Резерв — в «Проектах».', 'Reserved work orders. Set the reserve in Projects.')}</p>
             {Number(outbox?.pending) > 0 && (
               <p className="muted" style={{ marginTop: 8 }}>
                 {tr(`Очередь офлайн: ${outbox?.pending}`, `Offline queue: ${outbox?.pending}`)}
-                {' · '}
+                {' — '}
                 <button type="button" className="linkish" disabled={flushBusy} onClick={() => void flushOutbox()}>
                   {tr('Синхронизировать', 'Sync now')}
                 </button>
@@ -128,25 +129,26 @@ export default function TsdPage({ refreshToken, taskId, onTask }: Props) {
           </div>
         </div>
         <section className="card tsd-panel">
-          <div className="project-list-tools">
+          <div className="tsd-toolbar">
             <input
-              placeholder={tr('Номер, изделие…', 'Number, product…')}
+              placeholder={tr('Номер, изделие', 'Number, product')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              aria-label={tr('Поиск задания', 'Search tasks')}
             />
-            <span className="table-caption">{filtered.length} {tr('из', 'of')} {orders.length}</span>
+            <span className="tsd-count">{filtered.length} {tr('из', 'of')} {orders.length}</span>
           </div>
           <div className="tsd-orders">
             {filtered.length === 0 ? (
-              <div className="empty" style={{ gridColumn: '1 / -1' }}>
-                <h3>{tr('Нет заданий для комплектации', 'No picking tasks')}</h3>
-                <p>{tr('Зарезервируйте заказ-наряд в разделе «Проекты» — он появится здесь.', 'Reserve a work order in Projects to see it here.')}</p>
+              <div className="empty tsd-empty">
+                <h3>{tr('Заданий нет', 'No tasks')}</h3>
+                <p>{tr('Зарезервируйте заказ-наряд в «Проектах» — он появится здесь.', 'Reserve a work order in Projects — it shows up here.')}</p>
               </div>
             ) : filtered.map((order) => (
               <button className="tsd-order card" key={order.id} type="button" onClick={() => start(order)}>
                 <strong>{order.order_no || `ЗН-${String(order.id).padStart(4, '0')}`}</strong>
                 <span>{order.target_name || order.name}</span>
-                <small>{tr('Тираж', 'Qty')}: {order.build_quantity} · {tr('Компонентов', 'Lines')}: {order.component_count}</small>
+                <small>{tr('Тираж', 'Qty')}: {order.build_quantity}, {tr('компонентов', 'lines')}: {order.component_count}</small>
                 <span className="type-badge reserve">{STATUS_LABEL[order.status] || order.status}</span>
               </button>
             ))}
@@ -160,9 +162,9 @@ export default function TsdPage({ refreshToken, taskId, onTask }: Props) {
     <>
       <div className="page-header">
         <div>
-          <div className="section-label">{t('tsd')} · {selected.order_no || `ЗН-${String(selected.id).padStart(4, '0')}`}</div>
+          <div className="section-label">{t('tsd')} — {selected.order_no || `ЗН-${String(selected.id).padStart(4, '0')}`}</div>
           <h1>{selected.target_name || selected.name}</h1>
-          <p>{tr('Сканируйте позиции задания. Статус обновляется после каждого скана.', 'Scan task lines. Status updates after each scan.')}</p>
+          <p>{tr('Сканируйте строки задания — статус после каждого скана.', 'Scan task lines — status updates after each scan.')}</p>
         </div>
         <div className="order-actions">
           {Number(outbox?.pending) > 0 && (
@@ -176,9 +178,10 @@ export default function TsdPage({ refreshToken, taskId, onTask }: Props) {
           </button>
         </div>
       </div>
-      <section className="card tsd-panel">
+      <section className="card tsd-panel tsd-panel-task">
+        <div className="tsd-task-body">
         <div className="progress-track"><span style={{ width: `${progress}%` }} /></div>
-        <div className="progress-label">{tr('Прогресс', 'Progress')}: {progress}% · {totalScanned} / {totalRequired} · {STATUS_LABEL[selected.status] || selected.status}</div>
+        <div className="progress-label">{tr('Прогресс', 'Progress')}: {progress}% — {totalScanned} / {totalRequired} — {STATUS_LABEL[selected.status] || selected.status}</div>
         <div className="table-scroll" style={{ marginTop: 16 }}>
           <table>
             <thead>
@@ -195,7 +198,7 @@ export default function TsdPage({ refreshToken, taskId, onTask }: Props) {
                 return (
                   <tr key={row.item_id} className={isDone ? 'row-selected' : ''}>
                     <td><span className={`type-badge ${isDone ? 'in' : 'out'}`}>{isDone ? (tr('Готово', 'Done')) : (tr('Ожидает', 'Pending'))}</span></td>
-                    <td className="strong">{row.print_name || row.name}<div className="subtext mono">{row.barcode || '—'} · {row.sku || t('withoutSku')}</div></td>
+                    <td className="strong">{row.print_name || row.name}<div className="subtext mono">{row.barcode || '—'}, {row.sku || t('withoutSku')}</div></td>
                     <td><strong>{row.scanned} / {row.required}</strong> {row.unit_symbol || 'шт.'}</td>
                   </tr>
                 );
@@ -204,6 +207,7 @@ export default function TsdPage({ refreshToken, taskId, onTask }: Props) {
           </table>
         </div>
         {error && <div className="form-error page-error">{error}</div>}
+        </div>
       </section>
     </>
   );

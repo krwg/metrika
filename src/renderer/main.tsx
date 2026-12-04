@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import { I18nProvider, useI18n } from './i18n';
 import { CurrencyProvider } from './currency';
+import { ConfirmProvider } from './confirm';
 import './App.css';
 
 function ErrorFallbackI18n({ error, onRetry }: { error: Error; onRetry: () => void }) {
@@ -19,7 +20,7 @@ function ErrorFallbackI18n({ error, onRetry }: { error: Error; onRetry: () => vo
     <div className="ui-crash">
       <div className="ui-crash-card" role="alert">
         <div className="ui-crash-mark" aria-hidden="true">M</div>
-        <div className="ui-crash-kicker">METRIKA HOME</div>
+        <div className="ui-crash-kicker">METRIKA</div>
         <h1 className="ui-crash-title">{title}</h1>
         <p className="ui-crash-lead">{detail}</p>
         <pre className="ui-crash-code">{error?.message || String(error)}</pre>
@@ -67,11 +68,13 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <I18nProvider>
-      <ErrorBoundary>
-        <CurrencyProvider>
-          <App />
-        </CurrencyProvider>
-      </ErrorBoundary>
+      <ConfirmProvider>
+        <ErrorBoundary>
+          <CurrencyProvider>
+            <App />
+          </CurrencyProvider>
+        </ErrorBoundary>
+      </ConfirmProvider>
     </I18nProvider>
   </React.StrictMode>
 );

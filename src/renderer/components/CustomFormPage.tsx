@@ -82,7 +82,7 @@ export default function CustomFormPage({ formCode, refreshToken = 0, onNotice }:
   }
 
   if (!form) {
-    return <div className="muted" style={{ padding: 24 }}>{tr('Загрузка…', 'Loading…')}</div>;
+    return <div className="muted" style={{ padding: 24 }}>{tr('Загрузка', 'Loading')}</div>;
   }
 
   return (

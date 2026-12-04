@@ -167,7 +167,7 @@ export default function PrintJobDialog({
             copies: destination === 'printer' ? copies : 1,
           })}
         >
-          {busy ? tr('Печать…', 'Printing…') : destination === 'pdf' ? tr('Сохранить PDF', 'Save PDF') : tr('Печать', 'Print')}
+          {busy ? tr('Печать', 'Printing') : destination === 'pdf' ? tr('Сохранить PDF', 'Save PDF') : tr('Печать', 'Print')}
         </button>
       </div>
     </FloatingWidget>

@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react';
 import { resolvePageTitle, type Page, type WorkspaceTab } from './WorkspaceChrome';
+import PageErrorBoundary from './PageErrorBoundary';
 
 export function makeTab(page: Page, titleOverride?: string, tFn?: (key: string) => string): WorkspaceTab {
   return { id: page, page, title: titleOverride || resolvePageTitle(page, undefined, tFn) };
@@ -9,10 +10,12 @@ export function PagePane({
   active,
   splitRole,
   children,
+  pageId,
 }: {
   active: boolean;
   splitRole?: 'primary' | 'secondary' | null;
   children: ReactNode;
+  pageId?: string;
 }) {
   const roleClass = splitRole === 'primary' ? ' is-split-primary' : splitRole === 'secondary' ? ' is-split-secondary' : '';
   return (
@@ -21,7 +24,9 @@ export function PagePane({
       hidden={!active}
       aria-hidden={!active}
     >
-      {children}
+      <PageErrorBoundary label={pageId || 'page'}>
+        {children}
+      </PageErrorBoundary>
     </div>
   );
 }

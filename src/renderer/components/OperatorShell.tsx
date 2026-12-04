@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
 import ScannerPanel, { ScanMode } from './ScannerPanel';
 import StockOpsPanel from './StockOpsPanel';
 import FloatingWidget from './FloatingWidget';
@@ -264,7 +265,7 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
 
   async function acceptAudit() {
     if (!auditId) return;
-    if (!window.confirm(tr('Принять факт ревизии?', 'Accept stocktake counts?'))) return;
+    if (!(await askConfirm(tr('Принять факт ревизии?', 'Accept stocktake counts?')))) return;
     try {
       await (window as any).api.acceptInventory(auditId);
       setAuditId(null);
@@ -381,7 +382,7 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
           ? (!locationId || !toLocationId)
             ? { label: tr('Укажите ячейки', 'Specify bins'), disabled: true, onClick: () => undefined }
             : transferDraft.length
-              ? { label: transferBusy ? tr('Проведение…', 'Posting…') : tr(`Провести TR · ${transferDraft.length} поз. (${draftQty})`, `Post TR · ${transferDraft.length} lines (${draftQty})`), disabled: transferBusy, onClick: () => void postTransferDraft() }
+              ? { label: transferBusy ? tr('Проведение', 'Posting') : tr(`Провести TR · ${transferDraft.length} поз. (${draftQty})`, `Post TR · ${transferDraft.length} lines (${draftQty})`), disabled: transferBusy, onClick: () => void postTransferDraft() }
               : { label: tr('Сканируйте товары в черновик', 'Scan items into draft'), disabled: false, onClick: () => searchRef.current?.focus() }
           : { label: `${MODE_TITLE[mode]} · ${tr('сканируйте', 'scan')}`, disabled: false, onClick: () => searchRef.current?.focus() };
 
@@ -413,7 +414,7 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
             className="op-pos-search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={tr('Товар, ревизия, расход, списание…', 'Item, stocktake, issue, write-off…')}
+            placeholder={tr('Товар, ревизия, расход, списание', 'Item, stocktake, issue, write-off')}
             aria-label={tr('Поиск товаров и процедур', 'Search items and procedures')}
           />
           {(searchHits.length > 0 || query.trim()) && (

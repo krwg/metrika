@@ -1,4 +1,5 @@
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
 import { useEffect, useMemo, useState } from 'react';
 
 type Column = { key: string; title: string; align?: string; width?: string; enabled?: boolean };
@@ -307,7 +308,7 @@ export default function PrintFormBuilder({ onNotice }: Props) {
 
   async function onDelete() {
     if (!draft || draft.isSystem) return;
-    if (!window.confirm(tr(`Удалить форму «${draft.name}»?`, `Delete form «${draft.name}»?`))) return;
+    if (!(await askConfirm(tr(`Удалить форму «${draft.name}»?`, `Delete form «${draft.name}»?`)))) return;
     setBusy(true);
     try {
       await (window as any).api.deletePrintTemplate(draft.id);
@@ -427,7 +428,7 @@ export default function PrintFormBuilder({ onNotice }: Props) {
           <div className="print-builder-list-head">
             <input
               className="search-input"
-              placeholder={tr('Поиск: М-11, ТОРГ, ИНВ, цена…', 'Search: M-11, TORG, INV, price…')}
+              placeholder={tr('Поиск: М-11, ТОРГ, ИНВ, цена', 'Search: M-11, TORG, INV, price')}
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             />
@@ -605,7 +606,7 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                             }}
                             style={{ maxWidth: 200 }}
                           >
-                            <option value="">{tr('Пресет колонок…', 'Column preset…')}</option>
+                            <option value="">{tr('Пресет колонок', 'Column preset')}</option>
                             {COLUMN_PRESETS.map((p) => (
                               <option key={p.id} value={p.id}>{p.label}</option>
                             ))}
@@ -618,7 +619,7 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                             }}
                             style={{ maxWidth: 180 }}
                           >
-                            <option value="">{tr('+ из каталога…', '+ from catalog…')}</option>
+                            <option value="">{tr('+ из каталога', '+ from catalog')}</option>
                             {COLUMN_KEYS.map((k) => (
                               <option key={k.key} value={k.key}>{k.title} ({k.key})</option>
                             ))}
@@ -719,7 +720,7 @@ export default function PrintFormBuilder({ onNotice }: Props) {
                               e.target.value = '';
                             }}
                           >
-                            <option value="">{tr('Пресет подписей…', 'Sign preset…')}</option>
+                            <option value="">{tr('Пресет подписей', 'Sign preset')}</option>
                             {SIGN_PRESETS.map((p) => (
                               <option key={p.id} value={p.id}>{p.label}</option>
                             ))}

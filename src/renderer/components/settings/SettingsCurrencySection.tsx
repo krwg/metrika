@@ -1,4 +1,5 @@
 import { useI18n } from '../../i18n';
+import ThemedSelect from '../ThemedSelect';
 export default function SettingsCurrencySection(props: {
   currencyCode: any;
   currencySymbol: any;
@@ -24,28 +25,37 @@ export default function SettingsCurrencySection(props: {
             <p className="subtext">{tr('Валюта учёта, максимальные остатки, срок годности партий и политика зависших резервов. Максимум задаётся в карточке товара; пополнение не предлагает сверх лимита.', 'Organization currency, max-stock, lot expiry and hung-reserve policy. Cap is set on the item card; replenishment will not suggest above the limit.')}</p>
             <div className="form-grid">
               <label>{tr('Код валюты', 'Currency code')}
-                <select value={currencyCode} onChange={(event) => {
-                  const code = event.target.value;
-                  setCurrencyCode(code);
-                  const preset = ({ RUB: '₽', USD: '$', EUR: '€', KZT: '₸', BYN: 'Br' } as Record<string, string>)[code];
-                  if (preset) setCurrencySymbol(preset);
-                }}>
-                  <option value="RUB">RUB — рубль</option>
-                  <option value="USD">USD — доллар</option>
-                  <option value="EUR">EUR — евро</option>
-                  <option value="KZT">KZT — тенге</option>
-                  <option value="BYN">BYN — бел. рубль</option>
-                  <option value="OTHER">{tr('Другая', 'Other')}</option>
-                </select>
+                <ThemedSelect
+                  aria-label={tr('Код валюты', 'Currency code')}
+                  value={currencyCode}
+                  onChange={(code) => {
+                    setCurrencyCode(code);
+                    const preset = ({ RUB: '₽', USD: '$', EUR: '€', KZT: '₸', BYN: 'Br' } as Record<string, string>)[code];
+                    if (preset) setCurrencySymbol(preset);
+                  }}
+                  options={[
+                    { value: 'RUB', label: 'RUB — рубль' },
+                    { value: 'USD', label: 'USD — доллар' },
+                    { value: 'EUR', label: 'EUR — евро' },
+                    { value: 'KZT', label: 'KZT — тенге' },
+                    { value: 'BYN', label: 'BYN — бел. рубль' },
+                    { value: 'OTHER', label: tr('Другая', 'Other') },
+                  ]}
+                />
               </label>
               <label>{tr('Символ в интерфейсе', 'Display symbol')}
                 <input value={currencySymbol} onChange={(event) => setCurrencySymbol(event.target.value)} maxLength={4} placeholder="₽" />
               </label>
               <label>{tr('Подсветка сверх максимума', 'Highlight over max')}
-                <select value={warnOverMax} onChange={(event) => setWarnOverMax(event.target.value)}>
-                  <option value="on">{tr('Включена', 'On')}</option>
-                  <option value="off">{tr('Выключена', 'Off')}</option>
-                </select>
+                <ThemedSelect
+                  aria-label={tr('Подсветка сверх максимума', 'Highlight over max')}
+                  value={warnOverMax}
+                  onChange={setWarnOverMax}
+                  options={[
+                    { value: 'on', label: tr('Включена', 'On') },
+                    { value: 'off', label: tr('Выключена', 'Off') },
+                  ]}
+                />
               </label>
               <label>{tr('Предупреждать о сроке, дн.', 'Expiry warn window, days')}
                 <input
@@ -67,10 +77,15 @@ export default function SettingsCurrencySection(props: {
                 />
               </label>
               <label>{tr('Автоснятие зависших резервов', 'Auto-release hung reserves')}
-                <select value={reserveAutoRelease} onChange={(event) => setReserveAutoRelease(event.target.value)}>
-                  <option value="off">{tr('Выкл. (только вручную)', 'Off (manual only)')}</option>
-                  <option value="on">{tr('Вкл. при проверке качества', 'On (during health check)')}</option>
-                </select>
+                <ThemedSelect
+                  aria-label={tr('Автоснятие зависших резервов', 'Auto-release hung reserves')}
+                  value={reserveAutoRelease}
+                  onChange={setReserveAutoRelease}
+                  options={[
+                    { value: 'off', label: tr('Выкл. (только вручную)', 'Off (manual only)') },
+                    { value: 'on', label: tr('Вкл. при проверке качества', 'On (during health check)') },
+                  ]}
+                />
               </label>
             </div>
             <p className="subtext" style={{ marginTop: 8 }}>

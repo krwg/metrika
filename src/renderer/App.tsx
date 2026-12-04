@@ -34,11 +34,8 @@ import EdoPage from './components/EdoPage';
 import CompanyUnfPage from './components/CompanyUnfPage';
 import PartiesPage from './components/PartiesPage';
 import AssetsPage from './components/AssetsPage';
-import ConfiguratorShell from './components/ConfiguratorShell';
-import CrmShell from './components/CrmShell';
-import ClientPortalShell from './components/ClientPortalShell';
 import CustomFormPage, { isCustomFormPage, customFormCodeFromPage } from './components/CustomFormPage';
-import WorkspaceChrome, { PAGE_TITLES, Page } from './components/WorkspaceChrome';
+import WorkspaceChrome, { PAGE_TITLES, Page, resolvePageTitle } from './components/WorkspaceChrome';
 import { makeTab, PagePane, paneRole } from './components/WorkspacePane';
 import BatchCart from './components/BatchCart';
 import LocationDialog from './components/LocationDialog';
@@ -46,21 +43,24 @@ import LocationContentsDialog from './components/LocationContentsDialog';
 import FloatingWidget from './components/FloatingWidget';
 import ItemDialog from './components/ItemDialog';
 import CommandPalette from './components/CommandPalette';
-import { useI18n } from './i18n';
+import { bundledShortVersion, useI18n } from './i18n';
 import { can, canOpenPage, isAdmin, isOperator, isUser } from './permissions';
 import type { ProcedureHit } from './procedureCatalog';
 import { pushRecentProcedure } from './procedureRecents';
 import { fullName } from './userProfile';
 import { notifyCurrencyChanged } from './currency';
+import {
+  ALLOWED_THEMES,
+  isDarkResolved,
+  normalizeThemeId,
+  resolveTheme,
+  THEME_ALIASES,
+  type ThemeId,
+} from './theme';
 
 function looksLikeAppError(message: string) {
   return /не удалось|ошибк|недостаточно|не найден|отклон|нельзя|запрещ|failed|error|invalid|denied/i.test(String(message || ''));
 }
-
-const ALLOWED_THEMES = new Set(['light', 'dark', 'oled', 'aurora', '1c-light', '1c-dark']);
-const THEME_ALIASES: Record<string, string> = {
-  graphite: 'dark',
-};
 
 function parseDetachedPageFromHash(hash: string): Page | null {
   const m = String(hash || '').match(/#detached\/([a-z][a-z0-9_]{0,63})\b/i);
@@ -70,9 +70,6 @@ function parseDetachedPageFromHash(hash: string): Page | null {
 
 export default function App() {
   const hash = typeof window !== 'undefined' ? (window.location.hash || '') : '';
-  if (/#configurator\b/.test(hash)) return <ConfiguratorShell />;
-  if (/#crm\b/.test(hash)) return <CrmShell />;
-  if (/#client\b/.test(hash)) return <ClientPortalShell />;
   const detachedPage = parseDetachedPageFromHash(hash);
   if (detachedPage) return <WorkspaceApp detachedPage={detachedPage} />;
   return <WorkspaceApp />;
@@ -90,6 +87,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
   const [locationDialog, setLocationDialog] = useState<any | null>(null);
   const [inventoryFocus, setInventoryFocus] = useState<'cell' | 'free' | 'ops' | null>(null);
   const [historyFocusType, setHistoryFocusType] = useState<string | null>(null);
+  const [settingsFocusSection, setSettingsFocusSection] = useState<string | null>(null);
   const [purchaseFocusId, setPurchaseFocusId] = useState<number | null>(null);
   const [projectFocusId, setProjectFocusId] = useState<number | null>(null);
   const [inventoryStockKind, setInventoryStockKind] = useState<'writeoff' | 'surplus' | 'regrade' | 'disassemble' | 'assemble' | null>(null);
@@ -104,7 +102,8 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
   const [stocktakeCart, setStocktakeCart] = useState<any[]>([]);
   const pairPendingRef = useRef<{ kind: 'item' | 'location'; value: any } | null>(null);
   const pairQueueRef = useRef<Promise<void>>(Promise.resolve());
-  const [theme, setTheme] = useState('light');
+  const [theme, setTheme] = useState<ThemeId>('dark');
+  const [resolvedTheme, setResolvedTheme] = useState(() => resolveTheme('dark'));
   const [favorites, setFavorites] = useState<Page[]>([]);
   const [recent, setRecent] = useState<Page[]>(['dashboard']);
   const [importTrigger, setImportTrigger] = useState(0);
@@ -117,6 +116,10 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
   const [operatorCabinet, setOperatorCabinet] = useState(false);
   const [splitPage, setSplitPage] = useState<Page | null>(null);
   const [splitRatio, setSplitRatio] = useState(0.55);
+  /** Soft-refresh only active (+ split) panes — inactive tabs keep a frozen token. */
+  const refreshFor = useCallback((pageId: Page) => (
+    page === pageId || splitPage === pageId ? refreshToken : 0
+  ), [page, splitPage, refreshToken]);
   const [appErrors, setAppErrors] = useState<Array<{ id: number; level: 'error' | 'warn'; text: string; at: string }>>([]);
   const appErrorId = useRef(1);
   const setNotice = useCallback((message: string) => {
@@ -127,9 +130,9 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
       ? (/недостаточно|запрещ|denied/i.test(text) ? 'warn' : 'error')
       : 'info';
     setNotifications((current) => pushNotification(current, text, level));
-    if (level === 'error' || level === 'warn') {
-      void (window as any).api?.logClientEvent?.({ level, text }).catch(() => {});
-    }
+    // Mirror every UI notice into the action journal (debug/control), with login from session.
+    const action = level === 'error' ? 'ui.error' : level === 'warn' ? 'ui.warn' : 'ui.notify';
+    void (window as any).api?.logAudit?.(action, text, 'ui', null).catch(() => {});
   }, []);
 
   const clearNotifications = useCallback(() => {
@@ -239,9 +242,9 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
       ? 'tsd' as const
       : null;
 
-  const openPage = useCallback((nextPage: Page, opts?: { historyType?: string; split?: boolean }) => {
+  const openPage = useCallback((nextPage: Page, opts?: { historyType?: string; split?: boolean; settingsSection?: string }) => {
     if (nextPage === 'config') {
-      setNotice(tr('Редактор открывается только из лаунчера — отдельное окно', 'Editor opens only from the launcher — separate window'));
+      setNotice(tr('Раздел недоступен', 'Section unavailable'));
       return;
     }
     if (session && !canOpenPage(session, nextPage)) {
@@ -250,6 +253,10 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
     }
     if (nextPage === 'history' && opts?.historyType) {
       setHistoryFocusType(opts.historyType);
+    }
+    if (nextPage === 'settings' && opts?.settingsSection) {
+      setSettingsFocusSection(opts.settingsSection);
+      try { sessionStorage.setItem('metrika.settings.section', opts.settingsSection); } catch { /* ignore */ }
     }
     if (opts?.split) {
       if (nextPage === page) {
@@ -451,6 +458,32 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
     return () => window.clearTimeout(timer);
   }, [notice, pushAppError]);
 
+  useEffect(() => {
+    const api = (window as any).api;
+    if (!api) return;
+    let lastAvailVersion = '';
+    const offAvail = api.onUpdateAvailable?.((info: { version?: string }) => {
+      const ver = String(info?.version || '').trim();
+      if (!ver || ver === lastAvailVersion) return;
+      lastAvailVersion = ver;
+      setNotice(tr(
+        `Доступна версия ${ver}. Файл → Обновить приложение или Настройки → Обновления.`,
+        `Version ${ver} is available. File → Update application, or Settings → Updates.`,
+      ));
+    });
+    const offDownloaded = api.onUpdateDownloaded?.((info: { version?: string }) => {
+      const ver = String(info?.version || '').trim();
+      setNotice(tr(
+        ver ? `Обновление ${ver} загружено. Установите в Настройки → Обновления.` : 'Обновление загружено. Установите в Настройки → Обновления.',
+        ver ? `Update ${ver} downloaded. Install from Settings → Updates.` : 'Update downloaded. Install from Settings → Updates.',
+      ));
+    });
+    return () => {
+      try { offAvail?.(); } catch { /* ignore */ }
+      try { offDownloaded?.(); } catch { /* ignore */ }
+    };
+  }, [setNotice, tr]);
+
   async function loadWorkspaceState() {
     try {
       const favRaw = await (window as any).api.getSetting('workspace.favorites', '[]');
@@ -482,9 +515,8 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
   }
 
   useEffect(() => {
-    (window as any).api.getSetting('theme', 'light').then((value: string) => {
-      const mapped = THEME_ALIASES[value] || value;
-      const next = ALLOWED_THEMES.has(mapped) ? mapped : '1c-light';
+    (window as any).api.getSetting('theme', 'dark').then((value: string) => {
+      const next = normalizeThemeId(THEME_ALIASES[value] || value);
       setTheme(next);
       if (next !== value) (window as any).api.setSetting('theme', next);
     });
@@ -494,21 +526,33 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
     if (!session) return;
     void loadWorkspaceState();
   }, [session?.organization?.id]);
+
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    document.title = t('appTitle');
-    (window as any).api.setTitleBarTheme?.(theme).catch(() => {});
-  }, [theme, t]);
+    const apply = () => setResolvedTheme(resolveTheme(theme));
+    apply();
+    if (theme !== 'auto') return undefined;
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    if (!mq) return undefined;
+    const onChange = () => apply();
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = resolvedTheme;
+    document.title = session ? t('appTitle') : tr('Вход', 'Sign in');
+    (window as any).api.setTitleBarTheme?.(resolvedTheme).catch(() => {});
+  }, [resolvedTheme, t, tr, session]);
 
   useEffect(() => {
     function onThemeEvent(event: Event) {
-      const next = String((event as CustomEvent).detail || '');
+      const next = normalizeThemeId(String((event as CustomEvent).detail || ''));
       if (ALLOWED_THEMES.has(next)) setTheme(next);
     }
     window.addEventListener('metrika:theme', onThemeEvent as EventListener);
     const off = (window as any).api.onSettingsChanged?.((payload: { key: string; value: string }) => {
       if (payload?.key !== 'theme') return;
-      const mapped = THEME_ALIASES[payload.value] || payload.value;
+      const mapped = normalizeThemeId(THEME_ALIASES[payload.value] || payload.value);
       if (ALLOWED_THEMES.has(mapped)) setTheme(mapped);
     });
     return () => {
@@ -543,7 +587,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
       openPage(proc.page);
       setNotice(`${tr('Процедура', 'Procedure')}: ${proc.name}`);
     }
-  }, [session, openPage, t]);
+  }, [session, openPage, t, tr]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -579,8 +623,6 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
     }, 400);
     return () => window.clearTimeout(timer);
   }, [tabs, activeTabId, session?.organization?.id]);
-
-  const darkThemeSet = new Set(['dark', 'oled', 'aurora', '1c-dark']);
 
   async function openItem(ref: { id?: number; barcode?: string } | string) {
     try {
@@ -627,7 +669,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
     return (
       <div className="app-shell launcher-only">
         <div className="title-bar">
-          <div className="title-bar-title">{t('appTitle')}</div>
+          <div className="title-bar-title">{tr('Вход', 'Sign in')}</div>
           <div className="title-bar-drag"></div>
         </div>
         <LauncherPage onOpened={(next, opts) => {
@@ -676,7 +718,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
           {operatorCabinet ? (
             <CabinetPage
               session={session}
-              refreshToken={refreshToken}
+              refreshToken={refreshFor('cabinet')}
               onNotice={setNotice}
               onSession={setSession}
               onChanged={refresh}
@@ -741,17 +783,6 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
           subtitle={session.organization?.name}
           onOpenCabinet={() => openPage('cabinet')}
           onOpenPage={openPage}
-          onOpenCrm={() => {
-            void (window as any).api.openCrm?.()
-              .then(() => setNotice(tr('Открыто окно CRM', 'CRM window opened')))
-              .catch((e: any) => setNotice(e?.message || tr('Не удалось открыть CRM', 'Could not open CRM')));
-          }}
-          canOpenCrm={isAdmin(session) || can(session, 'company')}
-          onOpenClientPortal={() => {
-            void (window as any).api.openClientPortal?.()
-              .then(() => setNotice(tr('Открыт портал Метрика:Клиент', 'Metrika:Client portal opened')))
-              .catch((e: any) => setNotice(e?.message || tr('Нет привязки к контрагенту', 'No counterparty link')));
-          }}
           onSwitchAccount={() => { void logoutToLauncher(); }}
           onExit={() => { (window as any).api.quitApp?.(); }}
         />
@@ -787,14 +818,8 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
         splitPage={isDetached ? null : splitPage}
         onPickSplit={isDetached ? undefined : (next) => openPage(next, { split: true })}
         onClearSplit={isDetached ? undefined : () => setSplitPage(null)}
-        onOpenCrm={() => {
-          void (window as any).api.openCrm?.()
-            .then(() => setNotice(tr('Открыто окно CRM', 'CRM window opened')))
-            .catch((e: any) => setNotice(e?.message || tr('Не удалось открыть CRM', 'Could not open CRM')));
-        }}
-        canOpenCrm={isAdmin(session) || can(session, 'company')}
       />
-      <div className={`app ${darkThemeSet.has(theme) ? 'dark' : ''}${isDetached ? ' is-detached' : ''}`}>
+      <div className={`app ${isDarkResolved(resolvedTheme) ? 'dark' : ''}${isDetached ? ' is-detached' : ''}`}>
         {!isDetached && (
           <Sidebar page={page} onChange={openPage} open={navOpen} onClose={() => setNavOpen(false)} session={session} />
         )}
@@ -838,11 +863,11 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
           {batchCart.length > 0 && <BatchCart items={batchCart} onChange={setBatchCart} onApplied={() => { setBatchCart([]); setNotice(tr('Пакетный расход применен', 'Batch issue applied')); refresh(); }} />}
 
           {openPages.has('dashboard') && (
-            <PagePane active={page === 'dashboard' || splitPage === 'dashboard'} splitRole={paneRole('dashboard', page, splitPage)}>
-              {isUser(session) ? (
+            <PagePane active={page === 'dashboard' || splitPage === 'dashboard'} splitRole={paneRole('dashboard', page, splitPage)} pageId="dashboard">
+{isUser(session) ? (
                 <UserHome
                   session={session}
-                  refreshToken={refreshToken}
+                  refreshToken={refreshFor('dashboard')}
                   onOpenPage={openPage}
                   onOpenItem={(code) => openItem(code)}
                   onNotice={setNotice}
@@ -850,7 +875,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
                 />
               ) : (
                 <Dashboard
-                  refreshToken={refreshToken}
+                  refreshToken={refreshFor('dashboard')}
                   session={session}
                   onCreate={() => {
                     if (!can(session, 'items_create')) { setNotice(`${tr('Недостаточно прав', 'Insufficient permissions')}: items_create`); return; }
@@ -862,48 +887,55 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
                   onNotice={setNotice}
                 />
               )}
+            
             </PagePane>
           )}
           {openPages.has('items') && (
-            <PagePane active={page === 'items' || splitPage === 'items'} splitRole={paneRole('items', page, splitPage)}>
-              <ItemsTable refreshToken={refreshToken} importTrigger={importTrigger} session={session} onCreate={() => { if (!can(session, 'items_create')) { setNotice(`${tr('Недостаточно прав', 'Insufficient permissions')}: items_create`); return; } setItemDialog({}); }} onEdit={(item) => openItem({ id: item.id, barcode: item.barcode })} onImported={(message) => { setNotice(message); refresh(); }} />
+            <PagePane active={page === 'items' || splitPage === 'items'} splitRole={paneRole('items', page, splitPage)} pageId="items">
+<ItemsTable refreshToken={refreshFor('items')} importTrigger={importTrigger} session={session} onCreate={() => { if (!can(session, 'items_create')) { setNotice(`${tr('Недостаточно прав', 'Insufficient permissions')}: items_create`); return; } setItemDialog({}); }} onEdit={(item) => openItem({ id: item.id, barcode: item.barcode })} onImported={(message) => { setNotice(message); refresh(); }} />
+            
             </PagePane>
           )}
           {openPages.has('categories') && (
-            <PagePane active={page === 'categories' || splitPage === 'categories'} splitRole={paneRole('categories', page, splitPage)}>
-              <CategoriesPage refreshToken={refreshToken} onChanged={refresh} />
+            <PagePane active={page === 'categories' || splitPage === 'categories'} splitRole={paneRole('categories', page, splitPage)} pageId="categories">
+<CategoriesPage refreshToken={refreshFor('categories')} onChanged={refresh} />
+            
             </PagePane>
           )}
           {openPages.has('units') && (
-            <PagePane active={page === 'units' || splitPage === 'units'} splitRole={paneRole('units', page, splitPage)}>
-              <UnitsPage refreshToken={refreshToken} onChanged={refresh} />
+            <PagePane active={page === 'units' || splitPage === 'units'} splitRole={paneRole('units', page, splitPage)} pageId="units">
+<UnitsPage refreshToken={refreshFor('units')} onChanged={refresh} />
+            
             </PagePane>
           )}
           {openPages.has('replenishment') && (
-            <PagePane active={page === 'replenishment' || splitPage === 'replenishment'} splitRole={paneRole('replenishment', page, splitPage)}>
-              <ReplenishmentPage refreshToken={refreshToken} onNotice={setNotice} onOpenItem={(code) => openItem(code)} onChanged={refresh} />
+            <PagePane active={page === 'replenishment' || splitPage === 'replenishment'} splitRole={paneRole('replenishment', page, splitPage)} pageId="replenishment">
+<ReplenishmentPage refreshToken={refreshFor('replenishment')} onNotice={setNotice} onOpenItem={(code) => openItem(code)} onChanged={refresh} />
+            
             </PagePane>
           )}
           {openPages.has('purchases') && (
-            <PagePane active={page === 'purchases' || splitPage === 'purchases'} splitRole={paneRole('purchases', page, splitPage)}>
-              <PurchasesPage
-                refreshToken={refreshToken}
+            <PagePane active={page === 'purchases' || splitPage === 'purchases'} splitRole={paneRole('purchases', page, splitPage)} pageId="purchases">
+<PurchasesPage
+                refreshToken={refreshFor('purchases')}
                 onChanged={refresh}
                 onNotice={setNotice}
                 focusOrderId={purchaseFocusId}
                 onFocusConsumed={() => setPurchaseFocusId(null)}
               />
+            
             </PagePane>
           )}
           {openPages.has('locations') && (
-            <PagePane active={page === 'locations' || splitPage === 'locations'} splitRole={paneRole('locations', page, splitPage)}>
-              <LocationsPage refreshToken={refreshToken} onOpen={(location) => setLocationContents(location)} onChanged={refresh} />
+            <PagePane active={page === 'locations' || splitPage === 'locations'} splitRole={paneRole('locations', page, splitPage)} pageId="locations">
+<LocationsPage refreshToken={refreshFor('locations')} onOpen={(location) => setLocationContents(location)} onChanged={refresh} />
+            
             </PagePane>
           )}
           {openPages.has('inventory') && (
-            <PagePane active={page === 'inventory' || splitPage === 'inventory'} splitRole={paneRole('inventory', page, splitPage)}>
-              <InventoryPage
-                refreshToken={refreshToken}
+            <PagePane active={page === 'inventory' || splitPage === 'inventory'} splitRole={paneRole('inventory', page, splitPage)} pageId="inventory">
+<InventoryPage
+                refreshToken={refreshFor('inventory')}
                 sessionId={inventorySessionId}
                 onSession={setInventorySessionId}
                 onChanged={refresh}
@@ -916,52 +948,59 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
                 onFocusConsumed={() => { setInventoryFocus(null); setInventoryStockKind(null); }}
                 accentedOps={!isAdmin(session)}
               />
+            
             </PagePane>
           )}
           {openPages.has('projects') && (
-            <PagePane active={page === 'projects' || splitPage === 'projects'} splitRole={paneRole('projects', page, splitPage)}>
-              <ProjectsPage
-                refreshToken={refreshToken}
+            <PagePane active={page === 'projects' || splitPage === 'projects'} splitRole={paneRole('projects', page, splitPage)} pageId="projects">
+<ProjectsPage
+                refreshToken={refreshFor('projects')}
                 onChanged={refresh}
                 focusProjectId={projectFocusId}
                 onFocusConsumed={() => setProjectFocusId(null)}
               />
+            
             </PagePane>
           )}
           {openPages.has('reserves') && (
-            <PagePane active={page === 'reserves' || splitPage === 'reserves'} splitRole={paneRole('reserves', page, splitPage)}>
-              <ReservesPage
-                refreshToken={refreshToken}
+            <PagePane active={page === 'reserves' || splitPage === 'reserves'} splitRole={paneRole('reserves', page, splitPage)} pageId="reserves">
+<ReservesPage
+                refreshToken={refreshFor('reserves')}
                 onNotice={setNotice}
                 onChanged={refresh}
                 onOpenPage={(p) => openPage(p)}
               />
+            
             </PagePane>
           )}
           {openPages.has('tsd') && (
-            <PagePane active={page === 'tsd' || splitPage === 'tsd'} splitRole={paneRole('tsd', page, splitPage)}>
-              <TsdPage refreshToken={refreshToken} taskId={taskId} onTask={setTaskId} />
+            <PagePane active={page === 'tsd' || splitPage === 'tsd'} splitRole={paneRole('tsd', page, splitPage)} pageId="tsd">
+<TsdPage refreshToken={refreshFor('tsd')} taskId={taskId} onTask={setTaskId} />
+            
             </PagePane>
           )}
           {openPages.has('abc') && (
-            <PagePane active={page === 'abc' || splitPage === 'abc'} splitRole={paneRole('abc', page, splitPage)}>
-              <AbcPage refreshToken={refreshToken} onOpenItem={(code) => openItem(code)} />
+            <PagePane active={page === 'abc' || splitPage === 'abc'} splitRole={paneRole('abc', page, splitPage)} pageId="abc">
+<AbcPage refreshToken={refreshFor('abc')} onOpenItem={(code) => openItem(code)} />
+            
             </PagePane>
           )}
           {openPages.has('templates') && (
-            <PagePane active={page === 'templates' || splitPage === 'templates'} splitRole={paneRole('templates', page, splitPage)}>
-              <TemplatesPage refreshToken={refreshToken} />
+            <PagePane active={page === 'templates' || splitPage === 'templates'} splitRole={paneRole('templates', page, splitPage)} pageId="templates">
+<TemplatesPage refreshToken={refreshFor('templates')} />
+            
             </PagePane>
           )}
           {openPages.has('quality') && (
-            <PagePane active={page === 'quality' || splitPage === 'quality'} splitRole={paneRole('quality', page, splitPage)}>
-              <QualityPage refreshToken={refreshToken} onOpenItem={(ref) => openItem(ref)} onChanged={refresh} onNotice={setNotice} />
+            <PagePane active={page === 'quality' || splitPage === 'quality'} splitRole={paneRole('quality', page, splitPage)} pageId="quality">
+<QualityPage refreshToken={refreshFor('quality')} onOpenItem={(ref) => openItem(ref)} onChanged={refresh} onNotice={setNotice} />
+            
             </PagePane>
           )}
           {openPages.has('documents') && (
-            <PagePane active={page === 'documents' || splitPage === 'documents'} splitRole={paneRole('documents', page, splitPage)}>
-              <DocumentsPage
-                refreshToken={refreshToken}
+            <PagePane active={page === 'documents' || splitPage === 'documents'} splitRole={paneRole('documents', page, splitPage)} pageId="documents">
+<DocumentsPage
+                refreshToken={refreshFor('documents')}
                 onNotice={setNotice}
                 onOpenPage={(next, opts) => {
                   if (next === 'purchases' && opts?.focusId != null) setPurchaseFocusId(Number(opts.focusId));
@@ -970,73 +1009,92 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
                   openPage(next);
                 }}
               />
+            
             </PagePane>
           )}
           {openPages.has('organizations') && (
-            <PagePane active={page === 'organizations' || splitPage === 'organizations'} splitRole={paneRole('organizations', page, splitPage)}>
-              <OrganizationsPage refreshToken={refreshToken} onNotice={setNotice} onChanged={refresh} />
+            <PagePane active={page === 'organizations' || splitPage === 'organizations'} splitRole={paneRole('organizations', page, splitPage)} pageId="organizations">
+<OrganizationsPage refreshToken={refreshFor('organizations')} onNotice={setNotice} onChanged={refresh} />
+            
             </PagePane>
           )}
           {openPages.has('cabinet') && (
-            <PagePane active={page === 'cabinet' || splitPage === 'cabinet'} splitRole={paneRole('cabinet', page, splitPage)}>
-              <CabinetPage
+            <PagePane active={page === 'cabinet' || splitPage === 'cabinet'} splitRole={paneRole('cabinet', page, splitPage)} pageId="cabinet">
+<CabinetPage
                 session={session}
-                refreshToken={refreshToken}
+                refreshToken={refreshFor('cabinet')}
                 onNotice={setNotice}
                 onSession={setSession}
                 onChanged={refresh}
               />
+            
             </PagePane>
           )}
           {openPages.has('employees') && (
-            <PagePane active={page === 'employees' || splitPage === 'employees'} splitRole={paneRole('employees', page, splitPage)}>
-              <EmployeesPage refreshToken={refreshToken} onNotice={setNotice} onChanged={refresh} session={session} />
+            <PagePane active={page === 'employees' || splitPage === 'employees'} splitRole={paneRole('employees', page, splitPage)} pageId="employees">
+<EmployeesPage refreshToken={refreshFor('employees')} onNotice={setNotice} onChanged={refresh} session={session} />
+            
             </PagePane>
           )}
           {openPages.has('parties') && (
-            <PagePane active={page === 'parties' || splitPage === 'parties'} splitRole={paneRole('parties', page, splitPage)}>
-              <PartiesPage refreshToken={refreshToken} onNotice={setNotice} onChanged={refresh} session={session} />
+            <PagePane active={page === 'parties' || splitPage === 'parties'} splitRole={paneRole('parties', page, splitPage)} pageId="parties">
+<PartiesPage refreshToken={refreshFor('parties')} onNotice={setNotice} onChanged={refresh} session={session} />
+            
             </PagePane>
           )}
           {openPages.has('edo') && (
-            <PagePane active={page === 'edo' || splitPage === 'edo'} splitRole={paneRole('edo', page, splitPage)}>
-              <EdoPage refreshToken={refreshToken} onNotice={setNotice} onChanged={refresh} session={session} />
+            <PagePane active={page === 'edo' || splitPage === 'edo'} splitRole={paneRole('edo', page, splitPage)} pageId="edo">
+<EdoPage refreshToken={refreshFor('edo')} onNotice={setNotice} onChanged={refresh} session={session} />
+            
             </PagePane>
           )}
           {openPages.has('company') && (
-            <PagePane active={page === 'company' || splitPage === 'company'} splitRole={paneRole('company', page, splitPage)}>
-              <CompanyUnfPage refreshToken={refreshToken} onNotice={setNotice} onChanged={refresh} />
+            <PagePane active={page === 'company' || splitPage === 'company'} splitRole={paneRole('company', page, splitPage)} pageId="company">
+<CompanyUnfPage refreshToken={refreshFor('company')} onNotice={setNotice} onChanged={refresh} />
+            
             </PagePane>
           )}
           {openPages.has('assets') && (
-            <PagePane active={page === 'assets' || splitPage === 'assets'} splitRole={paneRole('assets', page, splitPage)}>
-              <AssetsPage refreshToken={refreshToken} onNotice={setNotice} onChanged={refresh} />
+            <PagePane active={page === 'assets' || splitPage === 'assets'} splitRole={paneRole('assets', page, splitPage)} pageId="assets">
+<AssetsPage refreshToken={refreshFor('assets')} onNotice={setNotice} onChanged={refresh} />
+            
             </PagePane>
           )}
           {openPages.has('audit') && (
-            <PagePane active={page === 'audit' || splitPage === 'audit'} splitRole={paneRole('audit', page, splitPage)}>
-              <AuditPage refreshToken={refreshToken} onNotice={setNotice} />
+            <PagePane active={page === 'audit' || splitPage === 'audit'} splitRole={paneRole('audit', page, splitPage)} pageId="audit">
+<AuditPage refreshToken={refreshFor('audit')} onNotice={setNotice} />
+            
             </PagePane>
           )}
           {openPages.has('settings') && (
-            <PagePane active={page === 'settings' || splitPage === 'settings'} splitRole={paneRole('settings', page, splitPage)}>
-              <SettingsPage theme={theme} onTheme={setTheme} onNotice={setNotice} onReload={refresh} />
+            <PagePane active={page === 'settings' || splitPage === 'settings'} splitRole={paneRole('settings', page, splitPage)} pageId="settings">
+<SettingsPage
+                theme={theme}
+                onTheme={setTheme}
+                onNotice={setNotice}
+                onReload={refresh}
+                focusSection={settingsFocusSection}
+                onFocusSectionConsumed={() => setSettingsFocusSection(null)}
+              />
+            
             </PagePane>
           )}
           {openPages.has('history') && (
-            <PagePane active={page === 'history' || splitPage === 'history'} splitRole={paneRole('history', page, splitPage)}>
-              <HistoryPage
-                refreshToken={refreshToken}
+            <PagePane active={page === 'history' || splitPage === 'history'} splitRole={paneRole('history', page, splitPage)} pageId="history">
+<HistoryPage
+                refreshToken={refreshFor('history')}
                 onOpenItem={(code) => openItem(code)}
                 onChanged={refresh}
                 initialType={historyFocusType}
                 onInitialTypeConsumed={() => setHistoryFocusType(null)}
               />
+            
             </PagePane>
           )}
           {openPages.has('info') && (
-            <PagePane active={page === 'info' || splitPage === 'info'} splitRole={paneRole('info', page, splitPage)}>
-              <InfoPage session={session} refreshToken={refreshToken} onOpenPage={(p) => openPage(p as Page)} onRunProcedure={runProcedure} />
+            <PagePane active={page === 'info' || splitPage === 'info'} splitRole={paneRole('info', page, splitPage)} pageId="info">
+<InfoPage session={session} refreshToken={refreshFor('info')} onOpenPage={(p) => openPage(p as Page)} onRunProcedure={runProcedure} />
+            
             </PagePane>
           )}
           {[...openPages].filter((p) => isCustomFormPage(p)).map((customPage) => (
@@ -1047,7 +1105,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
             >
               <CustomFormPage
                 formCode={customFormCodeFromPage(customPage)}
-                refreshToken={refreshToken}
+                refreshToken={refreshFor(customPage as Page)}
                 onNotice={setNotice}
               />
             </PagePane>
@@ -1075,7 +1133,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
             <div className="about-grid">
               <div><span>{tr('Полное имя', 'Full name')}</span><strong>{t('appTitle')}</strong></div>
               <div><span>{tr('Кратко', 'Short')}</span><strong>{t('appNameShort')}</strong></div>
-              <div><span>{tr('Версия', 'Version')}</span><strong>0.5</strong></div>
+              <div><span>{tr('Версия', 'Version')}</span><strong>{bundledShortVersion()}</strong></div>
               <div><span>{tr('Редакция', 'Edition')}</span><strong>{locale === 'en' ? 'Home' : 'Домашняя'}</strong></div>
             </div>
             <div className="modal-actions">
