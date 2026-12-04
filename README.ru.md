@@ -7,7 +7,7 @@
 <p align="center">
   <strong>Складской учёт для Windows.</strong>
   <br />
-  Каталог, хранение, складские операции и сборка в одном настольном приложении.
+  Каталог, хранение, складские операции и сборка — со складским движком на Rust.
 </p>
 
 <p align="center">
@@ -22,6 +22,7 @@
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-555?style=flat-square&labelColor=0078D6&logo=windows&logoColor=white" alt="Windows 10/11" />
   <img src="https://img.shields.io/badge/Electron-31-555?style=flat-square&labelColor=47848F&logo=electron&logoColor=white" alt="Electron" />
   <img src="https://img.shields.io/badge/React-18-555?style=flat-square&labelColor=20232A&logo=react&logoColor=61DAFB" alt="React" />
+  <img src="https://img.shields.io/badge/Rust-stock%20engine-555?style=flat-square&labelColor=DEA584&logo=rust&logoColor=black" alt="Rust" />
   <img src="https://img.shields.io/badge/SQLite-555?style=flat-square&labelColor=003B57&logo=sqlite&logoColor=white" alt="SQLite" />
   <img src="https://img.shields.io/badge/TypeScript-5-555?style=flat-square&labelColor=3178C6&logo=typescript&logoColor=white" alt="TypeScript" />
 </p>
@@ -32,7 +33,7 @@
 
 Metrika — настольное приложение для Windows для учёта физических остатков.
 
-Оно объединяет каталог, адресное хранение, сканирование штрихкодов, складские движения, закупки, сборку и отчёты в одной системе на SQLite.
+Оно объединяет каталог, адресное хранение, сканирование штрихкодов, складские движения, закупки, сборку и отчёты в одной системе на SQLite — горячие пути остатков идут через движок на **Rust** (`metrika-core` / `metrika-napi`) под Electron.
 
 Приложение рассчитано на малые склады, мастерские, лаборатории, кладовые комплектующих и компании, которым нужен структурированный складской учёт без обязательного облачного SaaS.
 
@@ -43,6 +44,7 @@ Metrika — настольное приложение для Windows для уч
 | Принцип | Реализация |
 |:--|:--|
 | Хранение в SQLite | Данные склада лежат в базах SQLite на компьютере установки. |
+| Rust там, где важно | Леджер, перемещения, комплекты, ABC и пополнение предпочитают native-движок. |
 | Единый источник правды | Один ПК — основной носитель данных приложения. |
 | Ориентация на сканер | Штрихкоды закрывают и идентификацию товара, и размещение в ячейке. |
 | Контроль доступа | Организации, роли и права с привязкой к складам. |
@@ -100,9 +102,21 @@ COM-сканеры подключаются через `serialport`. Режим 
 ### Отчёты и аналитика
 
 - Контроль низких остатков.
-- Классификация ABC / XYZ.
+- Классификация ABC / XYZ (горячий путь на Rust).
 - Покрытие запасом.
+- План пополнения по расходу, сроку поставки и страховому запасу (горячий путь на Rust).
 - Сохранённые отчёты.
+
+### Складской движок на Rust
+
+В Metrika 0.6 native-ядро склада написано на **Rust** и подключено к Electron через **N-API** (`crates/metrika-core`, `crates/metrika-napi`):
+
+- Свой доступ к SQLite для мутаций остатков и целостности леджера.
+- Count delta, многострочные перемещения, резерв / списание комплектов, пути с партиями.
+- ABC и пополнение на native-стороне.
+- По умолчанию `core.engine=rust` с автоматическим откатом на TypeScript, если addon недоступен.
+
+Оболочка desktop — **Electron + React**. Производительная складская математика — в Rust; это native-ставка версии 0.6.
 
 ### Организации и доступ
 
@@ -126,9 +140,9 @@ Metrika поддерживает несколько организаций, у �
 
 ## Архитектура
 
-Metrika использует Electron как оболочку, React для интерфейса и SQLite для хранения.
+Metrika использует Electron как оболочку, React для интерфейса, SQLite для хранения и Rust для складского ядра.
 
-Интерфейс, привилегированные операции desktop и доступ к БД разделены.
+Интерфейс, привилегированные операции desktop, native-движок и доступ к БД разделены.
 
 ```mermaid
 flowchart TB
@@ -144,6 +158,7 @@ flowchart TB
         IPC["IPC-обработчики"]
         Registry[("Реестр")]
         DB[("БД организации")]
+        Rust["metrika-napi · Rust stock engine"]
         Scanner["serialport"]
         Printing["bwip-js / печатные формы"]
     end
@@ -152,6 +167,8 @@ flowchart TB
     Bridge --> IPC
     IPC --> Registry
     IPC --> DB
+    IPC --> Rust
+    Rust --> DB
     IPC --> Scanner
     IPC --> Printing
 ```
@@ -205,7 +222,7 @@ sequenceDiagram
 | UI | [React 18](https://react.dev/) + [Vite](https://vitejs.dev/) | Рабочее место, темы, i18n |
 | Язык | [TypeScript 5](https://www.typescriptlang.org/) | Main и renderer |
 | БД | [better-sqlite3](https://github.com/WiseLibs/better-sqlite3) | Каталог, леджер, хранение |
-| Native-движок | Rust + N-API | Движок складских операций |
+| Native stock engine | [Rust](https://www.rust-lang.org/) + N-API (`metrika-core` / `metrika-napi`) | Леджер, перемещения, комплекты, ABC, пополнение |
 | Оборудование | [serialport](https://serialport.io/) | COM-сканеры и весы |
 | Штрихкоды | [bwip-js](https://github.com/metafloor/bwip-js) | Этикетки Code 128 |
 | CSV | [Papa Parse](https://www.papaparse.com/) | Импорт с предпросмотром |

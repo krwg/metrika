@@ -7,7 +7,7 @@
 <p align="center">
   <strong>Inventory management for Windows.</strong>
   <br />
-  Catalog, storage, stock operations and assembly in one desktop app.
+  Catalog, storage, stock operations and assembly — with a Rust stock engine under the hood.
 </p>
 
 <p align="center">
@@ -22,6 +22,7 @@
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-555?style=flat-square&labelColor=0078D6&logo=windows&logoColor=white" alt="Windows 10/11" />
   <img src="https://img.shields.io/badge/Electron-31-555?style=flat-square&labelColor=47848F&logo=electron&logoColor=white" alt="Electron" />
   <img src="https://img.shields.io/badge/React-18-555?style=flat-square&labelColor=20232A&logo=react&logoColor=61DAFB" alt="React" />
+  <img src="https://img.shields.io/badge/Rust-stock%20engine-555?style=flat-square&labelColor=DEA584&logo=rust&logoColor=black" alt="Rust" />
   <img src="https://img.shields.io/badge/SQLite-555?style=flat-square&labelColor=003B57&logo=sqlite&logoColor=white" alt="SQLite" />
   <img src="https://img.shields.io/badge/TypeScript-5-555?style=flat-square&labelColor=3178C6&logo=typescript&logoColor=white" alt="TypeScript" />
 </p>
@@ -32,7 +33,7 @@
 
 Metrika is a Windows desktop application for managing physical inventory.
 
-It brings product data, warehouse locations, barcode scanning, stock movements, purchasing, assembly and reporting into a single system backed by SQLite.
+It brings product data, warehouse locations, barcode scanning, stock movements, purchasing, assembly and reporting into a single system backed by SQLite — with hot stock paths running in a **Rust** engine (`metrika-core` / `metrika-napi`) behind Electron.
 
 The application is intended for small warehouses, workshops, laboratories, component stores and businesses that need structured inventory management without a hosted SaaS platform.
 
@@ -43,6 +44,7 @@ In-app help covers the same topics in more detail: **System → Information** (o
 | Principle | Implementation |
 |:--|:--|
 | SQLite storage | Inventory data is stored in SQLite databases on the host PC. |
+| Rust where it matters | Ledger-critical stock, transfers, kits, ABC and replenishment prefer the native engine. |
 | Single source of truth | One PC acts as the primary host for application data. |
 | Scanner-oriented | Barcode workflows cover both item identification and storage placement. |
 | Controlled access | Organizations, user roles and location-scoped permissions. |
@@ -100,9 +102,21 @@ Serial COM scanners are supported through `serialport`. The scanning workflow ac
 ### Reporting and analytics
 
 - Low-stock monitoring.
-- ABC / XYZ classification.
+- ABC / XYZ classification (Rust hot path).
 - Stock coverage analysis.
+- Replenishment planning from usage, lead time and safety stock (Rust hot path).
 - Saved reports.
+
+### Rust stock engine
+
+Metrika 0.6 ships with a native stock core written in **Rust** and exposed to Electron through **N-API** (`crates/metrika-core`, `crates/metrika-napi`):
+
+- Owned SQLite access for stock mutations and ledger integrity.
+- Count deltas, multi-line transfers, kit reserve / consume, lot-aware paths.
+- ABC and replenishment analytics on the native side.
+- Default `core.engine=rust` with an automatic TypeScript fallback if the addon is unavailable.
+
+The desktop shell remains **Electron + React**. Performance-critical warehouse math lives in Rust — that is the native investment in 0.6.
 
 ### Organizations and access control
 
@@ -146,6 +160,7 @@ flowchart TB
         IPC["IPC handlers"]
         Registry[("Registry DB")]
         DB[("Organization warehouse DB")]
+        Rust["metrika-napi · Rust stock engine"]
         Scanner["serialport"]
         Printing["bwip-js / print forms"]
     end
@@ -154,6 +169,8 @@ flowchart TB
     Bridge --> IPC
     IPC --> Registry
     IPC --> DB
+    IPC --> Rust
+    Rust --> DB
     IPC --> Scanner
     IPC --> Printing
 ```
@@ -209,7 +226,7 @@ Disk encryption is handled at the operating-system level. See [SECURITY.md](SECU
 | UI | [React 18](https://react.dev/) + [Vite](https://vitejs.dev/) | Workspace, themes and localization |
 | Language | [TypeScript 5](https://www.typescriptlang.org/) | Main and renderer processes |
 | Database | [better-sqlite3](https://github.com/WiseLibs/better-sqlite3) | Catalog, ledger and persistent storage |
-| Native engine | Rust + N-API | Stock operation engine |
+| Native stock engine | [Rust](https://www.rust-lang.org/) + N-API (`metrika-core` / `metrika-napi`) | Ledger, transfers, kits, ABC, replenishment |
 | Hardware | [serialport](https://serialport.io/) | COM barcode scanners and scales |
 | Barcode rendering | [bwip-js](https://github.com/metafloor/bwip-js) | Code 128 labels |
 | CSV processing | [Papa Parse](https://www.papaparse.com/) | Import preview and data processing |
