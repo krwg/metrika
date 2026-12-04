@@ -7,9 +7,6 @@ type Props = {
   subtitle?: string;
   onOpenCabinet: () => void;
   onOpenPage: (page: Page) => void;
-  onOpenCrm?: () => void;
-  canOpenCrm?: boolean;
-  onOpenClientPortal?: () => void;
   onSwitchAccount: () => void;
   onExit: () => void;
 };
@@ -19,9 +16,6 @@ export default function AccountMenu({
   subtitle,
   onOpenCabinet,
   onOpenPage,
-  onOpenCrm,
-  canOpenCrm = false,
-  onOpenClientPortal,
   onSwitchAccount,
   onExit,
 }: Props) {
@@ -59,16 +53,6 @@ export default function AccountMenu({
           <button type="button" className="app-menu-item" role="menuitem" onClick={() => { setOpen(false); onOpenPage('cabinet'); }}>
             {tr('Настройка учётной записи', 'Account settings')}
           </button>
-          {canOpenCrm && onOpenCrm && (
-            <button type="button" className="app-menu-item" role="menuitem" onClick={() => { setOpen(false); onOpenCrm(); }}>
-              {tr('Открыть CRM', 'Open CRM')}
-            </button>
-          )}
-          {onOpenClientPortal && (
-            <button type="button" className="app-menu-item" role="menuitem" onClick={() => { setOpen(false); onOpenClientPortal(); }}>
-              {tr('Метрика:Клиент', 'Metrika:Client')}
-            </button>
-          )}
           <button type="button" className="app-menu-item" role="menuitem" onClick={() => { setOpen(false); onOpenPage('company'); }}>
             {tr('Компания (орг. сторона)', 'Company (org side)')}
           </button>

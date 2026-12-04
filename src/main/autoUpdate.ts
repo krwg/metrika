@@ -78,7 +78,7 @@ function ensureConfigured() {
   if (configured) return;
   configured = true;
   autoUpdater.autoDownload = false;
-  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.allowPrerelease = false;
 
   autoUpdater.on('checking-for-update', () => {
@@ -183,6 +183,7 @@ export function quitAndInstallUpdate() {
   if (!app.isPackaged) {
     throw new Error('Updates are available only in the packaged app');
   }
+  // before-quit runs async backup then app.quit(); quitAndInstall follows the same path.
   setImmediate(() => {
     try {
       autoUpdater.quitAndInstall(false, true);

@@ -2,12 +2,42 @@ import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
 import {
   articlesForRole,
+  groupArticlesBySection,
   normalizeKbRole,
+  parseKbBody,
   roleLabelRu,
   type KbRole,
 } from '../knowledgeBase';
-import { getProcedure, procedureDisplayName, type ProcedureHit } from '../procedureCatalog';
+import { getProcedure, type ProcedureHit } from '../procedureCatalog';
 import OnboardingChecklist from './OnboardingChecklist';
+
+function KbBody({ text }: { text: string }) {
+  const blocks = parseKbBody(text);
+  return (
+    <>
+      {blocks.map((block, index) => {
+        const key = `${block.type}-${index}`;
+        if (block.type === 'h2') return <h3 key={key}>{block.text}</h3>;
+        if (block.type === 'h3') return <h4 key={key}>{block.text}</h4>;
+        if (block.type === 'ul') {
+          return (
+            <ul key={key} className="kb-list">
+              {block.items.map((item) => <li key={item}>{item}</li>)}
+            </ul>
+          );
+        }
+        if (block.type === 'ol') {
+          return (
+            <ol key={key} className="kb-steps">
+              {block.items.map((item) => <li key={item}>{item}</li>)}
+            </ol>
+          );
+        }
+        return <p key={key}>{block.text}</p>;
+      })}
+    </>
+  );
+}
 
 type Props = {
   session?: any;
@@ -45,6 +75,10 @@ export default function InfoPage({ session, compact = false, onRunProcedure, onC
   }, [articles, activeId]);
 
   const current = articles.find((a) => a.id === activeId) || articles[0] || null;
+  const grouped = useMemo(
+    () => groupArticlesBySection(articles, locale === 'en' ? 'en' : 'ru'),
+    [articles, locale],
+  );
   const roleName = locale === 'en'
     ? ({ admin: 'Administrator', user: 'User', operator: 'Operator' } as const)[role]
     : roleLabelRu(role);
@@ -65,8 +99,8 @@ export default function InfoPage({ session, compact = false, onRunProcedure, onC
             <h1>{t('info')}</h1>
             <p>
               {tr(
-                `Краткое оглавление · подробная статья по каждому пункту · роль: ${roleName}`,
-                `Short index · full article per topic · role: ${roleName}`,
+                `Полные статьи по складу и операциям (разделы, шаги, сбои). Роль: ${roleName}`,
+                `Full warehouse and operations articles (sections, steps, failures). Role: ${roleName}`,
               )}
             </p>
           </div>
@@ -92,7 +126,7 @@ export default function InfoPage({ session, compact = false, onRunProcedure, onC
           className="kb-search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={tr('Поиск по тезисам и тексту…', 'Search topics and text…')}
+          placeholder={tr('Поиск по тезисам и тексту', 'Search topics and text')}
           aria-label={t('search')}
         />
         <span className="table-caption">{articles.length} {tr('статей', 'articles')}</span>
@@ -100,15 +134,20 @@ export default function InfoPage({ session, compact = false, onRunProcedure, onC
 
       <div className="guide-layout kb-layout kb-layout-split">
         <nav className="guide-nav kb-nav" aria-label={tr('Оглавление', 'Contents')}>
-          {articles.map((article) => (
-            <button
-              key={article.id}
-              type="button"
-              className={current?.id === article.id ? 'is-active' : ''}
-              onClick={() => setActiveId(article.id)}
-            >
-              {article.thesis}
-            </button>
+          {grouped.map((group) => (
+            <div key={group.section} className="kb-nav-group">
+              <div className="kb-nav-group-label">{group.label}</div>
+              {group.articles.map((article) => (
+                <button
+                  key={article.id}
+                  type="button"
+                  className={current?.id === article.id ? 'is-active' : ''}
+                  onClick={() => setActiveId(article.id)}
+                >
+                  {article.thesis}
+                </button>
+              ))}
+            </div>
           ))}
           {articles.length === 0 && (
             <span className="subtext" style={{ padding: '8px 12px' }}>
@@ -124,9 +163,7 @@ export default function InfoPage({ session, compact = false, onRunProcedure, onC
             <article className="kb-article-full">
               <div className="section-label">{current.thesis}</div>
               <h2>{current.title}</h2>
-              {current.body.split(/\n\n+/).map((para) => (
-                <p key={para.slice(0, 48)}>{para}</p>
-              ))}
+              <KbBody text={current.body} />
               {current.steps && current.steps.length > 0 && (
                 <>
                   <h3>{tr('Порядок действий', 'Steps')}</h3>

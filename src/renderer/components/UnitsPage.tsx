@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import FloatingWidget from './FloatingWidget';
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
 
 type UnitForm = {
   name: string;
@@ -57,7 +58,7 @@ export default function UnitsPage({ refreshToken, onChanged }: { refreshToken: n
   }
 
   async function remove(unit: any) {
-    if (!window.confirm(tr(`Удалить единицу «${unit.name} (${unit.symbol})»?`, `Delete unit «${unit.name} (${unit.symbol})»?`))) return;
+    if (!(await askConfirm(tr(`Удалить единицу «${unit.name} (${unit.symbol})»?`, `Delete unit «${unit.name} (${unit.symbol})»?`)))) return;
     try { await (window as any).api.deleteUnit(unit.id); await load(); onChanged(); }
     catch (removeError: any) { setError(removeError?.message || tr('Не удалось удалить единицу', 'Could not delete unit')); }
   }
@@ -73,9 +74,9 @@ export default function UnitsPage({ refreshToken, onChanged }: { refreshToken: n
   return <>
     <div className="page-header">
       <div>
-        <div className="section-label">{tr('Справочники', 'Reference data')}</div>
+        <div className="section-label">{tr('Каталог', 'Catalog')}</div>
         <h1>{t('units')}</h1>
-        <p>{tr('Полное наименование, краткое обозначение, код ОКЕИ, точность и признак базовой единицы.', 'Full name, short symbol, UNECE code, precision and base-unit flag.')}</p>
+        <p>{tr('Название, символ, код ОКЕИ и точность округления', 'Name, symbol, UNECE code, and rounding precision')}</p>
       </div>
       <button className="btn btn-primary" onClick={() => open()}>{tr('Новая единица', 'New unit')}</button>
     </div>
@@ -84,18 +85,19 @@ export default function UnitsPage({ refreshToken, onChanged }: { refreshToken: n
 
     <section className="table-wrap unit-manager">
       <div className="table-header">
-        <div><h2>{tr('Единицы каталога', 'Catalog units')}</h2></div>
-        <span className="table-caption">{visibleUnits.length} {tr('из', 'of')} {units.length}</span>
-      </div>
-
-      <div style={{ padding: '12px 20px 0' }}>
-        <input
-          aria-label={tr('Поиск единиц', 'Search units')}
-          placeholder={tr('Найти по названию, обозначению, коду ОКЕИ или описанию', 'Search by name, symbol, UNECE code or description')}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          style={{ maxWidth: 420 }}
-        />
+        <div>
+          <h2>{tr('Список', 'List')}</h2>
+          <span className="table-caption">{visibleUnits.length} {tr('из', 'of')} {units.length}</span>
+        </div>
+        <div className="table-actions">
+          <input
+            className="search-input"
+            aria-label={tr('Поиск единиц', 'Search units')}
+            placeholder={tr('Название, символ или код', 'Name, symbol, or code')}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
       </div>
 
       {visibleUnits.length ? (
@@ -147,8 +149,8 @@ export default function UnitsPage({ refreshToken, onChanged }: { refreshToken: n
         </div>
       ) : (
         <div className="empty">
-          <h3>{tr('Единиц пока нет', 'No units yet')}</h3>
-          <p>{tr('Добавьте единицы измерения для каталога.', 'Add units of measure for the catalog.')}</p>
+          <h3>{tr('Единиц нет', 'No units')}</h3>
+          <p>{tr('Добавьте единицу измерения для карточек товаров.', 'Add a unit of measure for item cards.')}</p>
         </div>
       )}
     </section>
@@ -163,14 +165,14 @@ export default function UnitsPage({ refreshToken, onChanged }: { refreshToken: n
       >
         <form className="unit-modal" onSubmit={save}>
           <p className="subtext" style={{ marginTop: 0 }}>
-            {tr('Код ОКЕИ используется в печатных формах. Базовая единица — одна на организацию (обычно «шт.»).', 'UNECE code is used on print forms. One base unit per organization (usually pcs).')}
+            {tr('Код ОКЕИ идёт в печатные формы. Базовая единица одна на организацию, обычно «шт.».', 'UNECE code goes on print forms. One base unit per organization, usually pcs.')}
           </p>
           <div className="form-grid">
             <label>{tr('Название', 'Name')}
-              <input autoFocus value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder={tr('Например, Штука', 'e.g. Piece')} />
+              <input autoFocus value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder={tr('Штука', 'Piece')} />
             </label>
-            <label>{tr('Краткое обозначение', 'Short symbol')}
-              <input value={form.symbol} onChange={(event) => setForm({ ...form, symbol: event.target.value })} placeholder={tr('Например, шт.', 'e.g. pcs')} />
+            <label>{tr('Символ', 'Symbol')}
+              <input value={form.symbol} onChange={(event) => setForm({ ...form, symbol: event.target.value })} placeholder={tr('шт.', 'pcs')} />
             </label>
             <label>{tr('Код ОКЕИ', 'UNECE code')}
               <input value={form.code} onChange={(event) => setForm({ ...form, code: event.target.value })} placeholder="796" />
@@ -179,7 +181,7 @@ export default function UnitsPage({ refreshToken, onChanged }: { refreshToken: n
               <input type="number" min="0" max="6" value={form.decimal_places} onChange={(event) => setForm({ ...form, decimal_places: Number(event.target.value) || 0 })} />
             </label>
             <label className="field-wide">{tr('Описание', 'Description')}
-              <textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder={tr('Когда применять эту единицу', 'When to use this unit')} />
+              <textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder={tr('Когда применять', 'When to use')} />
             </label>
             <label className="field-wide" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <input type="checkbox" checked={form.is_base} onChange={(e) => setForm({ ...form, is_base: e.target.checked })} />

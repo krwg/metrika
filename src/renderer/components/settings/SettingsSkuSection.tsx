@@ -1,4 +1,5 @@
 import { useI18n } from '../../i18n';
+import ThemedSelect from '../ThemedSelect';
 export default function SettingsSkuSection(props: {
   locale: any;
   save: any;
@@ -15,25 +16,40 @@ export default function SettingsSkuSection(props: {
     <section className="card settings-card">
             <div className="form-grid">
               <label>{tr('Разрядность номера', 'Number padding')}
-                <select value={skuPad} onChange={(event) => { setSkuPad(event.target.value); save('sku.pad', event.target.value, tr('Разрядность сохранена', 'Padding saved')); }}>
-                  <option value="3">3 (001)</option>
-                  <option value="4">4 (0001)</option>
-                  <option value="5">5 (00001)</option>
-                  <option value="6">6 (000001)</option>
-                </select>
+                <ThemedSelect
+                  aria-label={tr('Разрядность номера', 'Number padding')}
+                  value={skuPad}
+                  onChange={(v) => { setSkuPad(v); save('sku.pad', v, tr('Разрядность сохранена', 'Padding saved')); }}
+                  options={[
+                    { value: '3', label: '3 (001)' },
+                    { value: '4', label: '4 (0001)' },
+                    { value: '5', label: '5 (00001)' },
+                    { value: '6', label: '6 (000001)' },
+                  ]}
+                />
               </label>
               <label>{tr('Разделитель', 'Separator')}
-                <select value={skuSeparator} onChange={(event) => { setSkuSeparator(event.target.value); save('sku.separator', event.target.value, tr('Разделитель сохранён', 'Separator saved')); }}>
-                  <option value="-">{tr('Дефис', 'Hyphen')} (MCU-0001)</option>
-                  <option value="_">{tr('Подчёркивание', 'Underscore')} (MCU_0001)</option>
-                  <option value="">{tr('Без разделителя', 'None')} (MCU0001)</option>
-                </select>
+                <ThemedSelect
+                  aria-label={tr('Разделитель', 'Separator')}
+                  value={skuSeparator}
+                  onChange={(v) => { setSkuSeparator(v); save('sku.separator', v, tr('Разделитель сохранён', 'Separator saved')); }}
+                  options={[
+                    { value: '-', label: `${tr('Дефис', 'Hyphen')} (MCU-0001)` },
+                    { value: '_', label: `${tr('Подчёркивание', 'Underscore')} (MCU_0001)` },
+                    { value: '', label: `${tr('Без разделителя', 'None')} (MCU0001)` },
+                  ]}
+                />
               </label>
               <label>{tr('Приоритет префикса категории', 'Category prefix priority')}
-                <select value={skuUseCategory} onChange={(event) => { setSkuUseCategory(event.target.value); save('sku.useCategoryPrefix', event.target.value, tr('Правило префикса сохранено', 'Prefix rule saved')); }}>
-                  <option value="on">{tr('Сначала префикс категории', 'Category prefix first')}</option>
-                  <option value="off">{tr('Только по названию', 'Name heuristic only')}</option>
-                </select>
+                <ThemedSelect
+                  aria-label={tr('Приоритет префикса категории', 'Category prefix priority')}
+                  value={skuUseCategory}
+                  onChange={(v) => { setSkuUseCategory(v); save('sku.useCategoryPrefix', v, tr('Правило префикса сохранено', 'Prefix rule saved')); }}
+                  options={[
+                    { value: 'on', label: tr('Сначала префикс категории', 'Category prefix first') },
+                    { value: 'off', label: tr('Только по названию', 'Name heuristic only') },
+                  ]}
+                />
               </label>
             </div>
           </section>

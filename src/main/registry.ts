@@ -24,6 +24,19 @@ let session: {
 
   locationScope: number[] | null;
 } | null = null;
+let sessionOpBusy = false;
+
+function withSessionOpLock<T>(fn: () => T): T {
+  if (sessionOpBusy) {
+    throw new Error('Смена организации уже выполняется — подождите');
+  }
+  sessionOpBusy = true;
+  try {
+    return fn();
+  } finally {
+    sessionOpBusy = false;
+  }
+}
 
 function orgsRoot() {
   return path.join(app.getPath('userData'), 'orgs');
@@ -42,6 +55,8 @@ export function initRegistry() {
   registryPath = path.join(app.getPath('userData'), 'metrika-registry.db');
   registry = new Database(registryPath);
   registry.pragma('journal_mode = WAL');
+  registry.pragma('busy_timeout = 5000');
+  registry.pragma('foreign_keys = ON');
   registry.exec(`
     CREATE TABLE IF NOT EXISTS organizations (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -327,7 +342,7 @@ export function logAudit(action: string, opts: {
 }
 
 export function listAudit(organizationId?: number, limit = 200) {
-  const take = Math.min(500, Math.max(1, Number(limit) || 200));
+  const take = Math.min(2000, Math.max(1, Number(limit) || 200));
   if (organizationId) {
     return registry.prepare(
       `SELECT * FROM audit_log WHERE organization_id = ? OR organization_id IS NULL ORDER BY id DESC LIMIT ?`,
@@ -428,42 +443,53 @@ export function createOrganization(data: any) {
   const absolute = warehousePathFor(relative);
   if (fs.existsSync(absolute)) throw new Error('Папка организации уже существует');
   fs.mkdirSync(path.dirname(absolute), { recursive: true });
-  initDatabase(absolute);
-  closeDatabase();
 
-  const create = registry.transaction(() => {
-    const result = registry.prepare(`INSERT INTO organizations (
-      name, code, legal_name, address, legal_address, email, phone, inn, kpp, bank_details, note, db_relative
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-      name,
-      code,
-      String(data.legal_name || '').trim() || null,
-      String(data.address || '').trim() || null,
-      String(data.legal_address || '').trim() || null,
-      String(data.email || '').trim() || null,
-      String(data.phone || '').trim() || null,
-      String(data.inn || '').trim() || null,
-      String(data.kpp || '').trim() || null,
-      String(data.bank_details || '').trim() || null,
-      String(data.note || '').trim() || null,
-      relative,
-    );
-    const orgId = Number(result.lastInsertRowid);
-    registry.prepare(
-      `INSERT INTO users (organization_id, login, display_name, first_name, role, permissions_json, password_hash)
-       VALUES (?, ?, ?, ?, 'admin', ?, ?)`,
-    ).run(
-      orgId,
-      adminLogin,
-      adminDisplay,
-      adminDisplay,
-      JSON.stringify(DEFAULT_ADMIN_PERMS),
-      hashPassword(adminPassword),
-    );
-    return orgId;
-  });
+  try {
+    initDatabase(absolute);
+    closeDatabase();
 
-  return getOrganization(create());
+    const create = registry.transaction(() => {
+      const result = registry.prepare(`INSERT INTO organizations (
+        name, code, legal_name, address, legal_address, email, phone, inn, kpp, bank_details, note, db_relative
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        name,
+        code,
+        String(data.legal_name || '').trim() || null,
+        String(data.address || '').trim() || null,
+        String(data.legal_address || '').trim() || null,
+        String(data.email || '').trim() || null,
+        String(data.phone || '').trim() || null,
+        String(data.inn || '').trim() || null,
+        String(data.kpp || '').trim() || null,
+        String(data.bank_details || '').trim() || null,
+        String(data.note || '').trim() || null,
+        relative,
+      );
+      const orgId = Number(result.lastInsertRowid);
+      registry.prepare(
+        `INSERT INTO users (organization_id, login, display_name, first_name, role, permissions_json, password_hash)
+         VALUES (?, ?, ?, ?, 'admin', ?, ?)`,
+      ).run(
+        orgId,
+        adminLogin,
+        adminDisplay,
+        adminDisplay,
+        JSON.stringify(DEFAULT_ADMIN_PERMS),
+        hashPassword(adminPassword),
+      );
+      return orgId;
+    });
+
+    return getOrganization(create());
+  } catch (error) {
+    try { closeDatabase(); } catch { /* ignore */ }
+    try {
+      if (fs.existsSync(absolute)) fs.rmSync(absolute, { force: true });
+      const dir = path.dirname(absolute);
+      if (fs.existsSync(dir) && fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+    } catch { /* ignore orphan cleanup */ }
+    throw error;
+  }
 }
 
 export function updateOrganization(id: number, data: any) {
@@ -771,75 +797,79 @@ export function getSession() {
 }
 
 export function openSession(organizationId: number, userId: number, password?: string) {
-  const org = getOrganization(organizationId);
-  if (!org || !org.is_active) throw new Error('Организация не найдена');
-  const user = registry.prepare('SELECT * FROM users WHERE id = ? AND organization_id = ? AND is_active = 1').get(userId, organizationId) as any;
-  if (!user) throw new Error('Пользователь не найден');
-  if (user.password_hash) {
-    if (!verifyPassword(String(password || ''), user.password_hash)) {
-      throw new Error('Неверный пароль');
+  return withSessionOpLock(() => {
+    const org = getOrganization(organizationId);
+    if (!org || !org.is_active) throw new Error('Организация не найдена');
+    const user = registry.prepare('SELECT * FROM users WHERE id = ? AND organization_id = ? AND is_active = 1').get(userId, organizationId) as any;
+    if (!user) throw new Error('Пользователь не найден');
+    if (user.password_hash) {
+      if (!verifyPassword(String(password || ''), user.password_hash)) {
+        throw new Error('Неверный пароль');
+      }
     }
-  }
-  const absolute = warehousePathFor(org.db_relative);
-  closeDatabase();
-  if (!fs.existsSync(absolute)) {
-    fs.mkdirSync(path.dirname(absolute), { recursive: true });
-  }
-  initDatabase(absolute);
-  const groups = listGroupsForUser(Number(user.id));
-  const basePerms = parsePerms(user.permissions_json, user.role);
-  const permissions = user.role === 'admin'
-    ? basePerms
-    : applyGroupPerms(basePerms, groups.map((g) => g.permissions_json));
-  session = {
-    organization: org,
-    user: {
-      id: user.id,
-      login: user.login,
-      display_name: user.display_name,
-      first_name: user.first_name || user.display_name || null,
-      last_name: user.last_name || null,
-      middle_name: user.middle_name || null,
-      role: user.role,
-      organization_id: user.organization_id,
-      group_ids: groups.map((g) => Number(g.id)),
-      group_names: groups.map((g) => String(g.name)),
-    },
-    permissions,
-    locationScope: parseLocationScope(user.location_scope_json),
-  };
-  registry.prepare("INSERT INTO registry_meta (key, value) VALUES ('last_org_id', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(org.id));
-  registry.prepare("INSERT INTO registry_meta (key, value) VALUES ('last_user_id', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(user.id));
-  const fioParts = [user.last_name, user.first_name || user.display_name, user.middle_name].filter(Boolean);
-  const who = fioParts.length ? fioParts.join(' ') : (user.display_name || user.login);
-  logAudit('session.open', {
-    organizationId: org.id,
-    userId: user.id,
-    userLogin: user.login,
-    userName: user.display_name,
-    entity: 'session',
-    detail: `Вошёл ${who} (${user.role}) в организацию «${org.name}»`,
+    const absolute = warehousePathFor(org.db_relative);
+    closeDatabase();
+    if (!fs.existsSync(absolute)) {
+      fs.mkdirSync(path.dirname(absolute), { recursive: true });
+    }
+    initDatabase(absolute);
+    const groups = listGroupsForUser(Number(user.id));
+    const basePerms = parsePerms(user.permissions_json, user.role);
+    const permissions = user.role === 'admin'
+      ? basePerms
+      : applyGroupPerms(basePerms, groups.map((g) => g.permissions_json));
+    session = {
+      organization: org,
+      user: {
+        id: user.id,
+        login: user.login,
+        display_name: user.display_name,
+        first_name: user.first_name || user.display_name || null,
+        last_name: user.last_name || null,
+        middle_name: user.middle_name || null,
+        role: user.role,
+        organization_id: user.organization_id,
+        group_ids: groups.map((g) => Number(g.id)),
+        group_names: groups.map((g) => String(g.name)),
+      },
+      permissions,
+      locationScope: parseLocationScope(user.location_scope_json),
+    };
+    registry.prepare("INSERT INTO registry_meta (key, value) VALUES ('last_org_id', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(org.id));
+    registry.prepare("INSERT INTO registry_meta (key, value) VALUES ('last_user_id', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(user.id));
+    const fioParts = [user.last_name, user.first_name || user.display_name, user.middle_name].filter(Boolean);
+    const who = fioParts.length ? fioParts.join(' ') : (user.display_name || user.login);
+    logAudit('session.open', {
+      organizationId: org.id,
+      userId: user.id,
+      userLogin: user.login,
+      userName: user.display_name,
+      entity: 'session',
+      detail: `Вошёл ${who} (${user.role}) в организацию «${org.name}»`,
+    });
+    return session;
   });
-  return session;
 }
 
 export function closeSession() {
-  if (session) {
-    const u = session.user;
-    const fioParts = [u?.last_name, u?.first_name || u?.display_name, u?.middle_name].filter(Boolean);
-    const who = fioParts.length ? fioParts.join(' ') : (u?.display_name || u?.login || 'пользователь');
-    logAudit('session.close', {
-      organizationId: session.organization?.id,
-      userId: session.user?.id,
-      userLogin: session.user?.login,
-      userName: session.user?.display_name,
-      entity: 'session',
-      detail: `Вышел ${who} из организации «${session.organization?.name || '—'}»`,
-    });
-  }
-  closeDatabase();
-  session = null;
-  return true;
+  return withSessionOpLock(() => {
+    if (session) {
+      const u = session.user;
+      const fioParts = [u?.last_name, u?.first_name || u?.display_name, u?.middle_name].filter(Boolean);
+      const who = fioParts.length ? fioParts.join(' ') : (u?.display_name || u?.login || 'пользователь');
+      logAudit('session.close', {
+        organizationId: session.organization?.id,
+        userId: session.user?.id,
+        userLogin: session.user?.login,
+        userName: session.user?.display_name,
+        entity: 'session',
+        detail: `Вышел ${who} из организации «${session.organization?.name || '—'}»`,
+      });
+    }
+    closeDatabase();
+    session = null;
+    return true;
+  });
 }
 
 export function requireSession() {
@@ -900,7 +930,7 @@ export function isOperatorSession() {
 }
 
 export function actorName() {
-  return session?.user?.display_name || 'Локальный оператор';
+  return session?.user?.display_name || 'Оператор';
 }
 
 export function getRegistryDb() {

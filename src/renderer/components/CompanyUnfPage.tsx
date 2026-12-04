@@ -1,4 +1,5 @@
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
 import { useEffect, useState } from 'react';
 import FloatingWidget from './FloatingWidget';
 import EntityCustomFields, { customValuesFromFields } from './EntityCustomFields';
@@ -159,18 +160,13 @@ export default function CompanyUnfPage({ refreshToken, onNotice, onChanged, init
             <div className="section-label">{tr('УНФ · Компания', 'УНФ · Компания')}</div>
             <h1>{tr('Контур компании', 'Контур компании')}</h1>
             <p>
-              Орг. сторона CRM в основном клиенте: контрагенты, договоры, заказы, виды цен и направления.
-              {tr('Клиентская воронка — в отдельном окне CRM.', 'Клиентская воронка — в отдельном окне CRM.')}
-                          </p>
+              {tr(
+                'Контрагенты, договоры, заказы покупателя, виды цен и направления деятельности в рабочем месте Home.',
+                'Counterparties, contracts, sales orders, price types and business directions in the Home workspace.',
+              )}
+            </p>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => void (window as any).api.openCrm?.().catch((e: any) => onNotice(e?.message || 'CRM'))}
-            >
-              {tr('Открыть CRM', 'Open CRM')}
-                          </button>
             <button type="button" className="btn btn-primary" onClick={() => openEdit(tab)}>
               {tab === 'sales' ? tr('Новый заказ', 'Новый заказ') : tab === 'prices' ? tr('Новый вид цен', 'Новый вид цен') : tab === 'directions' ? tr('Новое направление', 'Новое направление') : tab === 'contracts' ? tr('Новый договор', 'Новый договор') : tr('Новый контрагент', 'Новый контрагент')}
             </button>
@@ -221,8 +217,8 @@ export default function CompanyUnfPage({ refreshToken, onNotice, onChanged, init
                       <button
                         type="button"
                         className="btn btn-secondary"
-                        onClick={() => {
-                          if (!window.confirm(tr(`Скрыть «${row.name}» из списка? Карточку можно будет восстановить через БД.`, `Hide «${row.name}» из списка? Карточку можно будет восстановить через БД.`))) return;
+                        onClick={async () => {
+                          if (!(await askConfirm(tr(`Скрыть «${row.name}» из списка? Карточку можно будет восстановить через БД.`, `Hide «${row.name}» из списка? Карточку можно будет восстановить через БД.`)))) return;
                           void (window as any).api.deleteCounterparty(row.id)
                             .then(load)
                             .then(onChanged)
@@ -235,23 +231,15 @@ export default function CompanyUnfPage({ refreshToken, onNotice, onChanged, init
                       <button
                         type="button"
                         className="btn btn-secondary"
-                        onClick={() => {
-                          if (!window.confirm(
-                            tr(`Удалить «${row.name}» навсегда?nn`, `Delete «${row.name}» навсегда?nn`)
-                            + tr('• Диалоги и обращения CRM по этому контрагенту тоже удалятся.n', '• Диалоги и обращения CRM по этому контрагенту тоже удалятся.n')
-                            + tr('• Если есть договоры или заказы покупателя — сначала закройте их.n', '• Если есть договоры или заказы покупателя — сначала закройте их.n')
-                            + tr('• «Скрыть» — безопаснее: карточка просто пропадёт из списка.', '• «Hide» — безопаснее: карточка прqtyо пропадёт из списка.'),
-                          )) return;
+                        onClick={async () => {
+                          if (!(await askConfirm(
+                            tr(`Удалить «${row.name}» навсегда?\n\n`, `Delete «${row.name}» permanently?\n\n`)
+                            + tr('• Если есть договоры или заказы покупателя — сначала закройте их.\n', '• Close any contracts or sales orders first.\n')
+                            + tr('• «Скрыть» — безопаснее: карточка просто пропадёт из списка.', '• “Hide” is safer: the card disappears from the list only.'),
+                          ))) return;
                           void (window as any).api.deleteCounterparty(row.id, { hard: true })
-                            .then((result: any) => {
-                              const crmBits: string[] = [];
-                              if (result?.removed_crm_threads) crmBits.push(tr(`диалогов: ${result.removed_crm_threads}`, `диалогов: ${result.removed_crm_threads}`));
-                              if (result?.removed_crm_cases) crmBits.push(tr(`обращений: ${result.removed_crm_cases}`, `обращений: ${result.removed_crm_cases}`));
-                              onNotice(
-                                crmBits.length
-                                  ? tr(`«${row.name}» удалён вместе с CRM (${crmBits.join(', ')})`, `«${row.name}» удалён вместе с CRM (${crmBits.join(', ')})`)
-                                  : tr(`«${row.name}» удалён`, `«${row.name}» удалён`),
-                              );
+                            .then(() => {
+                              onNotice(tr(`«${row.name}» удалён`, `«${row.name}» deleted`));
                               return load();
                             })
                             .then(onChanged)
@@ -288,8 +276,8 @@ export default function CompanyUnfPage({ refreshToken, onNotice, onChanged, init
                       <button
                         type="button"
                         className="btn btn-secondary"
-                        onClick={() => {
-                          if (!window.confirm(tr(`Удалить договор «${row.number}»?`, `Delete договор «${row.number}»?`))) return;
+                        onClick={async () => {
+                          if (!(await askConfirm(tr(`Удалить договор «${row.number}»?`, `Delete договор «${row.number}»?`)))) return;
                           void (window as any).api.deleteContract(row.id).then(load).then(onChanged);
                         }}
                       >
@@ -322,8 +310,8 @@ export default function CompanyUnfPage({ refreshToken, onNotice, onChanged, init
                       <button
                         type="button"
                         className="btn btn-secondary"
-                        onClick={() => {
-                          if (!window.confirm(tr(`Удалить заказ «${row.order_no}»?`, `Delete заказ «${row.order_no}»?`))) return;
+                        onClick={async () => {
+                          if (!(await askConfirm(tr(`Удалить заказ «${row.order_no}»?`, `Delete заказ «${row.order_no}»?`)))) return;
                           void (window as any).api.deleteSalesOrder(row.id).then(load).then(onChanged);
                         }}
                       >
@@ -353,8 +341,8 @@ export default function CompanyUnfPage({ refreshToken, onNotice, onChanged, init
                     <button
                       type="button"
                       className="btn btn-secondary"
-                      onClick={() => {
-                        if (!window.confirm(tr(`Удалить вид цен «${pt.name}»?`, `Delete вид цен «${pt.name}»?`))) return;
+                      onClick={async () => {
+                        if (!(await askConfirm(tr(`Удалить вид цен «${pt.name}»?`, `Delete вид цен «${pt.name}»?`)))) return;
                         void (window as any).api.deletePriceType(pt.id).then(load).then(onChanged);
                       }}
                     >
@@ -385,8 +373,8 @@ export default function CompanyUnfPage({ refreshToken, onNotice, onChanged, init
                         <button
                           type="button"
                           className="btn btn-secondary"
-                          onClick={() => {
-                            const val = window.prompt(tr('Цена:', 'Цена:'), String(row.price ?? 0));
+                          onClick={async () => {
+                            const val = await askPrompt(tr('Цена:', 'Price:'), { defaultValue: String(row.price ?? 0) });
                             if (val == null || !priceTypeFilter) return;
                             void (window as any).api.setItemPrice(row.item_id, priceTypeFilter, Number(val))
                               .then(() => (window as any).api.listItemPrices(priceTypeFilter))
@@ -423,8 +411,8 @@ export default function CompanyUnfPage({ refreshToken, onNotice, onChanged, init
                       <button
                         type="button"
                         className="btn btn-secondary"
-                        onClick={() => {
-                          if (!window.confirm(tr(`Удалить направление «${row.name}»?`, `Delete направление «${row.name}»?`))) return;
+                        onClick={async () => {
+                          if (!(await askConfirm(tr(`Удалить направление «${row.name}»?`, `Delete направление «${row.name}»?`)))) return;
                           void (window as any).api.deleteDirection(row.id).then(load).then(onChanged);
                         }}
                       >

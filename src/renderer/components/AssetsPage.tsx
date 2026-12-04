@@ -1,4 +1,5 @@
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
 import { useEffect, useState } from 'react';
 import FloatingWidget from './FloatingWidget';
 
@@ -147,7 +148,7 @@ export default function AssetsPage({ refreshToken, onNotice, onChanged }: Props)
   }
 
   async function remove(row: any) {
-    if (!window.confirm(tr(`Скрыть карточку «${row.inventory_no} · ${row.name}»?`, `Hide карточку «${row.inventory_no} · ${row.name}»?`))) return;
+    if (!(await askConfirm(tr(`Скрыть карточку «${row.inventory_no} · ${row.name}»?`, `Hide карточку «${row.inventory_no} · ${row.name}»?`)))) return;
     try {
       await (window as any).api.deleteAsset(row.id);
       if (detail?.id === row.id) setDetail(null);
@@ -198,7 +199,7 @@ export default function AssetsPage({ refreshToken, onNotice, onChanged }: Props)
   }
 
   async function removeMaint(id: number) {
-    if (!window.confirm(tr('Удалить запись ТО?', 'Delete запись ТО?'))) return;
+    if (!(await askConfirm(tr('Удалить запись ТО?', 'Delete запись ТО?')))) return;
     try {
       const full = await (window as any).api.deleteAssetMaintenance(id);
       setDetail(full);
@@ -241,7 +242,7 @@ export default function AssetsPage({ refreshToken, onNotice, onChanged }: Props)
         </div>
         <div style={{ padding: '12px 20px 0', display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
           <input
-            placeholder={tr('Поиск: инв. №, название, S/N, модель…', 'Search: инв. №, название, S/N, модель…')}
+            placeholder={tr('Поиск: инв. №, название, S/N, модель', 'Search: инв. №, название, S/N, модель')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             style={{ maxWidth: 360 }}
@@ -302,7 +303,7 @@ export default function AssetsPage({ refreshToken, onNotice, onChanged }: Props)
             {error && <div className="form-error span-2">{error}</div>}
             <label>{tr('Инв. №', 'Инв. №')}<input value={form.inventory_no} onChange={(e) => setForm({ ...form, inventory_no: e.target.value })} placeholder={tr('авто, если пусто', 'авто, если empty')} /></label>
             <label>{tr('Наименование', 'Наименование')}<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></label>
-            <label>{tr('Категория', 'Category')}<input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder={tr('ПК, станок…', 'ПК, станок…')} /></label>
+            <label>{tr('Категория', 'Category')}<input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder={tr('ПК, станок', 'ПК, станок')} /></label>
             <label>{tr('Статус', 'Status')}<select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
                 {meta.statuses.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
               </select>

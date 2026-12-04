@@ -1,298 +1,408 @@
 <p align="center">
-  🇺🇸 English · <a href="README.ru.md">🇷🇺 Русский</a>
+  <img src="docs/assets/readme/logo.png" width="88" height="88" alt="Metrika" />
+</p>
+
+<h1 align="center">Metrika</h1>
+
+<p align="center">
+  <strong>Inventory management for Windows.</strong>
+  <br />
+  Catalog, storage, stock operations and assembly in one desktop app.
 </p>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/wordmark-dark.svg" />
-    <img src="docs/assets/readme/wordmark.svg" alt="Metrika Home" width="480" />
-  </picture>
+  <a href="README.ru.md">🇷🇺 Русский</a> ·
+  <a href="https://github.com/krwg/metrika/releases">Download</a> ·
+  <a href="docs/USER_GUIDE.md">Documentation</a>
 </p>
 
 <p align="center">
-  <strong>Local warehouse inventory for Windows</strong><br />
-  Catalog · barcodes · bin locations · assembly · analytics<br />
-  No cloud account. Empty on first launch. Your data stays on your PC.
+  <img src="https://img.shields.io/badge/license-GPL--3.0-555?style=flat-square&labelColor=2F6FED" alt="GPL-3.0" />
+  <img src="https://img.shields.io/badge/version-0.6.0-555?style=flat-square&labelColor=0B57D0" alt="Version 0.6.0" />
+  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-555?style=flat-square&labelColor=0078D6&logo=windows&logoColor=white" alt="Windows 10/11" />
+  <img src="https://img.shields.io/badge/Electron-31-555?style=flat-square&labelColor=47848F&logo=electron&logoColor=white" alt="Electron" />
+  <img src="https://img.shields.io/badge/React-18-555?style=flat-square&labelColor=20232A&logo=react&logoColor=61DAFB" alt="React" />
+  <img src="https://img.shields.io/badge/SQLite-555?style=flat-square&labelColor=003B57&logo=sqlite&logoColor=white" alt="SQLite" />
+  <img src="https://img.shields.io/badge/TypeScript-5-555?style=flat-square&labelColor=3178C6&logo=typescript&logoColor=white" alt="TypeScript" />
 </p>
 
-<p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-555.svg?style=flat-square&amp;labelColor=2F6FED" alt="License GPL-3.0" /></a>
-  <a href="package.json"><img src="https://img.shields.io/badge/version-0.5.0-555.svg?style=flat-square&amp;labelColor=0B57D0" alt="Version 0.5.0" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-555.svg?style=flat-square&amp;labelColor=0078D6&amp;logo=windows&amp;logoColor=white" alt="Windows" />
-  <img src="https://img.shields.io/badge/offline--first-yes-555.svg?style=flat-square&amp;labelColor=188038" alt="Offline-first" />
-  <img src="https://img.shields.io/badge/Electron-31-555.svg?style=flat-square&amp;labelColor=47848F&amp;logo=electron&amp;logoColor=white" alt="Electron" />
-  <img src="https://img.shields.io/badge/React-18-555.svg?style=flat-square&amp;labelColor=20232A&amp;logo=react&amp;logoColor=61DAFB" alt="React" />
-  <img src="https://img.shields.io/badge/SQLite-local-555.svg?style=flat-square&amp;labelColor=003B57&amp;logo=sqlite&amp;logoColor=white" alt="SQLite" />
-  <img src="https://img.shields.io/badge/TypeScript-5-555.svg?style=flat-square&amp;labelColor=3178C6&amp;logo=typescript&amp;logoColor=white" alt="TypeScript" />
-</p>
-
-<p align="center">
-  <a href="https://krwg.github.io/metrika/demo/"><strong> Play demo</strong></a> ·
-  <a href="https://github.com/krwg/metrika/releases/tag/v0.5.0"><strong>Download Windows installer</strong></a> ·
-  <a href="#getting-started">Getting started</a> ·
-  <a href="docs/USER_GUIDE.md">User guide</a> ·
-  <a href="docs/ARCHITECTURE.md">Architecture</a>
-</p>
-
-<p align="center">
-  <img src="docs/assets/readme/divider.svg" alt="" width="520" />
-</p>
+---
 
 ## Overview
 
-**Metrika Home** is a desktop inventory system for workshops, labs, small warehouses, and home component stores. It connects catalog, barcode scanning, bin maps, stock moves, stocktakes, assembly projects, replenishment, and analytics in one **local SQLite database**.
+Metrika is a Windows desktop application for managing physical inventory.
 
-**0.5 Home** is the local-first product line: daily work does not require a server or cloud login. An optional extended contour (organizations, documents, CRM, internal EDO) runs on the same machine — not as a hosted SaaS.
+It brings product data, warehouse locations, barcode scanning, stock movements, purchasing, assembly and reporting into a single system backed by SQLite.
 
-| Designed for | Not designed as |
-| --- | --- |
-| One PC as the source of truth | Mandatory cloud SaaS |
-| Scanner-first stock placement | Replacement for certified EDO / УКЭП operators |
-| Small teams and personal shops | Multi-site ERP without your own server |
+The application is intended for small warehouses, workshops, laboratories, component stores and businesses that need structured inventory management without a hosted SaaS platform.
 
-### What’s new in the public Home [0.5] installer
+In-app help covers the same topics in more detail: **System → Information** (operators: **Help** in the workstation header).
 
-- **Fresh install = empty launcher** — no demo org, no seeded users, no default password  
-- **You create the first administrator** when you add an organization (name, login, password)  
-- **New app icon** wired into shortcut, taskbar, tray, and installer  
-- **Installer branding** — product **Metrika**, artifact `Metrika-Setup-0.5.0.exe`, install folder without Cyrillic path names  
+### Design principles
+
+| Principle | Implementation |
+|:--|:--|
+| SQLite storage | Inventory data is stored in SQLite databases on the host PC. |
+| Single source of truth | One PC acts as the primary host for application data. |
+| Scanner-oriented | Barcode workflows cover both item identification and storage placement. |
+| Controlled access | Organizations, user roles and location-scoped permissions. |
+| Extensible | Optional integrations and automation can run on the same host. |
+
+### Scope
+
+Metrika is designed around warehouse inventory operations, not as a replacement for every business system.
+
+| Within scope | Outside scope |
+|:--|:--|
+| Single-PC inventory management | Mandatory cloud infrastructure |
+| Small teams and independent operators | Multi-site ERP without a dedicated server |
+| Internal document workflows | Certified EDO or УКЭП operator services |
+| Barcode-based warehouse operations | External regulatory certification |
 
 ## Features
 
-### Core warehouse (implemented)
+### Inventory and catalog
 
-| Area | Capabilities |
-| --- | --- |
-| **Catalog** | Multiple barcodes per item, SKUs, nested categories with colors, min/max stock, custom fields, variants, kits |
-| **Search** | Prefixes: `#` barcode, `@` name, `!` category, `=` bin, `<` qty below N |
-| **Storage** | Warehouse → sub-location → bin map, zones, capacity |
-| **Operations** | Receive, issue, transfer, batch acts, ledger history |
-| **Scanner** | COM via `serialport`; “item + bin (+1)” in any scan order |
-| **Stocktake** | Walk bins, compare fact vs book, correct variances |
-| **Assembly** | BOM, run size, cell reserves, TSD picks, kit consume |
-| **Purchasing** | Suppliers, POs, partial receipts, shipment tracking |
-| **Import** | CSV with preview; existing barcodes are skipped |
-| **Print** | Code 128 labels (`bwip-js`), printable forms, ZPL option |
-| **Replenishment** | 90-day usage, lead time, safety stock → CSV plan |
-| **Analytics** | Low stock, ABC / XYZ, coverage, saved reports |
-| **Backup** | Full DB export/import with safety copy before replace |
+| Module | Functionality |
+|:--|:--|
+| Catalog | SKUs, multiple barcodes per item, nested categories, custom fields, variants and kits |
+| Search | Prefix-based search by barcode, name, category, storage bin and low-stock quantity |
+| Storage | Warehouses, sub-locations, bin maps, zones and capacity limits |
+| Stock movements | Receiving, issuing, transfers, batch acts and transaction history |
+| Stocktake | Bin-by-bin counting, comparison against recorded balances and variance correction |
+| Import | CSV import with preview; existing barcodes are skipped |
+| Printing | Code 128 labels, printable forms and optional ZPL output |
+| Backup | Full database export and import with a safety copy before replacement |
 
-### Extended local contour (0.5)
+### Warehouse automation
 
-Available in the same desktop build, still local:
+**Barcode scanning**
 
-- Organizations, users, roles, and location-scoped permissions  
-- Document journal (draft → posted → cancelled)  
-- CRM / client portal windows (local transport; remote HTTP is optional and machine-bound)  
-- Internal EDO journal and operator packages — **not** a substitute for an external УКЭП operator  
-- MIAPI / webhooks / automation rules for integrations on your host  
+Serial COM scanners are supported through `serialport`. The scanning workflow accepts item and bin barcodes in either order, allowing an operator to register an item at a storage location with a single quantity adjustment.
 
-<details>
-<summary>Honest product boundaries</summary>
+**Assembly and production**
 
-- Offline-first daily mode needs no account.  
-- Opening local API ports (MIAPI, CRM remote) is under your control on that PC.  
-- Disk encryption (BitLocker and similar) remains an OS concern — see [SECURITY.md](SECURITY.md).
+- Bill of Materials (BOM).
+- Configurable production run sizes.
+- Cell-based material reservations.
+- TSD-based picking.
+- Component consumption and kit completion.
 
-</details>
+**Purchasing and replenishment**
 
-## Product previews
+- Supplier directory.
+- Purchase orders.
+- Partial receipts.
+- Shipment tracking.
+- Replenishment calculations based on 90-day usage, lead time and safety stock.
+- Exportable purchasing plans.
 
-UI-faithful previews of the workspace (illustrative; labels match the Russian UI defaults).
+### Reporting and analytics
 
-<table>
-  <tr>
-    <td width="50%">
-      <img src="docs/assets/readme/preview-overview.svg" alt="Overview workspace with KPIs and stock operations" />
-      <p align="center"><sub>Overview — KPIs and stock operations</sub></p>
-    </td>
-    <td width="50%">
-      <img src="docs/assets/readme/preview-locations.svg" alt="Address storage map with bins and zones" />
-      <p align="center"><sub>Storage — warehouse → bins with capacity cues</sub></p>
-    </td>
-  </tr>
-  <tr>
-    <td colspan="2">
-      <p align="center">
-        <img src="docs/assets/readme/preview-assembly.svg" alt="Assembly project BOM and reserve statuses" width="720" />
-      </p>
-      <p align="center"><sub>Projects — BOM, availability, and reserve workflow</sub></p>
-    </td>
-  </tr>
-</table>
+- Low-stock monitoring.
+- ABC / XYZ classification.
+- Stock coverage analysis.
+- Saved reports.
 
-> **Try in the browser:** [Online demo](https://krwg.github.io/metrika/demo/) (catalog · bins · scan-to-place preview).  
-> Full product: Windows installer from [Releases](https://github.com/krwg/metrika/releases/tag/v0.5.0).
+### Organizations and access control
+
+Metrika supports multiple organizations, each with its own users, roles and location-scoped permissions.
+
+The document journal follows a controlled lifecycle:
+
+`Draft → Posted → Cancelled`
+
+An internal EDO journal and operator packages are available for internal document workflows. These do not replace an external certified EDO or УКЭП operator.
+
+### Search syntax
+
+Search supports explicit prefixes for common warehouse queries.
+
+| Prefix | Search target |
+|:--:|:--|
+| `#` | Barcode |
+| `@` | Item name |
+| `!` | Category |
+| `=` | Storage bin |
+| `<` | Quantity below a specified value |
 
 ## Architecture
 
+Metrika uses Electron as its desktop runtime, React for the renderer and SQLite for persistent storage.
+
+The application separates the user interface, privileged desktop operations and database access.
+
 ```mermaid
 flowchart TB
-  subgraph Renderer["Renderer — React + Vite"]
-    UI[Workspace pages]
-    CRM[CRM / Client / Config windows]
-  end
+    subgraph Renderer["Renderer · React + Vite"]
+        UI["Workspace pages"]
+    end
 
-  subgraph Preload["Preload"]
-    Bridge["contextBridge API"]
-  end
+    subgraph Preload["Preload"]
+        Bridge["contextBridge API"]
+    end
 
-  subgraph Main["Electron main"]
-    IPC[IPC handlers]
-    Reg[("registry · metrika-registry.db")]
-    DB[("org warehouse · SQLite")]
-    COM[serialport scanner]
-    Print[bwip-js / print forms]
-    Ext[MIAPI · CRM remote · automation]
-  end
+    subgraph Main["Electron main process"]
+        IPC["IPC handlers"]
+        Registry[("Registry DB")]
+        DB[("Organization warehouse DB")]
+        Scanner["serialport"]
+        Printing["bwip-js / print forms"]
+    end
 
-  UI --> Bridge
-  CRM --> Bridge
-  Bridge --> IPC
-  IPC --> Reg
-  IPC --> DB
-  IPC --> COM
-  IPC --> Print
-  IPC --> Ext
+    UI --> Bridge
+    Bridge --> IPC
+    IPC --> Registry
+    IPC --> DB
+    IPC --> Scanner
+    IPC --> Printing
 ```
+
+### Data organization
+
+Application data is stored under:
+
+```text
+%APPDATA%\metrika\
+```
+
+The directory contains the application registry and separate warehouse databases for individual organizations.
+
+A fresh installation starts with an empty organization list. No demo organization, pre-seeded users or default administrator credentials are created.
+
+### Operational flow
+
+The following sequence illustrates a typical warehouse workflow, from barcode-based placement to assembly.
 
 ```mermaid
 sequenceDiagram
-  participant Op as Operator
-  participant UI as Metrika UI
-  participant Main as Electron main
-  participant DB as SQLite
+    participant Operator
+    participant UI as Metrika
+    participant Main as Electron main
+    participant DB as SQLite
 
-  Op->>UI: Scan item + bin barcodes
-  UI->>Main: IPC stock adjust (+1)
-  Main->>DB: Write ledger + balance
-  Op->>UI: Create assembly order
-  UI->>Main: Reserve BOM qty by cell
-  Main->>DB: Reserve register
-  Op->>UI: TSD pick / consume kit
-  Main->>DB: Consume + project status
+    Operator->>UI: Scan item and bin barcodes
+    UI->>Main: IPC stock adjustment (+1)
+    Main->>DB: Update ledger and balance
+
+    Operator->>UI: Create assembly order
+    UI->>Main: Reserve BOM quantities by cell
+    Main->>DB: Update reservation register
+
+    Operator->>UI: Pick components / consume kit
+    Main->>DB: Record consumption and project status
 ```
 
-Default data path on Windows: `%APPDATA%\metrika\`  
-(registry + per-organization warehouse databases). A fresh install starts with an **empty** organization list.
+### Deployment
+
+Metrika does not require an account or a hosted backend for daily operation.
+
+Optional API ports and integrations remain under the control of the host machine.
+
+Disk encryption is handled at the operating-system level. See [SECURITY.md](SECURITY.md) for security considerations.
 
 ## Technology stack
 
-| Role | Technology | Docs |
-| --- | --- | --- |
-| Desktop shell | [Electron](https://www.electronjs.org/) 31 | App windows, NSIS packaging |
-| UI | [React](https://react.dev/) 18 + [Vite](https://vitejs.dev/) | Workspace, themes, i18n RU/EN |
-| Language | [TypeScript](https://www.typescriptlang.org/) 5 | Main + renderer |
-| Data | [better-sqlite3](https://github.com/WiseLibs/better-sqlite3) | Local ledger & catalog |
-| Devices | [serialport](https://serialport.io/) | COM barcode scanners / scales |
-| Barcodes | [bwip-js](https://github.com/metafloor/bwip-js) | Code 128 label rendering |
-| CSV | [Papa Parse](https://www.papaparse.com/) | Import preview & write |
+| Layer | Technology | Responsibility |
+|:--|:--|:--|
+| Desktop runtime | [Electron 31](https://www.electronjs.org/) | Application windows and Windows packaging |
+| UI | [React 18](https://react.dev/) + [Vite](https://vitejs.dev/) | Workspace, themes and localization |
+| Language | [TypeScript 5](https://www.typescriptlang.org/) | Main and renderer processes |
+| Database | [better-sqlite3](https://github.com/WiseLibs/better-sqlite3) | Catalog, ledger and persistent storage |
+| Native engine | Rust + N-API | Stock operation engine |
+| Hardware | [serialport](https://serialport.io/) | COM barcode scanners and scales |
+| Barcode rendering | [bwip-js](https://github.com/metafloor/bwip-js) | Code 128 labels |
+| CSV processing | [Papa Parse](https://www.papaparse.com/) | Import preview and data processing |
 
 ## Getting started
 
-### End users (Windows)
+### Installation
 
-1. Download **[Metrika-Setup-0.5.0.exe](https://github.com/krwg/metrika/releases/download/v0.5.0/Metrika-Setup-0.5.0.exe)**.  
-2. Install **Metrika Home** (Start Menu / desktop shortcut use the new icon).  
-3. On first launch the organization list is empty — press **Add…**, enter company details, and create **your** administrator (name, login, password).  
-4. Create a warehouse and bins, then add items (manual or CSV).  
-5. Optionally set a COM scanner in Settings.
+**Requirements**
 
-If you reinstall on the same PC and still see old organizations, clear `%APPDATA%\metrika` (that folder is local user data, not part of the installer).
+- Windows 10 or Windows 11.
+- No separate runtime installation is required for the packaged application.
 
-### Prerequisites (development)
+**Install Metrika**
 
-- Windows 10 / 11  
-- [Node.js](https://nodejs.org/) **20+** (LTS) and npm  
-- Optional: USB COM barcode scanner (keyboard-wedge scanners also work via the input field)
+1. Download the [Windows installer](https://github.com/krwg/metrika/releases).
+2. Run the installer.
+3. Launch Metrika from the Start Menu or desktop shortcut.
+4. Select **Add...** to create your first organization.
+5. Enter the organization name and create an administrator account.
+6. Set up a warehouse, storage locations and bins.
+7. Add inventory manually or import it from CSV.
 
-### Install & run (development)
+The first launch starts with an empty organization list. Administrator credentials are created during organization setup.
+
+**Existing application data**
+
+If an older installation leaves organizations visible after reinstalling, application data can be cleared manually:
+
+```text
+%APPDATA%\metrika\
+```
+
+This directory contains user data and is not removed or replaced as part of the installer itself. Back up any data you intend to keep before clearing it.
+
+### Development environment
+
+**Prerequisites**
+
+- Windows 10 / 11.
+- [Node.js 20+](https://nodejs.org/) (LTS).
+- npm.
+- Optional: USB COM barcode scanner.
+
+Keyboard-wedge scanners can also be used through the application input field.
+
+**Clone and install**
 
 ```powershell
 git clone https://github.com/krwg/metrika.git
 cd metrika
+
 npm install
 npm run rebuild
+npm run build:native
 npm run dev
 ```
 
-`rebuild` compiles native modules (`better-sqlite3`, `serialport`) for Electron.
+The native build steps serve different purposes:
 
-### First warehouse setup
+| Command | Purpose |
+|:--|:--|
+| `npm run rebuild` | Recompiles Electron native modules, including `better-sqlite3` and `serialport`. |
+| `npm run build:native` | Builds the Rust stock engine (`metrika-napi`). |
 
-1. **Storage** — create warehouse, sub-locations, and bins (with address barcodes if possible).  
-2. **Categories** — assign colors used on the map and in the catalog.  
-3. **Items** — create manually or import CSV.  
-4. **Settings** — set COM port and baud rate for a serial scanner.
+The Rust engine is preferred for ledger integrity. If the native engine is unavailable, the application falls back to the TypeScript implementation.
 
-More detail: [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) · [docs/USER_GUIDE.md](docs/USER_GUIDE.md)
+For a combined preparation step:
 
-### Build Windows installer
+```powershell
+npm run dev:prepare
+```
+
+### Initial warehouse configuration
+
+A typical setup follows this order:
+
+1. **Storage** — create a warehouse, sub-locations and bins. Assign address barcodes where possible.
+2. **Categories** — organize inventory and assign category colors used in the catalog and warehouse map.
+3. **Items** — create catalog entries manually or import a CSV file.
+4. **Scanner** — configure the COM port and baud rate in Settings.
+
+Additional documentation:
+
+- [Getting Started](docs/GETTING_STARTED.md)
+- [User Guide](docs/USER_GUIDE.md)
+- In the app: **System → Information**
+
+## Building
+
+### Windows installer
 
 ```powershell
 npm run build
 npm run dist:win
 ```
 
-Artifact: `release/Metrika-Setup-<version>.exe` (gitignored). Portable unpack without NSIS:
+The resulting installer is generated at:
+
+```text
+release/Metrika-Setup-<version>.exe
+```
+
+Build artifacts are excluded from Git.
+
+### Portable package
+
+To create an unpacked Windows package without the NSIS installer:
 
 ```powershell
 npm run package:win
 ```
 
-### Core self-tests (optional)
+### Self-tests
 
 ```powershell
 npm run test:all
 ```
 
-Runs SQLite e2e scripts for CRM, MIAPI, and TSD under `scripts/`.
+Runs headless SQLite, access-control and stock-operation self-tests located under `scripts/`.
 
-## Project structure
+## Repository structure
 
 ```text
 metrika/
-├── .github/            Issue/PR templates, CI, Dependabot
-├── src/main/           Electron main: DB, IPC, devices, integrations
-├── src/renderer/       React UI, pages, i18n, themes
-├── scripts/            Headless self-tests (*-selftest.mjs)
-├── docs/               Guides + ACL + architecture
-├── build/              App icons (ICO / PNG / SVG / tray)
-├── package.json        Scripts, Electron Builder (NSIS → Metrika Home)
-└── index.html          Vite entry
+├── .github/           Issue and PR templates, CI, Dependabot
+├── src/
+│   ├── main/          Electron main process, DB, IPC, devices
+│   └── renderer/      React UI, pages, i18n, themes
+├── crates/            Rust stock engine and N-API addon
+├── scripts/           Headless self-tests
+├── docs/              Setup documentation and user guide
+├── build/             Application icons and licenses
+├── package.json       Scripts and Electron Builder configuration
+└── index.html         Vite entry point
 ```
-
-## Roadmap
-
-| Horizon | Focus |
-| --- | --- |
-| **0.5 Home** | Stable local warehouse, empty first-run, branded installer, backups, CSV, labels, ABC/replenishment |
-| **0.6 (active)** | Stock correctness, ACL, MIAPI/tray hardening, self-tests/CI; then module split + partial Rust |
-| **Later** | Optional server contour for client portal off-box; richer print forms; honest external adapters |
-| **Not goals for 0.x** | Cloud SaaS as required mode; pretending to be a certified EDO operator; UI rewrite without product need |
-
-Full notes: [docs/ROADMAP.md](docs/ROADMAP.md) · [milestone 0.6](https://github.com/krwg/metrika/milestone/1)
 
 ## Contributing
 
-1. Fork / branch from `main`.  
-2. `npm install && npm run rebuild && npm run dev`.  
-3. Run the relevant `npm run test:*` (or `npm run test:all`) for the contour you touch.  
-4. Open a PR with *why* and how to verify.
+Contributions are welcome, particularly in the following areas:
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [SUPPORT.md](SUPPORT.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Prefer warehouse/scanner bugs, onboarding UX, tests, and documentation. Large architecture shifts — discuss in an issue first. ACL details: [docs/ACL.md](docs/ACL.md).
+- Warehouse and scanner workflows.
+- Onboarding and usability.
+- Automated tests.
+- Documentation and localization.
 
-English is the canonical README language; keep `README.ru.md` in sync when you change structure or claims.
+For larger architectural changes, open an issue before submitting an implementation.
+
+### Development workflow
+
+1. Fork the repository and create a branch from `main`.
+2. Install dependencies and prepare the native modules:
+
+   ```powershell
+   npm install
+   npm run rebuild
+   npm run dev
+   ```
+
+3. Run the relevant `npm run test:*` command, or the complete suite:
+
+   ```powershell
+   npm run test:all
+   ```
+
+4. Submit a pull request describing the motivation, implementation and verification steps.
+
+Project contribution policies:
+
+- [CONTRIBUTING.md](CONTRIBUTING.md)
+- [SUPPORT.md](SUPPORT.md)
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+
+English is the canonical README language. Keep [README.ru.md](README.ru.md) synchronized when updating structure, functionality or product claims.
+
+## Security
+
+For security-related reports, use a private [GitHub Security Advisory](https://github.com/krwg/metrika/security/advisories).
+
+Additional information is available in [SECURITY.md](SECURITY.md).
 
 ## License
 
-[GNU General Public License v3.0](LICENSE) — use, study, share, and improve, provided derivatives stay under the same freedoms.
+Metrika is distributed under the [GNU General Public License v3.0](LICENSE).
 
-Security reports: prefer a private [GitHub Security Advisory](https://github.com/krwg/metrika/security/advisories) or contact via [krwg](https://github.com/krwg). Details in [SECURITY.md](SECURITY.md).
+You are free to use, study, modify and redistribute the software under the terms of the GPL-3.0 license.
 
 ---
 
 <p align="center">
-  <img src="docs/assets/readme/logo.svg" alt="" width="40" height="40" /><br />
-  <sub>Metrika Home [0.5] · local inventory · <a href="https://github.com/krwg">krwg</a></sub>
+  <img src="docs/assets/readme/logo.png" width="36" height="36" alt="Metrika" />
+  <br />
+  <sub>Metrika · Inventory management for Windows</sub>
+  <br />
+  <sub><a href="https://github.com/krwg">krwg</a></sub>
 </p>

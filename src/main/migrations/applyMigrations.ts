@@ -80,7 +80,7 @@ export function applyMigrations(db: Database.Database, hooks: MigrationHooks) {
       quantity INTEGER,
       comment TEXT,
       timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
-      user_name TEXT DEFAULT 'Локальный оператор',
+      user_name TEXT DEFAULT 'Оператор',
       reversed_at DATETIME
     );
 
@@ -188,7 +188,7 @@ export function applyMigrations(db: Database.Database, hooks: MigrationHooks) {
   if (!columns('locations').has('zone_id')) db.exec('ALTER TABLE locations ADD COLUMN zone_id INTEGER REFERENCES zones(id)');
   if (!columns('locations').has('location_type')) db.exec("ALTER TABLE locations ADD COLUMN location_type TEXT NOT NULL DEFAULT 'cell'");
   if (!columns('locations').has('parent_location_id')) db.exec('ALTER TABLE locations ADD COLUMN parent_location_id INTEGER REFERENCES locations(id)');
-  if (!columns('transactions').has('user_name')) db.exec("ALTER TABLE transactions ADD COLUMN user_name TEXT DEFAULT 'Локальный оператор'");
+  if (!columns('transactions').has('user_name')) db.exec("ALTER TABLE transactions ADD COLUMN user_name TEXT DEFAULT 'Оператор'");
   if (!columns('transactions').has('reversed_at')) db.exec('ALTER TABLE transactions ADD COLUMN reversed_at DATETIME');
   if (!columns('projects').has('order_no')) db.exec('ALTER TABLE projects ADD COLUMN order_no TEXT');
   if (!columns('projects').has('target_name')) db.exec('ALTER TABLE projects ADD COLUMN target_name TEXT');
@@ -368,7 +368,7 @@ export function applyMigrations(db: Database.Database, hooks: MigrationHooks) {
         quantity INTEGER,
         comment TEXT,
         timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
-        user_name TEXT DEFAULT 'Локальный оператор',
+        user_name TEXT DEFAULT 'Оператор',
         reversed_at DATETIME,
         reason TEXT,
         source TEXT DEFAULT 'MANUAL',

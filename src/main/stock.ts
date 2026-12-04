@@ -1,4 +1,4 @@
-import { getDb } from './database';
+import { getDb, isInWriteTransaction } from './database';
 import {
   rustAddStockAtLocation,
   rustAllocateLotsForIssue,
@@ -19,6 +19,11 @@ import {
   rustRebuildInventoryFromLedger,
   rustHealLedgerDriftToInventory,
 } from './nativeCore';
+
+/** Skip rust when inside a better-sqlite3 transaction — avoids dual-write on two connections. */
+function allowRustStock(): boolean {
+  return !isInWriteTransaction();
+}
 
 const RESERVE_LINES_SQL = `
   SELECT
@@ -68,7 +73,9 @@ export function normalizeLotId(lotId?: number | null): number {
 }
 
 export function getStockAtLocation(itemId: number, locationId: number, lotId?: number | null): number {
-  const rust = rustGetStockAtLocation(Number(itemId), Number(locationId), lotId === undefined ? null : lotId);
+  const rust = allowRustStock()
+    ? rustGetStockAtLocation(Number(itemId), Number(locationId), lotId === undefined ? null : lotId)
+    : null;
   if (rust != null) return rust;
   const id = Number(itemId);
   const loc = Number(locationId);
@@ -84,7 +91,9 @@ export function getStockAtLocation(itemId: number, locationId: number, lotId?: n
 }
 
 export function setStockAtLocation(itemId: number, locationId: number, quantity: number, lotId: number | null = 0) {
-  const rust = rustSetStockAtLocation(Number(itemId), Number(locationId), Number(quantity), lotId);
+  const rust = allowRustStock()
+    ? rustSetStockAtLocation(Number(itemId), Number(locationId), Number(quantity), lotId)
+    : null;
   if (rust != null) return rust;
   const lid = normalizeLotId(lotId);
   const qty = normalizeQtyForItem(itemId, quantity);
@@ -99,7 +108,9 @@ export function setStockAtLocation(itemId: number, locationId: number, quantity:
 }
 
 export function addStockAtLocation(itemId: number, locationId: number, delta: number, lotId: number | null = 0) {
-  const rust = rustAddStockAtLocation(Number(itemId), Number(locationId), Number(delta || 0), lotId);
+  const rust = allowRustStock()
+    ? rustAddStockAtLocation(Number(itemId), Number(locationId), Number(delta || 0), lotId)
+    : null;
   if (rust != null) return rust;
   const lid = normalizeLotId(lotId);
   const current = getStockAtLocation(itemId, locationId, lid);
@@ -133,7 +144,7 @@ export function findOrCreateLot(input: {
   unit_cost?: number | null;
   note?: string | null;
 }) {
-  const rustId = rustFindOrCreateLot(input);
+  const rustId = allowRustStock() ? rustFindOrCreateLot(input) : null;
   if (rustId != null) {
     return getDb().prepare('SELECT * FROM lots WHERE id = ?').get(rustId) as any;
   }
@@ -301,19 +312,21 @@ export function applyCountDeltaAtLocation(input: {
   auto_surplus_lot_no?: string | null;
   skip_serials?: boolean;
 }): { delta: number; previous: number; target: number } {
-  const rust = rustApplyCountDeltaAtLocation({
-    item_id: Number(input.item_id),
-    location_id: Number(input.location_id),
-    target_quantity: Number(input.target_quantity),
-    comment: String(input.comment || ''),
-    reason: String(input.reason || ''),
-    source: String(input.source || 'MANUAL'),
-    document_ref: input.document_ref ?? null,
-    serials: parseSerialList(input.serials),
-    surplus_lot_id: input.surplus_lot_id ?? null,
-    auto_surplus_lot_no: input.auto_surplus_lot_no ?? null,
-    skip_serials: Boolean(input.skip_serials),
-  });
+  const rust = allowRustStock()
+    ? rustApplyCountDeltaAtLocation({
+      item_id: Number(input.item_id),
+      location_id: Number(input.location_id),
+      target_quantity: Number(input.target_quantity),
+      comment: String(input.comment || ''),
+      reason: String(input.reason || ''),
+      source: String(input.source || 'MANUAL'),
+      document_ref: input.document_ref ?? null,
+      serials: parseSerialList(input.serials),
+      surplus_lot_id: input.surplus_lot_id ?? null,
+      auto_surplus_lot_no: input.auto_surplus_lot_no ?? null,
+      skip_serials: Boolean(input.skip_serials),
+    })
+    : null;
   if (rust != null) return rust;
 
   const itemId = Number(input.item_id);
@@ -358,66 +371,69 @@ export function applyCountDeltaAtLocation(input: {
     serials = [];
   }
 
-  if (delta < 0) {
-    if (Number(item.track_serials) && serials.length) {
-      issueSerials({
-        item_id: itemId,
-        location_id: locationId,
-        serials,
-        document_ref: input.document_ref || null,
-      });
-    }
-    for (const slice of allocateLotsForIssue(itemId, locationId, Math.abs(delta))) {
-      addStockAtLocation(itemId, locationId, -slice.quantity, slice.lot_id);
+  const apply = getDb().transaction(() => {
+    if (delta < 0) {
+      if (Number(item.track_serials) && serials.length) {
+        issueSerials({
+          item_id: itemId,
+          location_id: locationId,
+          serials,
+          document_ref: input.document_ref || null,
+        });
+      }
+      for (const slice of allocateLotsForIssue(itemId, locationId, Math.abs(delta))) {
+        addStockAtLocation(itemId, locationId, -slice.quantity, slice.lot_id);
+        insertLedger({
+          item_id: itemId,
+          location_id: locationId,
+          type: 'out',
+          quantity: slice.quantity,
+          comment: input.comment,
+          reason: input.reason,
+          source: input.source,
+          document_ref: input.document_ref || null,
+          lot_id: slice.lot_id || null,
+        });
+      }
+    } else {
+      let lotId = input.surplus_lot_id != null ? normalizeLotId(input.surplus_lot_id) : 0;
+      if (!lotId && Number(item.track_lots)) {
+        const autoLotNo = String(input.auto_surplus_lot_no || '').trim();
+        if (autoLotNo) {
+          const lot = findOrCreateLot({
+            item_id: itemId,
+            lot_no: autoLotNo,
+            note: input.comment || 'Излишек ревизии',
+          });
+          lotId = normalizeLotId(lot.id);
+        }
+      }
+      addStockAtLocation(itemId, locationId, delta, lotId);
+      if (Number(item.track_serials) && serials.length) {
+        receiveSerials({
+          item_id: itemId,
+          location_id: locationId,
+          serials,
+          lot_id: lotId || null,
+          document_ref: input.document_ref || null,
+          note: input.comment,
+        });
+      }
       insertLedger({
         item_id: itemId,
         location_id: locationId,
-        type: 'out',
-        quantity: slice.quantity,
+        type: 'in',
+        quantity: delta,
         comment: input.comment,
         reason: input.reason,
         source: input.source,
         document_ref: input.document_ref || null,
-        lot_id: slice.lot_id || null,
-      });
-    }
-  } else {
-    let lotId = input.surplus_lot_id != null ? normalizeLotId(input.surplus_lot_id) : 0;
-    if (!lotId && Number(item.track_lots)) {
-      const autoLotNo = String(input.auto_surplus_lot_no || '').trim();
-      if (autoLotNo) {
-        const lot = findOrCreateLot({
-          item_id: itemId,
-          lot_no: autoLotNo,
-          note: input.comment || 'Излишек ревизии',
-        });
-        lotId = normalizeLotId(lot.id);
-      }
-    }
-    addStockAtLocation(itemId, locationId, delta, lotId);
-    if (Number(item.track_serials) && serials.length) {
-      receiveSerials({
-        item_id: itemId,
-        location_id: locationId,
-        serials,
         lot_id: lotId || null,
-        document_ref: input.document_ref || null,
-        note: input.comment,
       });
     }
-    insertLedger({
-      item_id: itemId,
-      location_id: locationId,
-      type: 'in',
-      quantity: delta,
-      comment: input.comment,
-      reason: input.reason,
-      source: input.source,
-      document_ref: input.document_ref || null,
-      lot_id: lotId || null,
-    });
-  }
-  return { delta, previous, target };
+    return { delta, previous, target };
+  });
+  return apply();
 }
 
 export function allocateLotsForIssue(
@@ -425,7 +441,9 @@ export function allocateLotsForIssue(
   locationId: number,
   need: number,
 ): Array<{ lot_id: number; quantity: number }> {
-  const rust = rustAllocateLotsForIssue(Number(itemId), Number(locationId), Number(need));
+  const rust = allowRustStock()
+    ? rustAllocateLotsForIssue(Number(itemId), Number(locationId), Number(need))
+    : null;
   if (rust) return rust;
   const qtyNeed = Math.max(0, normalizeQtyForItem(itemId, need));
   if (!qtyNeed) return [];
@@ -522,7 +540,7 @@ export function receiveSerials(input: {
   note?: string | null;
 }) {
   const serials = parseSerialList(input.serials);
-  const rustRecv = rustReceiveSerials({ ...input, serials });
+  const rustRecv = allowRustStock() ? rustReceiveSerials({ ...input, serials }) : null;
   if (rustRecv != null) return rustRecv;
   const itemId = Number(input.item_id);
   const locationId = Number(input.location_id);
@@ -573,7 +591,7 @@ export function issueSerials(input: {
   document_ref?: string | null;
 }) {
   const serials = parseSerialList(input.serials);
-  const rustIssue = rustIssueSerials({ ...input, serials });
+  const rustIssue = allowRustStock() ? rustIssueSerials({ ...input, serials }) : null;
   if (rustIssue != null) return rustIssue;
   const itemId = Number(input.item_id);
   const locationId = Number(input.location_id);
@@ -607,7 +625,7 @@ export function transferSerials(input: {
   document_ref?: string | null;
 }) {
   const serials = parseSerialList(input.serials);
-  const rustXfer = rustTransferSerials({ ...input, serials });
+  const rustXfer = allowRustStock() ? rustTransferSerials({ ...input, serials }) : null;
   if (rustXfer != null) return rustXfer;
   const itemId = Number(input.item_id);
   const fromId = Number(input.from_location_id);
@@ -679,7 +697,9 @@ export function purgeStaleReservations() {
 export const ACTIVE_RESERVE_STATUSES = ['reserved', 'picking', 'picked', 'assembly'] as const;
 
 export function getReservedQty(itemId: number, locationId?: number | null) {
-  const rust = rustGetReservedQty(Number(itemId), locationId === undefined ? null : locationId);
+  const rust = allowRustStock()
+    ? rustGetReservedQty(Number(itemId), locationId === undefined ? null : locationId)
+    : null;
   if (rust != null) return rust;
   if (locationId != null && Number(locationId) > 0) {
     return Number((getDb().prepare(`SELECT COALESCE(SUM(pr.quantity), 0) AS q
@@ -1072,21 +1092,23 @@ export type LedgerEntry = {
 };
 
 export function insertLedger(entry: LedgerEntry) {
-  const rustId = rustInsertLedger({
-    item_id: entry.item_id,
-    location_id: entry.location_id ?? null,
-    entry_type: entry.type,
-    quantity: entry.quantity,
-    comment: entry.comment ?? null,
-    reason: entry.reason ?? null,
-    source: entry.source ?? null,
-    from_location_id: entry.from_location_id ?? null,
-    to_location_id: entry.to_location_id ?? null,
-    document_ref: entry.document_ref ?? null,
-    project_id: entry.project_id ?? null,
-    user_name: entry.user_name ?? null,
-    lot_id: entry.lot_id ?? null,
-  });
+  const rustId = allowRustStock()
+    ? rustInsertLedger({
+      item_id: entry.item_id,
+      location_id: entry.location_id ?? null,
+      entry_type: entry.type,
+      quantity: entry.quantity,
+      comment: entry.comment ?? null,
+      reason: entry.reason ?? null,
+      source: entry.source ?? null,
+      from_location_id: entry.from_location_id ?? null,
+      to_location_id: entry.to_location_id ?? null,
+      document_ref: entry.document_ref ?? null,
+      project_id: entry.project_id ?? null,
+      user_name: entry.user_name ?? null,
+      lot_id: entry.lot_id ?? null,
+    })
+    : null;
   if (rustId != null) return { lastInsertRowid: rustId, changes: 1 };
   const locationId = entry.location_id ?? entry.to_location_id ?? entry.from_location_id ?? null;
   const lotId = entry.lot_id != null && Number(entry.lot_id) > 0 ? Math.floor(Number(entry.lot_id)) : null;
@@ -1105,7 +1127,7 @@ export function insertLedger(entry: LedgerEntry) {
     entry.to_location_id ?? null,
     entry.document_ref ?? null,
     entry.project_id ?? null,
-    entry.user_name || 'Локальный оператор',
+    entry.user_name || 'Оператор',
     lotId,
   );
 }

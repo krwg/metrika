@@ -10,11 +10,12 @@ import { scheduleStartupUpdateCheck } from './autoUpdate';
 import { ScannerManager } from './scanner';
 import { runAutoBackup, stopAutoBackupScheduler } from './autobackup';
 import { stopAutomationScheduler } from './automation';
-import { stopCrmRemoteServer } from './crmRemoteServer';
-import { stopMiapiServer } from './miapiServer';
 import { loadAppWindowUi } from './configWindow';
 import { loadAppIcon } from './appIcon';
 import { reloadAllRendererWindows } from './uiBroadcast';
+import { titleBarOverlayOptions, titleBarWindowBackground } from './titlebarTheme';
+import { applyWindowMode, getWindowMode, LAUNCHER_HEIGHT, LAUNCHER_WIDTH } from './windowMode';
+import { productTitle } from './productBranding';
 
 function isPipeError(err: unknown) {
   const code = (err as NodeJS.ErrnoException)?.code;
@@ -78,7 +79,8 @@ let keepAliveTimer: NodeJS.Timeout | null = null;
 function isCloseToTrayEnabled() {
   try {
     if (!getDatabasePath() || !getSession()) return true;
-    const row = getDb().prepare('SELECT value FROM settings WHERE key = ?').get('ui.closeToTray') as { value?: string } | undefined;
+    // Settings live in schema_meta as setting:<key> (same as settings:get/set IPC).
+    const row = getDb().prepare('SELECT value FROM schema_meta WHERE key = ?').get('setting:ui.closeToTray') as { value?: string } | undefined;
     if (row == null || row.value == null || row.value === '') return true;
     const v = String(row.value).trim().toLowerCase();
     return v !== '0' && v !== 'false' && v !== 'off' && v !== 'no';
@@ -103,11 +105,18 @@ function createTray() {
       return;
     }
     tray = new Tray(icon);
-    tray.setToolTip('Metrika Home [0.5]');
+    tray.setToolTip(productTitle(app.getVersion()));
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: 'Open Metrika Home', click: () => ensureMainWindowVisible() },
       { type: 'separator' },
-      { label: 'Quit', click: () => { isQuitting = true; app.quit(); } },
+      {
+        label: 'Quit',
+        click: () => {
+          isQuitting = true;
+          suspendedInTray = false;
+          app.quit();
+        },
+      },
     ]));
     tray.on('click', () => ensureMainWindowVisible());
   } catch (error) {
@@ -116,16 +125,7 @@ function createTray() {
 }
 
 export function setMainWindowBounds(mode: 'launcher' | 'workspace') {
-  if (!mainWindow) return;
-  if (mode === 'launcher') {
-    mainWindow.setMinimumSize(520, 480);
-    mainWindow.setSize(640, 520, true);
-    mainWindow.center();
-  } else {
-    mainWindow.setMinimumSize(720, 560);
-    mainWindow.setSize(1400, 900, true);
-    mainWindow.center();
-  }
+  applyWindowMode(mainWindow, mode);
 }
 
 function ensureMainWindowVisible() {
@@ -144,20 +144,22 @@ function createWindow() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([]));
   const windowIcon = loadAppIcon(false);
   mainWindow = new BrowserWindow({
-    width: 640,
-    height: 520,
-    minWidth: 520,
-    minHeight: 480,
-    backgroundColor: '#e8e8e0',
-    title: 'Metrika Home [0.5]',
+    width: LAUNCHER_WIDTH,
+    height: LAUNCHER_HEIGHT,
+    minWidth: LAUNCHER_WIDTH,
+    minHeight: LAUNCHER_HEIGHT,
+    maxWidth: LAUNCHER_WIDTH,
+    maxHeight: LAUNCHER_HEIGHT,
+    resizable: false,
+    maximizable: false,
+    minimizable: true,
+    fullscreenable: false,
+    backgroundColor: titleBarWindowBackground(),
+    title: productTitle(app.getVersion()),
     icon: windowIcon.isEmpty() ? undefined : windowIcon,
     autoHideMenuBar: true,
     titleBarStyle: 'hidden',
-    titleBarOverlay: {
-      color: '#ffd83d',
-      symbolColor: '#2a2a2a',
-      height: 32,
-    },
+    titleBarOverlay: titleBarOverlayOptions(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -165,6 +167,7 @@ function createWindow() {
     },
   });
   mainWindow.setMenuBarVisibility(false);
+  applyWindowMode(mainWindow, 'launcher');
 
   const htmlPath = path.join(__dirname, '../renderer/index.html');
   mainWindow.webContents.on('did-fail-load', (_e, code, desc, url) => {
@@ -176,15 +179,33 @@ function createWindow() {
   });
   void loadAppWindowUi(mainWindow);
 
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    console.error('[Metrika] render-process-gone', details?.reason, details?.exitCode);
+    if (isQuitting || suspendedInTray) return;
+    try {
+      if (!mainWindow || mainWindow.isDestroyed()) {
+        createWindow();
+        return;
+      }
+      void loadAppWindowUi(mainWindow);
+    } catch (error) {
+      console.error('[Metrika] Failed to recover after renderer crash:', error);
+      try { createWindow(); } catch { /* ignore */ }
+    }
+  });
+
   mainWindow.on('close', (event: Electron.Event) => {
     if (isQuitting) return;
     if (!isCloseToTrayEnabled()) {
       isQuitting = true;
       return;
     }
+    // X button = hide to tray (do not destroy the BrowserWindow).
     event.preventDefault();
     suspendedInTray = true;
-    mainWindow?.hide();
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.hide();
+    }
   });
 
   mainWindow.on('closed', () => {
@@ -201,6 +222,7 @@ function createWindow() {
 function startKeepAlive() {
   if (keepAliveTimer) return;
   keepAliveTimer = setInterval(() => {
+    // Never recreate while user hid the window to tray — that looked like “cannot close”.
     if (isQuitting || suspendedInTray) return;
     if (!mainWindow || mainWindow.isDestroyed()) {
       createWindow();
@@ -220,7 +242,6 @@ function reregisterIpcFromDisk() {
     drop('./ipc');
     drop('./ipcModern');
     drop('./companyHub');
-    drop('./crmHub');
 
     const fresh = require('./ipc') as typeof import('./ipc');
     fresh.registerIpcHandlers(scanner);
@@ -244,6 +265,7 @@ function startDevHotReload() {
         reregisterIpcFromDisk();
       }
       console.log('[Metrika] Dev: reload windows after main rebuild');
+      try { applyWindowMode(mainWindow, getWindowMode()); } catch { /* ignore */ }
       reloadAllRendererWindows();
     }, 600);
   };
@@ -326,7 +348,9 @@ app.whenReady().then(() => {
   console.error = (...args: unknown[]) => { safeCall(prevError, args); forward('error')(...args); };
 });
 
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
+  if ((app as any).__metrikaQuitReady) return;
+  event.preventDefault();
   isQuitting = true;
   if (keepAliveTimer) {
     clearInterval(keepAliveTimer);
@@ -334,17 +358,20 @@ app.on('before-quit', () => {
   }
   stopAutoBackupScheduler();
   try { stopAutomationScheduler(); } catch {  }
-  try { stopCrmRemoteServer(); } catch {  }
-  try { stopMiapiServer(); } catch {  }
-  try {
-    if (getDatabasePath() && getSession()) {
-      runAutoBackup({ keep: 30, reason: 'quit' });
+
+  void (async () => {
+    try {
+      if (getDatabasePath() && getSession()) {
+        await runAutoBackup({ keep: 30, reason: 'quit' });
+      }
+    } catch (error) {
+      console.warn('[Metrika] Auto-backup skipped:', error);
     }
-  } catch (error) {
-    console.warn('[Metrika] Auto-backup skipped:', error);
-  }
-  try { closeSession(); } catch {  }
-  try { scanner.disconnect(); } catch {  }
+    try { closeSession(); } catch {  }
+    try { scanner.disconnect(); } catch {  }
+    (app as any).__metrikaQuitReady = true;
+    app.quit();
+  })();
 });
 
 app.on('window-all-closed', () => {
@@ -352,6 +379,7 @@ app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
     return;
   }
+  // Hidden-to-tray keeps the process alive without recreating a visible window.
   if (suspendedInTray) return;
   setTimeout(() => {
     if (!isQuitting && !suspendedInTray && (!mainWindow || mainWindow.isDestroyed())) {

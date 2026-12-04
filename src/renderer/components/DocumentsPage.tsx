@@ -1,9 +1,11 @@
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
 import { useEffect, useMemo, useState } from 'react';
-import DateField from './DateField';
 import FloatingWidget from './FloatingWidget';
 import PrintJobDialog, { type PrintJobResult } from './PrintJobDialog';
 import EntityCustomFields, { customValuesFromFields } from './EntityCustomFields';
+import ThemedSelect from './ThemedSelect';
+import DateField from './DateField';
 import { useCurrency } from '../currency';
 
 type DocRow = {
@@ -74,6 +76,29 @@ export default function DocumentsPage({
   const [viewName, setViewName] = useState('');
   const [activeViewId, setActiveViewId] = useState<number | null>(null);
   const [statusLabels, setStatusLabels] = useState({ draft: tr('Черновик', 'Draft'), posted: tr('Проведён', 'Posted'), cancelled: tr('Отменён', 'Cancelled') });
+  const rowStatusLabel = useMemo(() => {
+    const base = {
+      draft: statusLabels.draft,
+      posted: statusLabels.posted,
+      cancelled: statusLabels.cancelled,
+      in_progress: tr('В работе', 'In progress'),
+      ordered: tr('Заказан', 'Ordered'),
+      partial: tr('Частично', 'Partial'),
+      received: tr('Получен', 'Received'),
+      completed: tr('Завершён', 'Completed'),
+      finished: tr('Завершён', 'Finished'),
+      reserved: tr('Зарезервирован', 'Reserved'),
+      picking: tr('Комплектация', 'Picking'),
+      picked: tr('Скомплектован', 'Picked'),
+      assembly: tr('Сборка', 'Assembly'),
+      consumed: tr('Списан', 'Issued'),
+    } as Record<string, string>;
+    return (raw: string | undefined | null) => {
+      const key = String(raw || '').trim().toLowerCase();
+      if (!key) return '—';
+      return base[key] || raw || '—';
+    };
+  }, [statusLabels, tr]);
   const [docCustomValues, setDocCustomValues] = useState<Record<string, string>>({});
   const [docCustomBusy, setDocCustomBusy] = useState(false);
 
@@ -82,7 +107,7 @@ export default function DocumentsPage({
       const list = await (window as any).api.listDocuments({ from: from || undefined, to: to || undefined });
       setRows(list || []);
     } catch (e: any) {
-      onNotice(e?.message || tr('Не удалось загрузить журнал', 'Could not загрузить журнал'));
+      onNotice(e?.message || tr('Не удалось загрузить журнал', 'Could not load journal'));
       setRows([]);
     }
   }
@@ -121,7 +146,7 @@ export default function DocumentsPage({
       setTo(String(params.to || ''));
       setActiveViewId(Number(row.id) || null);
     } catch {
-      onNotice(tr('Не удалось применить представление', 'Could not применить прunitставление'));
+      onNotice(tr('Не удалось применить представление', 'Could not apply view'));
     }
   }
 
@@ -130,7 +155,7 @@ export default function DocumentsPage({
       kind !== 'all' ? KIND_LABELS[kind] || kind : null,
       statusFilter !== 'all' ? statusFilter : null,
       search.trim() || null,
-    ].filter(Boolean).join(' · ') || tr('Журнал документов', 'Document journal');
+    ].filter(Boolean).join(', ') || tr('Журнал документов', 'Document journal');
     try {
       await (window as any).api.saveListView({
         name,
@@ -139,9 +164,9 @@ export default function DocumentsPage({
       });
       setViewName('');
       await reloadViews();
-      onNotice(tr(`Представление «${name}» сохранено`, `Прunitставление «${name}» сохранено`));
+      onNotice(tr(`Представление «${name}» сохранено`, `View «${name}» saved`));
     } catch (e: any) {
-      onNotice(e?.message || tr('Не удалось сохранить представление', 'Could not сохранить прunitставление'));
+      onNotice(e?.message || tr('Не удалось сохранить представление', 'Could not save view'));
     }
   }
 
@@ -151,7 +176,7 @@ export default function DocumentsPage({
       if (activeViewId === id) setActiveViewId(null);
       await reloadViews();
     } catch (e: any) {
-      onNotice(e?.message || tr('Не удалось удалить представление', 'Could not удалить прunitставление'));
+      onNotice(e?.message || tr('Не удалось удалить представление', 'Could not delete view'));
     }
   }
 
@@ -177,7 +202,7 @@ export default function DocumentsPage({
       setPrintFormId(def);
       setPrintTarget(row);
     } catch (e: any) {
-      onNotice(e?.message || tr('Не удалось загрузить формы печати', 'Could not загрузить формы печати'));
+      onNotice(e?.message || tr('Не удалось загрузить формы печати', 'Could not load print forms'));
     } finally {
       setBusy(false);
     }
@@ -203,7 +228,7 @@ export default function DocumentsPage({
       else onNotice(tr('Документ отправлен на печать', 'Document отправлен на печать'));
       setPrintTarget(null);
     } catch (e: any) {
-      onNotice(e?.message || tr('Не удалось напечатать', 'Could not напечатать'));
+      onNotice(e?.message || tr('Не удалось напечатать', 'Could not print'));
     } finally {
       setBusy(false);
     }
@@ -213,7 +238,7 @@ export default function DocumentsPage({
     if (!STOCK_KINDS.has(row.kind)) return;
     const status = row.doc_status || detail?.status;
     if (status !== 'posted') {
-      onNotice(tr('Отменить можно только проведённый акт', 'Отменить можно только провunitённый акт'));
+      onNotice(tr('Отменить можно только проведённый акт', 'Only posted acts can be cancelled'));
       return;
     }
     const postedChildren = (detail && Number(detail.id) === Number(row.document_id || row.id)
@@ -222,30 +247,30 @@ export default function DocumentsPage({
     ).filter((c: any) => c.status === 'posted');
     if (!cascade && postedChildren.length) {
       const list = postedChildren.map((c: any) => c.doc_no).join(', ');
-      const ok = window.confirm(
-        tr(`У акта ${row.number} есть проведённые следствия: ${list}.nnОтменить следствия и сам акт каскадом?`, `У акта ${row.number} есть провunitённые слunitствия: ${list}.nnОтменить слunitствия и сам акт каскадом?`),
+      const ok = await askConfirm(
+        tr(`У акта ${row.number} есть проведённые следствия: ${list}.\n\nОтменить следствия и сам акт каскадом?`, `Act ${row.number} has posted follow-ups: ${list}.\n\nCancel follow-ups and this act in cascade?`),
       );
       if (!ok) return;
       cascade = true;
-    } else if (!window.confirm(
+    } else if (!(await askConfirm(
       cascade
-        ? tr(`Отменить акт ${row.number} вместе со всеми проведёнными следствиями? Остатки будут сторнированы.`, `Отменить акт ${row.number} вместе со всеми провunitёнными слunitствиями? Остатки будут сторнированы.`)
+        ? tr(`Отменить акт ${row.number} вместе со всеми проведёнными следствиями? Остатки будут сторнированы.`, `Cancel act ${row.number} and all posted follow-ups? Stock will be reversed.`)
         : tr(`Отменить акт ${row.number}? Остатки будут сторнированы.`, `Отменить акт ${row.number}? Остатки будут сторнированы.`),
-    )) {
+    ))) {
       return;
     }
     setBusy(true);
     try {
       const result = await (window as any).api.cancelStockOp(Number(row.document_id || row.id), { cascade });
-      const extra = result?.cascaded?.length ? tr(` · следствия: ${result.cascaded.join(', ')}`, ` · слunitствия: ${result.cascaded.join(', ')}`) : '';
+      const extra = result?.cascaded?.length ? tr(`, следствия: ${result.cascaded.join(', ')}`, `, follow-ups: ${result.cascaded.join(', ')}`) : '';
       onNotice(tr(`Акт ${result?.doc_no || row.number} отменён (${result?.reversed || 0} движений)${extra}`, `Акт ${result?.doc_no || row.number} отменён (${result?.reversed || 0} движений)${extra}`));
       setDetail(null);
       await load();
     } catch (e: any) {
-      const msg = e?.message || tr('Не удалось отменить акт', 'Could not отменить акт');
+      const msg = e?.message || tr('Не удалось отменить акт', 'Could not cancel act');
       if (!cascade && /\u0441\u043b\u0435\u0434\u0441\u0442\u0432/i.test(msg)) {
         setBusy(false);
-        const ok = window.confirm(tr(`${msg}nnОтменить следствия и акт каскадом?`, `${msg}nnОтменить слunitствия и акт каскадом?`));
+        const ok = await askConfirm(tr(`${msg}\n\nОтменить следствия и акт каскадом?`, `${msg}\n\nCancel follow-ups and act in cascade?`));
         if (ok) {
           await cancelStockAct(row, true);
           return;
@@ -270,7 +295,7 @@ export default function DocumentsPage({
   async function openDetailById(id: number) {
     try {
       const doc = await (window as any).api.getDocument(Number(id));
-      if (!doc) { onNotice(tr('Документ не найден в реестре', 'Document не найден в реестре')); return; }
+      if (!doc) { onNotice(tr('Документ не найден в реестре', 'Document not found in register')); return; }
       let allowed_transitions: any[] = [];
       try {
         const allowed = await (window as any).api.workflowAllowed?.(Number(id));
@@ -279,7 +304,7 @@ export default function DocumentsPage({
       setDetail({ ...doc, allowed_transitions });
       setDocCustomValues(customValuesFromFields(doc.custom_values || []));
     } catch (e: any) {
-      onNotice(e?.message || tr('Не удалось открыть документ', 'Could not открыть документ'));
+      onNotice(e?.message || tr('Не удалось открыть документ', 'Could not open document'));
     }
   }
 
@@ -289,9 +314,9 @@ export default function DocumentsPage({
     try {
       const result = await (window as any).api.saveDocumentCustomValues?.(detail.id, docCustomValues);
       setDetail((prev: any) => (prev ? { ...prev, custom_values: result?.values || prev.custom_values } : prev));
-      onNotice(tr('Доп. реквизиты документа сохранены', 'Доп. реквизиты документа сохранены'));
+      onNotice(tr('Доп. реквизиты документа сохранены', 'Document custom fields saved'));
     } catch (e: any) {
-      onNotice(e?.message || tr('Не удалось сохранить реквизиты', 'Could not сохранить реквизиты'));
+      onNotice(e?.message || tr('Не удалось сохранить реквизиты', 'Could not save fields'));
     } finally {
       setDocCustomBusy(false);
     }
@@ -315,7 +340,7 @@ export default function DocumentsPage({
         await refreshDetailAttachments();
       }
     } catch (e: any) {
-      onNotice(e?.message || tr('Не удалось добавить вложение', 'Could not добавить вложение'));
+      onNotice(e?.message || tr('Не удалось добавить вложение', 'Could not add attachment'));
     } finally {
       setBusy(false);
     }
@@ -325,28 +350,28 @@ export default function DocumentsPage({
     try {
       await (window as any).api.openDocumentAttachment(id);
     } catch (e: any) {
-      onNotice(e?.message || tr('Не удалось открыть файл', 'Could not открыть файл'));
+      onNotice(e?.message || tr('Не удалось открыть файл', 'Could not open file'));
     }
   }
 
   async function saveAttachmentAs(id: number) {
     try {
       const result = await (window as any).api.saveDocumentAttachmentAs(id);
-      if (result?.path) onNotice(tr(`Сохранено: ${result.path}`, `Fromохранено: ${result.path}`));
+      if (result?.path) onNotice(tr(`Сохранено: ${result.path}`, `Saved: ${result.path}`));
     } catch (e: any) {
-      onNotice(e?.message || tr('Не удалось сохранить файл', 'Could not сохранить файл'));
+      onNotice(e?.message || tr('Не удалось сохранить файл', 'Could not save file'));
     }
   }
 
   async function removeAttachment(id: number, name: string) {
-    if (!window.confirm(tr(`Удалить вложение «${name}»?`, `Delete вложение «${name}»?`))) return;
+    if (!(await askConfirm(tr(`Удалить вложение «${name}»?`, `Delete attachment «${name}»?`)))) return;
     setBusy(true);
     try {
       await (window as any).api.deleteDocumentAttachment(id);
-      onNotice(tr('Вложение удалено', 'Вложение удалено'));
+      onNotice(tr('Вложение удалено', 'Attachment removed'));
       await refreshDetailAttachments();
     } catch (e: any) {
-      onNotice(e?.message || tr('Не удалось удалить вложение', 'Could not удалить вложение'));
+      onNotice(e?.message || tr('Не удалось удалить вложение', 'Could not remove attachment'));
     } finally {
       setBusy(false);
     }
@@ -361,106 +386,121 @@ export default function DocumentsPage({
 
   async function openDetail(row: DocRow) {
     if (!row.document_id) {
-      onNotice(tr('Карточка реестра недоступна — документ ещё не зарегистрирован. Откройте раздел.', 'Card реестра нunitqtyупна — документ ещё не зарегистрирован. Откройте section.'));
+      onNotice(tr('Карточка реестра недоступна — документ ещё не зарегистрирован. Откройте раздел.', 'Register card unavailable — open the operations screen.'));
       return;
     }
     await openDetailById(Number(row.document_id));
   }
 
-  const stockCount = rows.filter((r) => STOCK_KINDS.has(r.kind)).length;
-
   return (
     <>
       <div className="page-header">
         <div>
-          <div className="section-label">{tr('Документооборот', 'Document flow')}</div>
-          <h1>{tr('Журнал документов', 'Document journal')}</h1>
-          <p>
-            <strong>{tr('Карточка', 'Card')}</strong> — реестр (строки, вложения, цепочки). <strong>{tr('Раздел', 'Section')}</strong> — операционный экран (закупки, склад, проекты).
-            {tr('Печать — с выбором формы и принтера / PDF.', 'Print — с выбором формы и принтера / PDF.')}
-                      </p>
+          <div className="section-label">{tr('Операции', 'Operations')}</div>
+          <h1>{t('documents')}</h1>
+          <p>{tr('Реестр актов и заказов за период', 'Register of acts and orders for the period')}</p>
         </div>
         <button type="button" className="btn btn-secondary" onClick={() => void load()} disabled={busy}>{tr('Обновить', 'Refresh')}</button>
       </div>
 
-      <div className="dashboard-grid" style={{ marginBottom: 16 }}>
-        <div className="stat-card">
-          <div className="stat-label">{tr('Всего в журнале', 'Allго в журнале')}</div>
-          <div className="stat-value">{visible.length}</div>
-          <div className="stat-hint">{tr('из', 'of')} {rows.length} {tr('за период', 'in period')}</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">{tr('Закупки', 'Purchasing')}</div>
-          <div className="stat-value">{rows.filter((r) => r.kind === 'po').length}</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">{tr('Ревизии', 'Ревизии')}</div>
-          <div className="stat-value">{rows.filter((r) => r.kind === 'revision').length}</div>
-        </div>
-        <div className="stat-card">
-          <div className="stat-label">{tr('Складские акты', 'Fromкладские акты')}</div>
-          <div className="stat-value">{stockCount}</div>
-        </div>
-      </div>
-
-      <section className="table-wrap">
+      <section className="table-wrap warehouse-panel">
         <div className="table-header">
-          <div><h2>{tr('Документы организации', 'Documentы организации')}</h2></div>
-          <span className="table-caption">{visible.length}</span>
+          <div>
+            <div className="section-label">{tr('Список', 'List')}</div>
+            <h2>{tr('Документы', 'Documents')}</h2>
+          </div>
+          <span className="warehouse-count">
+            {visible.length} {tr('из', 'of')} {rows.length}
+          </span>
         </div>
-        <div className="analytics-list-tools compact-filters">
-          <input placeholder={tr('Номер, контрагент, основание…', 'Номер, контрагент, основание…')} value={search} onChange={(e) => setSearch(e.target.value)} />
-          <select value={kind} onChange={(e) => setKind(e.target.value)}>
-            <option value="all">{tr('Все виды', 'All виды')}</option>
-            {Object.entries(KIND_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
-            ))}
-          </select>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label={tr('Статус реестра', 'Status реестра')}>
-            <option value="all">{tr('Все статусы реестра', 'All statuses реестра')}</option>
-            <option value="draft">{statusLabels.draft}</option>
-            <option value="posted">{statusLabels.posted}</option>
-            <option value="cancelled">{statusLabels.cancelled}</option>
-          </select>
-          <DateField label={tr('С', 'From')} value={from} onChange={setFrom} />
-          <DateField label={tr('По', 'To')} value={to} onChange={setTo} />
-          <input
-            placeholder={tr('Название представления…', 'Name прunitставления…')}
-            value={viewName}
-            onChange={(e) => setViewName(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') void saveCurrentView(); }}
-            style={{ minWidth: 160 }}
-          />
-          <button type="button" className="btn btn-secondary" onClick={() => void saveCurrentView()}>{tr('Сохранить вид', 'Save вид')}</button>
+        <div className="warehouse-toolbar-dense">
+          <div className="warehouse-toolbar-row">
+            <div className="warehouse-field">
+              <DateField
+                label={tr('С', 'From')}
+                value={from}
+                onChange={(next) => { setFrom(next); setActiveViewId(null); }}
+              />
+            </div>
+            <div className="warehouse-field">
+              <DateField
+                label={tr('По', 'To')}
+                value={to}
+                onChange={(next) => { setTo(next); setActiveViewId(null); }}
+              />
+            </div>
+            <label className="warehouse-field warehouse-field-grow">
+              <span>{tr('Поиск', 'Search')}</span>
+              <input placeholder={tr('Номер, контрагент', 'Number, party')} value={search} onChange={(e) => { setSearch(e.target.value); setActiveViewId(null); }} />
+            </label>
+          </div>
+          <div className="warehouse-toolbar-row">
+            <label className="warehouse-field">
+              <span>{tr('Вид', 'Kind')}</span>
+              <ThemedSelect
+                aria-label={tr('Вид', 'Kind')}
+                value={kind}
+                onChange={(next) => { setKind(next); setActiveViewId(null); }}
+                options={[
+                  { value: 'all', label: tr('Все', 'All') },
+                  ...Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label })),
+                ]}
+              />
+            </label>
+            <label className="warehouse-field">
+              <span>{tr('Статус', 'Status')}</span>
+              <ThemedSelect
+                aria-label={tr('Статус реестра', 'Registry status')}
+                value={statusFilter}
+                onChange={(next) => { setStatusFilter(next); setActiveViewId(null); }}
+                options={[
+                  { value: 'all', label: tr('Все', 'All') },
+                  { value: 'draft', label: statusLabels.draft },
+                  { value: 'posted', label: statusLabels.posted },
+                  { value: 'cancelled', label: statusLabels.cancelled },
+                ]}
+              />
+            </label>
+            <label className="warehouse-field warehouse-field-view">
+              <span>{tr('Срез', 'View')}</span>
+              <input
+                placeholder={tr('Название', 'Name')}
+                value={viewName}
+                onChange={(e) => setViewName(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') void saveCurrentView(); }}
+              />
+            </label>
+            <button type="button" className="btn btn-secondary warehouse-toolbar-inline-btn" onClick={() => void saveCurrentView()}>{tr('Сохранить', 'Save')}</button>
+          </div>
         </div>
         {savedViews.length > 0 && (
-          <div className="filter-row" style={{ marginTop: 8, flexWrap: 'wrap' }}>
+          <div className="warehouse-toolbar-filters">
             {savedViews.map((row) => (
-              <span key={row.id} className={`filter-chip ${activeViewId === row.id ? 'active' : ''}`} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-                <button type="button" className="btn btn-text" style={{ padding: 0 }} onClick={() => applyView(row)}>{row.name}</button>
-                <button type="button" className="btn btn-text" style={{ padding: 0 }} title={tr('Удалить', 'Delete')} onClick={() => void removeView(row.id)}>×</button>
+              <span key={row.id} className={`filter-chip ${activeViewId === row.id ? 'active' : ''}`}>
+                <button type="button" className="btn btn-text warehouse-view-name" onClick={() => applyView(row)}>{row.name}</button>
+                <button type="button" className="btn btn-text warehouse-view-remove" title={tr('Удалить', 'Delete')} onClick={() => void removeView(row.id)}>×</button>
               </span>
             ))}
           </div>
         )}
         <div className="table-scroll">
-          <table>
+          <table className="documents-journal">
             <thead>
               <tr>
-                <th>{tr('Дата', 'Дата')}</th>
+                <th>{tr('Дата', 'Date')}</th>
                 <th>{tr('Вид', 'Kind')}</th>
-                <th>{tr('Номер', 'Номер')}</th>
+                <th>{tr('Номер', 'Number')}</th>
                 <th>{tr('Основание', 'Basis')}</th>
                 <th>{tr('Статус', 'Status')}</th>
-                <th>{tr('Контрагент / адрес', 'Counterparty / адрес')}</th>
-                <th>{tr('Строк', 'Fromтрок')}</th>
-                <th>{tr('Сумма', 'Fromумма')}</th>
+                <th>{tr('Контрагент / адрес', 'Party / address')}</th>
+                <th>{tr('Строк', 'Lines')}</th>
+                <th>{tr('Сумма', 'Amount')}</th>
                 <th></th>
               </tr>
             </thead>
             <tbody>
               {visible.length === 0 && (
-                <tr><td colSpan={9} style={{ textAlign: 'center', color: 'var(--muted)', padding: 28 }}>{tr('Документов за период нет', 'Documentов за период нет')}</td></tr>
+                <tr><td colSpan={9} className="table-empty-cell">{tr('Нет документов за период', 'No documents in this period')}</td></tr>
               )}
               {visible.map((row) => (
                 <tr key={`${row.kind}-${row.id}`}>
@@ -479,7 +519,7 @@ export default function DocumentsPage({
                       </button>
                     ) : (row.parent_number || '—')}
                   </td>
-                  <td>{row.status || '—'}</td>
+                  <td>{rowStatusLabel(row.doc_status || row.status)}</td>
                   <td>{row.party || '—'}{row.note ? <div className="subtext">{row.note}</div> : null}</td>
                   <td>{row.lines}</td>
                   <td>{row.amount != null ? `${Number(row.amount).toLocaleString('ru-RU')} ${symbol}` : '—'}</td>
@@ -488,7 +528,7 @@ export default function DocumentsPage({
                       type="button"
                       className="btn btn-text"
                       disabled={!row.document_id}
-                      title={row.document_id ? tr('Карточка в реестре документов', 'Card в реестре документов') : tr('Нет записи в реестре — откройте раздел', 'Нет записи в реестре — откройте section')}
+                      title={row.document_id ? tr('Карточка в реестре документов', 'Document register card') : tr('Нет записи в реестре — откройте раздел', 'No register row — open the section')}
                       onClick={() => void openDetail(row)}
                     >
                       {tr('Карточка', 'Card')}
@@ -527,10 +567,10 @@ export default function DocumentsPage({
           <p className="subtext" style={{ marginTop: 4 }}>
             {tr('Статус:', 'Status:')} <strong>{detail.status_display?.label || detail.status}</strong>
             {detail.status_display?.is_workflow ? (
-              <span className="subtext"> · {tr('реестр:', 'registry:')} {detail.status}</span>
+              <span className="subtext"> — {tr('реестр:', 'registry:')} {detail.status}</span>
             ) : null}
-            {detail.party ? ` · ${detail.party}` : ''}
-            {detail.author ? ` · ${detail.author}` : ''}
+            {detail.party ? ` — ${detail.party}` : ''}
+            {detail.author ? ` — ${detail.author}` : ''}
           </p>
           <div style={{ marginTop: 10, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <span className="subtext">Workflow</span>
@@ -554,7 +594,7 @@ export default function DocumentsPage({
                     const allowed = await (window as any).api.workflowAllowed?.(detail.id);
                     setDetail((prev: any) => (prev ? { ...prev, allowed_transitions: allowed?.transitions || [] } : prev));
                   } catch (err: any) {
-                    onNotice(err?.message || tr('Переход недоступен', 'Переход нunitqtyупен'));
+                    onNotice(err?.message || tr('Переход недоступен', 'Transition not allowed'));
                   } finally {
                     setBusy(false);
                   }
@@ -597,14 +637,14 @@ export default function DocumentsPage({
 
           {(detail.children || []).length > 0 && (
             <div style={{ marginBottom: 12 }}>
-              <div className="section-label">{tr('Следствия', 'Fromлunitствия')}</div>
+              <div className="section-label">{tr('Следствия', 'Follow-ups')}</div>
               <ul className="doc-chain-list">
                 {detail.children.map((child: any) => (
                   <li key={child.id}>
                     <button type="button" className="btn btn-text mono" onClick={() => void openDetailById(Number(child.id))}>
                       {child.doc_no}
                     </button>
-                    <span className="subtext"> · {KIND_LABELS[child.doc_type] || child.doc_type} · {child.status}</span>
+                    <span className="subtext"> — {KIND_LABELS[child.doc_type] || child.doc_type} — {child.status}</span>
                     {STOCK_KINDS.has(child.doc_type) && child.status === 'posted' && (
                       <button
                         type="button"
@@ -636,7 +676,7 @@ export default function DocumentsPage({
 
           <div style={{ marginBottom: 14 }}>
             <div className="table-header" style={{ marginBottom: 8 }}>
-              <div className="section-label" style={{ margin: 0 }}>{tr('Вложения', 'Вложения')}</div>
+              <div className="section-label" style={{ margin: 0 }}>{tr('Вложения', 'Attachments')}</div>
               <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void addAttachments()}>
                 {tr('Добавить файл', 'Add file')}
                               </button>
@@ -651,11 +691,11 @@ export default function DocumentsPage({
                       {file.file_name}
                     </button>
                     <span className="subtext">
-                      {' '}· v{file.version} · {formatBytes(file.size_bytes)}
-                      {file.uploaded_by ? ` · ${file.uploaded_by}` : ''}
+                      {' '}— v{file.version}, {formatBytes(file.size_bytes)}
+                      {file.uploaded_by ? ` — ${file.uploaded_by}` : ''}
                     </span>
                     <button type="button" className="btn btn-text" disabled={busy} onClick={() => void saveAttachmentAs(file.id)}>
-                      {tr('Сохранить как…', 'Save as…')}
+                      {tr('Сохранить как', 'Save as')}
                                           </button>
                     <button type="button" className="btn btn-text" disabled={busy} onClick={() => void removeAttachment(file.id, file.file_name)}>
                       {tr('Удалить', 'Delete')}
@@ -672,13 +712,13 @@ export default function DocumentsPage({
                 <tr>
                   <th>{tr('Товар', 'Item')}</th>
                   <th>{tr('Роль', 'Role')}</th>
-                  <th>{tr('Кол-во', 'Кол-во')}</th>
-                  <th>{tr('Пара', 'Пара')}</th>
+                  <th>{tr('Кол-во', 'Qty')}</th>
+                  <th>{tr('Пара', 'Pair')}</th>
                 </tr>
               </thead>
               <tbody>
                 {(detail.lines || []).length === 0 && (
-                  <tr><td colSpan={4} style={{ textAlign: 'center', color: 'var(--muted)' }}>{tr('Строк нет', 'Fromтрок нет')}</td></tr>
+                  <tr><td colSpan={4} className="table-empty-cell">{tr('Строк нет', 'No lines')}</td></tr>
                 )}
                 {(detail.lines || []).map((line: any) => (
                   <tr key={line.id || `${line.item_id}-${line.line_role}`}>
@@ -770,7 +810,7 @@ export default function DocumentsPage({
       {printTarget && (
         <PrintJobDialog
           open
-          title={tr(`Печать · ${printTarget.number}`, `Print · ${printTarget.number}`)}
+          title={tr(`Печать — ${printTarget.number}`, `Print — ${printTarget.number}`)}
           forms={printForms.map((f) => ({ id: f.id, label: f.label, hint: f.hint, isDefault: f.isDefault }))}
           defaultFormId={printFormId}
           busy={busy}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import FloatingWidget from './FloatingWidget';
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
 
 export default function LocationContentsDialog({ location, onClose, onCleared, onStartRevision }: any) {
   const { tr } = useI18n();
@@ -8,7 +9,7 @@ export default function LocationContentsDialog({ location, onClose, onCleared, o
   const [error, setError] = useState('');
   useEffect(() => { (window as any).api.getLocationContents(location.id).then(setContents).catch(() => setError(tr('Не удалось загрузить содержимое', 'Could not load contents'))); }, [location.id, tr]);
   async function clear() {
-    if (!window.confirm(tr(`Очистить ячейку «${location.name}»? Все позиции будут списаны.`, `Clear bin «${location.name}»? All lines will be written off.`))) return;
+    if (!(await askConfirm(tr(`Очистить ячейку «${location.name}»? Все позиции будут списаны.`, `Clear bin «${location.name}»? All lines will be written off.`)))) return;
     try { await (window as any).api.clearLocation(location.id); onCleared(); } catch (clearError: any) { setError(clearError?.message || tr('Не удалось очистить ячейку', 'Could not clear bin')); }
   }
   return (

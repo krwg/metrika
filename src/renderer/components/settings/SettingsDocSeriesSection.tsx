@@ -1,4 +1,5 @@
 import { useI18n } from '../../i18n';
+import ThemedSelect from '../ThemedSelect';
 export default function SettingsDocSeriesSection(props: {
   livePreview: any;
   loadSeries: any;
@@ -55,24 +56,24 @@ export default function SettingsDocSeriesSection(props: {
                         />
                       </td>
                       <td>
-                        <select
+                        <ThemedSelect
+                          aria-label={tr('Разрядность', 'Pad')}
                           value={String(row.pad || 4)}
-                          onChange={(e) => updateSeriesRow(row.doc_type, { pad: Number(e.target.value) || 4 })}
-                        >
-                          {[2, 3, 4, 5, 6].map((n) => (
-                            <option key={n} value={n}>{n}</option>
-                          ))}
-                        </select>
+                          onChange={(v) => updateSeriesRow(row.doc_type, { pad: Number(v) || 4 })}
+                          options={[2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: String(n) }))}
+                        />
                       </td>
                       <td>
-                        <select
+                        <ThemedSelect
+                          aria-label={tr('Период', 'Period')}
                           value={row.period || 'none'}
-                          onChange={(e) => updateSeriesRow(row.doc_type, { period: e.target.value })}
-                        >
-                          <option value="none">{tr('Без сброса', 'No reset')}</option>
-                          <option value="year">{tr('Год', 'Year')}</option>
-                          <option value="month">{tr('Месяц', 'Month')}</option>
-                        </select>
+                          onChange={(v) => updateSeriesRow(row.doc_type, { period: v })}
+                          options={[
+                            { value: 'none', label: tr('Без сброса', 'No reset') },
+                            { value: 'year', label: tr('Год', 'Year') },
+                            { value: 'month', label: tr('Месяц', 'Month') },
+                          ]}
+                        />
                       </td>
                       <td>
                         <input
@@ -231,11 +232,16 @@ export default function SettingsDocSeriesSection(props: {
                 />
               </label>
               <label>{tr('Базовый статус', 'Base status')}
-                <select value={wfDraft.maps_to} onChange={(e) => setWfDraft({ ...wfDraft, maps_to: e.target.value })}>
-                  <option value="draft">draft</option>
-                  <option value="posted">posted</option>
-                  <option value="cancelled">cancelled</option>
-                </select>
+                <ThemedSelect
+                  aria-label={tr('Базовый статус', 'Base status')}
+                  value={wfDraft.maps_to}
+                  onChange={(v) => setWfDraft({ ...wfDraft, maps_to: v })}
+                  options={[
+                    { value: 'draft', label: 'draft' },
+                    { value: 'posted', label: 'posted' },
+                    { value: 'cancelled', label: 'cancelled' },
+                  ]}
+                />
               </label>
             </div>
             <div className="settings-actions" style={{ marginTop: 12 }}>

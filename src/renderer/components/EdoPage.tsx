@@ -1,4 +1,5 @@
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
 import { useEffect, useMemo, useState } from 'react';
 import FloatingWidget from './FloatingWidget';
 
@@ -348,7 +349,7 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
   }
 
   async function removeDoc(id: number) {
-    if (!window.confirm(tr('Удалить документ безвозвратно?', 'Delete документ безвозвратно?'))) return;
+    if (!(await askConfirm(tr('Удалить документ безвозвратно?', 'Delete документ безвозвратно?')))) return;
     try {
       await (window as any).api.deleteEdoDocument(id);
       setEditing(null);
@@ -404,7 +405,7 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
           <h1>{tr('ЭДО', 'EDI')}</h1>
           <p>
             {tr('Внутренний контур организации: каталог заявлений, шаблоны, журнал статусов.', 'In-org workflow: request catalog, templates, status journal.')}
-            {tr('Локальная «Подпись» — штамп Metrika. Юридический контур: кнопка «Пакет оператору» (Диадок/СБИС/файл) и Настройки → Интеграции (КЭП/API).', 'Локальная «Toдпись» — штамп Metrika. Юридический контур: кнопка «Operator package» (Диадок/FromБИFrom/файл) и Settings → Интеграции (КЭП/API).')}
+            {tr('«Подпись» — штамп Metrika. Юридический контур: кнопка «Пакет оператору» (Диадок/СБИС/файл) и Настройки → Интеграции (КЭП/API).', '“Sign” is a Metrika stamp. Legal contour: “Operator package” (Diadoc/Saby/file) and Settings → Integrations (QES/API).')}
                       </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -423,7 +424,7 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
           </div>
           <div style={{ padding: '12px 20px 0', display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <input
-              placeholder={tr('Поиск по формам…', 'Search по формам…')}
+              placeholder={tr('Поиск по формам', 'Search по формам')}
               value={catalogQ}
               onChange={(e) => setCatalogQ(e.target.value)}
               style={{ maxWidth: 320 }}
@@ -462,7 +463,7 @@ export default function EdoPage({ refreshToken, onNotice, onChanged, session }: 
             <span className="table-caption">{rows.length}</span>
           </div>
           <div style={{ padding: '12px 20px 0', display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <input placeholder={tr('Поиск…', 'Search…')} value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 280 }} />
+            <input placeholder={tr('Поиск', 'Search')} value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 280 }} />
             <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label={tr('Статус', 'Status')}>
               <option value="">{tr('Все статусы', 'All statuses')}</option>
               <option value="draft">{tr('Черновик', 'Draft')}</option>

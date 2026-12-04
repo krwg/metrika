@@ -90,7 +90,7 @@ pub fn reserve_project(
     return Err(CoreError::msg("Зарезервировать можно только черновик"));
   }
 
-  let actor = user_name.unwrap_or("Локальный оператор");
+  let actor = user_name.unwrap_or("Оператор");
   let doc_ref = order_no
     .filter(|s| !s.is_empty())
     .unwrap_or_else(|| format!("WO-{project_id}"));
@@ -206,7 +206,7 @@ pub fn release_project(conn: &Connection, project_id: i64, user_name: Option<&st
   if !is_active_status(&status) {
     return Err(CoreError::msg("Снять резерв можно только у активного заказа"));
   }
-  let actor = user_name.unwrap_or("Локальный оператор");
+  let actor = user_name.unwrap_or("Оператор");
   let doc_ref = order_no
     .filter(|s| !s.is_empty())
     .unwrap_or_else(|| format!("WO-{project_id}"));
@@ -280,7 +280,7 @@ pub fn consume_project(
   if !is_active_status(&status) {
     return Err(CoreError::msg("Сначала зарезервируйте компоненты"));
   }
-  let actor = user_name.unwrap_or("Локальный оператор");
+  let actor = user_name.unwrap_or("Оператор");
   let doc_ref = order_no
     .filter(|s| !s.is_empty())
     .unwrap_or_else(|| format!("WO-{project_id}"));
