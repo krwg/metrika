@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useI18n } from '../i18n';
 import { canOpenPage } from '../permissions';
 import type { Page } from './WorkspaceChrome';
@@ -14,40 +15,95 @@ type Props = {
 
 type NavItem = { id: Page; labelKey?: string; label?: string };
 
-const NAV: NavItem[] = [
-  { id: 'dashboard', labelKey: 'overview' },
-  { id: 'items', labelKey: 'items' },
-  { id: 'categories', labelKey: 'categories' },
-  { id: 'units', labelKey: 'units' },
-  { id: 'replenishment', labelKey: 'replenishment' },
-  { id: 'purchases', labelKey: 'purchases' },
-  { id: 'locations', labelKey: 'locations' },
-  { id: 'inventory', labelKey: 'inventory' },
-  { id: 'projects', labelKey: 'projects' },
-  { id: 'reserves', labelKey: 'reserves' },
-  { id: 'tsd', labelKey: 'tsd' },
-  { id: 'abc', labelKey: 'analytics' },
-  { id: 'templates', labelKey: 'templates' },
-  { id: 'quality', labelKey: 'quality' },
-  { id: 'documents', labelKey: 'documents' },
-  { id: 'assets', labelKey: 'assets' },
-  { id: 'edo', labelKey: 'edo' },
-  { id: 'employees', labelKey: 'employees' },
-  { id: 'company', labelKey: 'company' },
-  { id: 'organizations', labelKey: 'organizations' },
-  { id: 'cabinet', labelKey: 'cabinet' },
-  { id: 'audit', labelKey: 'audit' },
-  { id: 'history', labelKey: 'history' },
-  { id: 'info', labelKey: 'info' },
-  { id: 'settings', labelKey: 'settings' },
+type NavGroup = {
+  id: string;
+  labelKey: string;
+  items: NavItem[];
+};
+
+const NAV_GROUPS: NavGroup[] = [
+  {
+    id: 'home',
+    labelKey: 'navGroupHome',
+    items: [{ id: 'dashboard', labelKey: 'overview' }],
+  },
+  {
+    id: 'catalog',
+    labelKey: 'navGroupCatalog',
+    items: [
+      { id: 'items', labelKey: 'items' },
+      { id: 'categories', labelKey: 'categories' },
+      { id: 'units', labelKey: 'units' },
+    ],
+  },
+  {
+    id: 'warehouse',
+    labelKey: 'navGroupWarehouse',
+    items: [
+      { id: 'locations', labelKey: 'locations' },
+      { id: 'inventory', labelKey: 'inventory' },
+      { id: 'reserves', labelKey: 'reserves' },
+      { id: 'replenishment', labelKey: 'replenishment' },
+      { id: 'tsd', labelKey: 'tsd' },
+    ],
+  },
+  {
+    id: 'ops',
+    labelKey: 'navGroupOps',
+    items: [
+      { id: 'purchases', labelKey: 'purchases' },
+      { id: 'projects', labelKey: 'projects' },
+      { id: 'documents', labelKey: 'documents' },
+    ],
+  },
+  {
+    id: 'analytics',
+    labelKey: 'navGroupAnalytics',
+    items: [
+      { id: 'abc', labelKey: 'analytics' },
+      { id: 'quality', labelKey: 'quality' },
+      { id: 'history', labelKey: 'warehouseJournal' },
+    ],
+  },
+  {
+    id: 'company',
+    labelKey: 'navGroupCompany',
+    items: [
+      { id: 'company', labelKey: 'company' },
+      { id: 'organizations', labelKey: 'organizations' },
+      { id: 'employees', labelKey: 'employees' },
+      { id: 'edo', labelKey: 'edo' },
+      { id: 'assets', labelKey: 'assets' },
+      { id: 'cabinet', labelKey: 'cabinet' },
+    ],
+  },
+  {
+    id: 'debug',
+    labelKey: 'navGroupDebug',
+    items: [
+      { id: 'audit', labelKey: 'audit' },
+    ],
+  },
+  {
+    id: 'system',
+    labelKey: 'navGroupSystem',
+    items: [
+      { id: 'templates', labelKey: 'templates' },
+      { id: 'info', labelKey: 'info' },
+      { id: 'settings', labelKey: 'settings' },
+    ],
+  },
 ];
+
+const NAV_FLAT: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 
 export default function Sidebar({ page, onChange, open = true, onClose, collapsed = false, session }: Props) {
   const { t, tr } = useI18n();
-  const [navOrder, setNavOrder] = useState<string[]>(NAV.map((x) => x.id));
+  const [navOrder, setNavOrder] = useState<string[]>(NAV_FLAT.map((x) => x.id));
   const [navHidden, setNavHidden] = useState<string[]>([]);
   const [customLabels, setCustomLabels] = useState<Record<string, string>>({});
   const [customForms, setCustomForms] = useState<NavItem[]>([]);
+  const [openGroupId, setOpenGroupId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,7 +118,7 @@ export default function Sidebar({ page, onChange, open = true, onClose, collapse
             setCustomLabels(parsed.customLabels);
           }
         }
-      } catch {  }
+      } catch { /* ignore */ }
       try {
         const forms = await (window as any).api.listActiveCustomForms?.();
         if (cancelled) return;
@@ -77,27 +133,93 @@ export default function Sidebar({ page, onChange, open = true, onClose, collapse
     return () => { cancelled = true; };
   }, [session?.organization?.id]);
 
-  const items = useMemo(() => {
+  const groups = useMemo(() => {
     const byId = new Map<string, NavItem>();
-    for (const row of NAV) byId.set(row.id, row);
+    for (const row of NAV_FLAT) byId.set(row.id, row);
     for (const row of customForms) byId.set(row.id, row);
-    const ordered: NavItem[] = [];
-    for (const id of navOrder) {
-      const row = byId.get(id);
-      if (row) ordered.push(row);
+    const visible = (it: NavItem) => !navHidden.includes(it.id) && canOpenPage(session, it.id);
+
+    const result: { id: string; label: string; items: NavItem[] }[] = [];
+    for (const group of NAV_GROUPS) {
+      const orderedIds = [
+        ...navOrder.filter((id) => group.items.some((it) => it.id === id)),
+        ...group.items.map((it) => it.id).filter((id) => !navOrder.includes(id)),
+      ];
+      const items: NavItem[] = [];
+      for (const id of orderedIds) {
+        const row = byId.get(id);
+        if (row && visible(row) && group.items.some((g) => g.id === id)) items.push(row);
+      }
+      if (items.length) result.push({ id: group.id, label: t(group.labelKey), items });
     }
-    for (const row of [...NAV, ...customForms]) {
-      if (!ordered.some((x) => x.id === row.id)) ordered.push(row);
+
+    const customVisible = customForms.filter(visible);
+    if (customVisible.length) {
+      result.push({
+        id: 'forms',
+        label: t('navGroupForms'),
+        items: [
+          ...navOrder.filter((id) => customVisible.some((it) => it.id === id)).map((id) => byId.get(id)!),
+          ...customVisible.filter((it) => !navOrder.includes(it.id)),
+        ],
+      });
     }
-    return ordered.filter((it) => !navHidden.includes(it.id) && canOpenPage(session, it.id));
-  }, [navOrder, navHidden, session, customForms]);
+    return result;
+  }, [navOrder, navHidden, session, customForms, t]);
+
+  const openGroup = groups.find((g) => g.id === openGroupId) || null;
+
+  function itemLabel(it: NavItem) {
+    return it.label || customLabels[it.id] || (it.labelKey ? t(it.labelKey) : it.id);
+  }
+
+  function openSection(groupId: string) {
+    const group = groups.find((g) => g.id === groupId);
+    if (!group) return;
+    if (group.items.length === 1) {
+      onChange(group.items[0].id);
+      setOpenGroupId(null);
+      onClose?.();
+      return;
+    }
+    setOpenGroupId((current) => (current === groupId ? null : groupId));
+  }
+
+  function pickItem(it: NavItem) {
+    onChange(it.id);
+    setOpenGroupId(null);
+    onClose?.();
+  }
+
+  const flyout = openGroup ? createPortal(
+    <>
+      <div className="nav-flyout-backdrop" onClick={() => setOpenGroupId(null)} aria-hidden />
+      <div className="nav-flyout" role="dialog" aria-label={openGroup.label}>
+        <h2 className="nav-flyout-title">{openGroup.label}</h2>
+        <p className="nav-flyout-hint">{tr('Подразделы', 'Subsections')}</p>
+        <div className="nav-flyout-list">
+          {openGroup.items.map((it) => (
+            <button
+              key={it.id}
+              type="button"
+              className={`nav-flyout-item ${page === it.id ? 'is-active' : ''}`}
+              onClick={() => pickItem(it)}
+            >
+              {itemLabel(it)}
+            </button>
+          ))}
+        </div>
+      </div>
+    </>,
+    document.body,
+  ) : null;
 
   return (
     <>
       {open && <div className="sidebar-backdrop" onClick={onClose} aria-hidden />}
       <aside className={`sidebar ${open ? 'is-open' : ''} ${collapsed ? 'is-collapsed' : ''}`}>
         <div className="logo">
-          <div className="logo-mark">М</div>
+          <div className="logo-mark" aria-hidden="true"><img src={new URL('../assets/metrika-mark.png', import.meta.url).href} alt="" width={36} height={36} /></div>
           <div className="logo-text-wrap">
             <div className="logo-text">{t('appNameShort')}</div>
           </div>
@@ -106,31 +228,32 @@ export default function Sidebar({ page, onChange, open = true, onClose, collapse
           )}
         </div>
 
-        <nav className="sidebar-nav">
-          {items.map((it) => (
-            <button
-              key={it.id}
-              type="button"
-              className={`nav-item ${page === it.id ? 'active' : ''}`}
-              onClick={() => {
-                onChange(it.id);
-                onClose?.();
-              }}
-            >
-              <span>
-                {it.label
-                  || customLabels[it.id]
-                  || (it.labelKey ? t(it.labelKey) : it.id)}
-              </span>
-            </button>
-          ))}
+        <nav className="sidebar-nav" aria-label={tr('Разделы', 'Sections')}>
+          {groups.map((group) => {
+            const active = group.items.some((it) => it.id === page);
+            const isOpen = openGroupId === group.id;
+            return (
+              <button
+                key={group.id}
+                type="button"
+                className={`nav-section-btn ${isOpen ? 'is-open' : ''} ${active ? 'has-active' : ''}`}
+                title={collapsed ? group.label : undefined}
+                onClick={() => openSection(group.id)}
+              >
+                <span>{group.label}</span>
+                {group.items.length > 1 && !collapsed && (
+                  <span className="nav-section-chevron" aria-hidden>{isOpen ? '▾' : '▸'}</span>
+                )}
+              </button>
+            );
+          })}
         </nav>
 
         <div className="sidebar-footer">
           <div>{t('warehouseAccounting')}</div>
-          <div>2026</div>
         </div>
       </aside>
+      {flyout}
     </>
   );
 }

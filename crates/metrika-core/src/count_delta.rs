@@ -1,5 +1,6 @@
 use rusqlite::{params, Connection, OptionalExtension};
 
+use crate::dbutil::with_transaction;
 use crate::error::{CoreError, Result};
 use crate::ledger::{insert_ledger, LedgerEntry};
 use crate::lot_mgmt::find_or_create_lot;
@@ -140,92 +141,93 @@ pub fn apply_count_delta_at_location(
     serials.clear();
   }
 
-  if delta < 0.0 {
-    if track_serials != 0 && !serials.is_empty() {
-      issue_serials(
-        conn,
-        item_id,
-        location_id,
-        &serials,
-        input.document_ref.as_deref(),
-      )?;
-    }
-    for slice in allocate_lots_for_issue(conn, item_id, location_id, delta.abs())? {
-      add_stock_at_location(conn, item_id, location_id, -slice.quantity, Some(slice.lot_id))?;
+  with_transaction(conn, |tx| {
+    if delta < 0.0 {
+      if track_serials != 0 && !serials.is_empty() {
+        issue_serials(
+          tx,
+          item_id,
+          location_id,
+          &serials,
+          input.document_ref.as_deref(),
+        )?;
+      }
+      for slice in allocate_lots_for_issue(tx, item_id, location_id, delta.abs())? {
+        add_stock_at_location(tx, item_id, location_id, -slice.quantity, Some(slice.lot_id))?;
+        insert_ledger(
+          tx,
+          &LedgerEntry {
+            item_id,
+            location_id: Some(location_id),
+            entry_type: "out".into(),
+            quantity: slice.quantity,
+            comment: Some(input.comment.clone()),
+            reason: Some(input.reason.clone()),
+            source: Some(input.source.clone()),
+            document_ref: input.document_ref.clone(),
+            lot_id: if slice.lot_id > 0 {
+              Some(slice.lot_id)
+            } else {
+              None
+            },
+            ..Default::default()
+          },
+        )?;
+      }
+    } else {
+      let mut lot_id = normalize_lot_id(input.surplus_lot_id);
+      if lot_id == 0 && track_lots != 0 {
+        if let Some(ref auto) = input.auto_surplus_lot_no {
+          let auto = auto.trim();
+          if !auto.is_empty() {
+            let lot = find_or_create_lot(
+              tx,
+              item_id,
+              auto,
+              None,
+              None,
+              Some(if input.comment.trim().is_empty() {
+                "Излишек ревизии"
+              } else {
+                input.comment.as_str()
+              }),
+            )?;
+            lot_id = normalize_lot_id(Some(lot.id));
+          }
+        }
+      }
+      add_stock_at_location(tx, item_id, location_id, delta, Some(lot_id))?;
+      if track_serials != 0 && !serials.is_empty() {
+        receive_serials(
+          tx,
+          item_id,
+          location_id,
+          &serials,
+          if lot_id > 0 { Some(lot_id) } else { None },
+          input.document_ref.as_deref(),
+          Some(input.comment.as_str()),
+        )?;
+      }
       insert_ledger(
-        conn,
+        tx,
         &LedgerEntry {
           item_id,
           location_id: Some(location_id),
-          entry_type: "out".into(),
-          quantity: slice.quantity,
+          entry_type: "in".into(),
+          quantity: delta,
           comment: Some(input.comment.clone()),
           reason: Some(input.reason.clone()),
           source: Some(input.source.clone()),
           document_ref: input.document_ref.clone(),
-          lot_id: if slice.lot_id > 0 {
-            Some(slice.lot_id)
-          } else {
-            None
-          },
+          lot_id: if lot_id > 0 { Some(lot_id) } else { None },
           ..Default::default()
         },
       )?;
     }
-  } else {
-    let mut lot_id = normalize_lot_id(input.surplus_lot_id);
-    if lot_id == 0 && track_lots != 0 {
-      if let Some(ref auto) = input.auto_surplus_lot_no {
-        let auto = auto.trim();
-        if !auto.is_empty() {
-          let lot = find_or_create_lot(
-            conn,
-            item_id,
-            auto,
-            None,
-            None,
-            Some(if input.comment.trim().is_empty() {
-              "Излишек ревизии"
-            } else {
-              input.comment.as_str()
-            }),
-          )?;
-          lot_id = normalize_lot_id(Some(lot.id));
-        }
-      }
-    }
-    add_stock_at_location(conn, item_id, location_id, delta, Some(lot_id))?;
-    if track_serials != 0 && !serials.is_empty() {
-      receive_serials(
-        conn,
-        item_id,
-        location_id,
-        &serials,
-        if lot_id > 0 { Some(lot_id) } else { None },
-        input.document_ref.as_deref(),
-        Some(input.comment.as_str()),
-      )?;
-    }
-    insert_ledger(
-      conn,
-      &LedgerEntry {
-        item_id,
-        location_id: Some(location_id),
-        entry_type: "in".into(),
-        quantity: delta,
-        comment: Some(input.comment.clone()),
-        reason: Some(input.reason.clone()),
-        source: Some(input.source.clone()),
-        document_ref: input.document_ref.clone(),
-        lot_id: if lot_id > 0 { Some(lot_id) } else { None },
-        ..Default::default()
-      },
-    )?;
-  }
-
-  Ok(CountDeltaResult {
-    delta,
-    previous,
-    target,
+    Ok(CountDeltaResult {
+      delta,
+      previous,
+      target,
+    })
   })
 }

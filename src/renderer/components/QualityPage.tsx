@@ -1,4 +1,5 @@
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
 import { useEffect, useState } from 'react';
 
 type Issue = {
@@ -155,14 +156,14 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
     const where = one
       ? tr(`nnТовар: ${row?.name || '—'}nЯчейка: ${row?.location_name || '—'}`, `nnItem: ${row?.name || '—'}nBin: ${row?.location_name || '—'}`)
       : '';
-    if (!window.confirm(
+    if (!(await askConfirm(
       (one
         ? tr('Подтянуть учёт к тому, что реально лежит в этой ячейке?', 'Toдтянуть учёт к тому, что реально лежит в этой ячейке?')
         : tr('Подтянуть учёт ко всем проблемным ячейкам?', 'Toдтянуть учёт ко всем проблемным ячейкам?'))
       + where
       + tr('nnКоличество на полке не изменится.n', 'nnКоличество на полке не изменится.n')
       + tr('В историю движений запишется служебная корректировка — оценка качества станет выше.', 'В историю движений запишется служебная корректировка — оценка качества станет выше.'),
-    )) return;
+    ))) return;
     const key = one ? `heal-${row!.item_id}-${row!.location_id}-${row!.lot_id ?? 0}` : 'heal-drift';
     setBusyKey(key);
     try {
@@ -197,13 +198,13 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
   }
 
   async function rebuildFromLedger() {
-    if (!window.confirm(
+    if (!(await askConfirm(
       tr('Перезаписать остатки на полках по журналу движений?nn', 'Перезаписать qtyатки на полках по журналу движений?nn')
       + tr('Внимание: цифры в ячейках станут такими, как в истории приходов и расходов.n', 'Внимание: цифры в ячейках станут такими, как в истории приходов и расходов.n')
       + tr('Если в журнале ошибка (например, «минус»), полка по этой ячейке не обновится.nn', 'Если в журнале ошибка (например, «минус»), полка по этой ячейке не обновится.nn')
       + tr('Обычно нужнее кнопка «Выровнять» — она не трогает полку.n', 'Обычно нужнее кнопка «Reconcile» — она не трогает полку.n')
       + tr('Перед этим лучше сделать резервную копию в Настройках.', 'Перunit этим лучше сделать резервную копию в Настройках.'),
-    )) return;
+    ))) return;
     setBusyKey('rebuild-ledger');
     try {
       const result = await (window as any).api.rebuildInventoryFromLedger();
@@ -288,7 +289,7 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
   }
 
   if (loading && !report) {
-    return <div className="empty" style={{ padding: 60 }}><p>{tr('Анализ базы данных…', 'Анализ базы данных…')}</p></div>;
+    return <div className="empty" style={{ padding: 60 }}><p>{tr('Анализ базы данных', 'Анализ базы данных')}</p></div>;
   }
 
   if (!report) {
@@ -311,7 +312,7 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
           <p>{tr('Проверка, всё ли сходится на складе. Нажмите штраф — увидите проблемные места и кнопку, как исправить.', 'Проверка, всё ли сходится на складе. Нажмите штраф — увидите проблемные места и кнопку, как исправить.')}</p>
         </div>
         <button className="btn btn-secondary" onClick={() => void load()} disabled={loading}>
-          {loading ? tr('Обновление…', 'Обновление…') : tr('Обновить отчёт', 'Refresh отчёт')}
+          {loading ? tr('Обновление', 'Обновление') : tr('Обновить отчёт', 'Refresh отчёт')}
         </button>
       </div>
 
@@ -604,7 +605,7 @@ export default function QualityPage({ refreshToken, onOpenItem, onChanged, onNot
                             <button
                               className="btn btn-primary"
                               onClick={async () => {
-                                if (!window.confirm(tr(`Объединить «${item.a.name}» в «${item.b.name}»?`, `Merge «${item.a.name}» в «${item.b.name}»?`))) return;
+                                if (!(await askConfirm(tr(`Объединить «${item.a.name}» в «${item.b.name}»?`, `Merge «${item.a.name}» в «${item.b.name}»?`)))) return;
                                 try {
                                   await (window as any).api.mergeCategories(item.a.id, item.b.id);
                                   onNotice?.(tr('Категории объединены', 'Категории объunitинены'));

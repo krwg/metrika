@@ -544,19 +544,24 @@ export function rustTransferSerials(input: {
 
 export function rustApplyCountDeltaAtLocation(input: CountDeltaInputJs): CountDeltaResultJs | null {
   if (!preferRust()) return null;
-  return tryLoadAddon()!.applyCountDeltaAtLocation(dbPath(), {
-    item_id: Number(input.item_id),
-    location_id: Number(input.location_id),
-    target_quantity: Number(input.target_quantity),
-    comment: String(input.comment || ''),
-    reason: String(input.reason || ''),
-    source: String(input.source || 'MANUAL'),
-    document_ref: input.document_ref ?? null,
-    serials: input.serials ?? [],
-    surplus_lot_id: input.surplus_lot_id ?? null,
-    auto_surplus_lot_no: input.auto_surplus_lot_no ?? null,
-    skip_serials: Boolean(input.skip_serials),
-  });
+  try {
+    return tryLoadAddon()!.applyCountDeltaAtLocation(dbPath(), {
+      item_id: Number(input.item_id),
+      location_id: Number(input.location_id),
+      target_quantity: Number(input.target_quantity),
+      comment: String(input.comment || ''),
+      reason: String(input.reason || ''),
+      source: String(input.source || 'MANUAL'),
+      document_ref: input.document_ref ?? null,
+      serials: input.serials ?? [],
+      surplus_lot_id: input.surplus_lot_id ?? null,
+      auto_surplus_lot_no: input.auto_surplus_lot_no ?? null,
+      skip_serials: Boolean(input.skip_serials),
+    });
+  } catch (error) {
+    console.warn('[Metrika] rust applyCountDeltaAtLocation failed, using ts:', error);
+    return null;
+  }
 }
 
 export function rustFindOrCreateLot(input: {

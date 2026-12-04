@@ -185,25 +185,7 @@ export function listEdoTemplates(filters: { activeOnly?: boolean; form_type?: st
 
 export function syncEdoCatalogTemplates() {
   const db = getDb();
-  const upsert = db.prepare(`
-    INSERT INTO edo_templates (
-      code, name, form_type, title_template, body_template, description,
-      is_active, sort_order, category, keywords, fields_json
-    ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
-    ON CONFLICT(code) DO UPDATE SET
-      name=excluded.name,
-      form_type=excluded.form_type,
-      title_template=excluded.title_template,
-      body_template=excluded.body_template,
-      description=excluded.description,
-      sort_order=excluded.sort_order,
-      category=excluded.category,
-      keywords=excluded.keywords,
-      fields_json=excluded.fields_json,
-      is_active=1,
-      updated_at=CURRENT_TIMESTAMP
-  `);
-
+  // Partial UNIQUE(code) cannot back ON CONFLICT(code) — use select + update/insert.
   const byCode = db.prepare('SELECT id FROM edo_templates WHERE code = ?');
   const update = db.prepare(`
     UPDATE edo_templates SET
@@ -227,17 +209,10 @@ export function syncEdoCatalogTemplates() {
         item.sort_order, item.category, item.keywords, fieldsJson, existing.id,
       );
     } else {
-      try {
-        upsert.run(
-          item.code, item.name, item.form_type, item.title_template, item.body_template,
-          item.description, item.sort_order, item.category, item.keywords, fieldsJson,
-        );
-      } catch {
-        insert.run(
-          item.code, item.name, item.form_type, item.title_template, item.body_template,
-          item.description, item.sort_order, item.category, item.keywords, fieldsJson,
-        );
-      }
+      insert.run(
+        item.code, item.name, item.form_type, item.title_template, item.body_template,
+        item.description, item.sort_order, item.category, item.keywords, fieldsJson,
+      );
     }
     n += 1;
   }

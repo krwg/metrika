@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
 import { notifyCurrencyChanged } from '../currency';
 import PrintFormBuilder from './PrintFormBuilder';
 import SettingsAppearanceSection from './settings/SettingsAppearanceSection';
@@ -14,19 +15,16 @@ import SettingsAutomationSection from './settings/SettingsAutomationSection';
 import SettingsIntegrationsSection from './settings/SettingsIntegrationsSection';
 import SettingsBackupSection from './settings/SettingsBackupSection';
 import SettingsUpdatesSection from './settings/SettingsUpdatesSection';
+import { normalizeThemeId, THEME_OPTIONS } from '../theme';
 
-type Props = { theme: string; onTheme: (theme: string) => void; onNotice: (message: string) => void; onReload: () => void };
-
-const THEMES: { id: string; labelKey: string; groupKey: string }[] = [
-  { id: 'light', labelKey: 'themeLight', groupKey: 'themeGroupBase' },
-  { id: 'dark', labelKey: 'themeDark', groupKey: 'themeGroupBase' },
-  { id: 'oled', labelKey: 'themeOled', groupKey: 'themeGroupExtra' },
-  { id: 'aurora', labelKey: 'themeAurora', groupKey: 'themeGroupExtra' },
-  { id: '1c-light', labelKey: 'theme1cLight', groupKey: 'themeGroup1c' },
-  { id: '1c-dark', labelKey: 'theme1cDark', groupKey: 'themeGroup1c' },
-];
-
-const ALLOWED_THEMES = new Set(THEMES.map((t) => t.id));
+type Props = {
+  theme: string;
+  onTheme: (theme: string) => void;
+  onNotice: (message: string) => void;
+  onReload: () => void;
+  focusSection?: string | null;
+  onFocusSectionConsumed?: () => void;
+};
 
 const DEFAULT_PRINT = {
   barcodeType: 'code128',
@@ -58,22 +56,22 @@ type SeriesRow = {
   preview?: string;
 };
 
-export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Props) {
+export default function SettingsPage({ theme, onTheme, onNotice, onReload, focusSection, onFocusSectionConsumed }: Props) {
     const { locale, setLocale, t, tr } = useI18n();
   const SECTIONS = useMemo(() => [
-    { id: 'appearance', labelKey: 'appearance', hint: tr('Тема и язык', 'Theme and language') },
-    { id: 'scanner', labelKey: 'scannerSection', hint: tr('Порт и поведение', 'Port and behavior') },
-    { id: 'print', labelKey: 'printForms', hint: tr('Этикетки и документы', 'Labels and documents') },
-    { id: 'printBuilder', labelKey: 'printBuilder', hint: tr('ГОСТ и свои шаблоны', 'GOST and custom templates') },
-    { id: 'docSeries', labelKey: 'docSeries', hint: tr('Серии, сброс, подписи статусов', 'Series, reset, status labels') },
-    { id: 'sku', labelKey: 'skuRules', hint: tr('Правила генерации', 'Generation rules') },
-    { id: 'customFields', labelKey: 'customFields', hint: tr('Доп. поля объектов ERP', 'ERP object custom fields') },
-    { id: 'workspace', labelKey: 'workspace', hint: tr('Списки и фильтры', 'Lists and filters') },
-    { id: 'currency', labelKey: 'currencyStock', hint: tr('Валюта, макс. остатки, сроки', 'Currency, caps, expiry') },
-    { id: 'automation', labelKey: 'automation', hint: tr('Правила если → то', 'If → then rules') },
-    { id: 'integrations', labelKey: 'integrations', hint: tr('MIAPI REST и входящие webhooks', 'MIAPI REST and inbound webhooks') },
-    { id: 'backup', labelKey: 'backup', hint: tr('Экспорт и импорт БД', 'Export and import DB') },
-    { id: 'updates', labelKey: 'updates', hint: tr('Версия и GitHub Releases', 'Version and GitHub Releases') },
+      { id: 'appearance', labelKey: 'appearance', hint: tr('Тема и язык', 'Theme and language') },
+      { id: 'scanner', labelKey: 'scannerSection', hint: tr('Порт и поведение', 'Port and behavior') },
+      { id: 'print', labelKey: 'printForms', hint: tr('Этикетки и документы', 'Labels and documents') },
+      { id: 'printBuilder', labelKey: 'printBuilder', hint: tr('ГОСТ и свои шаблоны', 'GOST and custom templates') },
+      { id: 'docSeries', labelKey: 'docSeries', hint: tr('Серии, сброс, подписи статусов', 'Series, reset, status labels') },
+      { id: 'sku', labelKey: 'skuRules', hint: tr('Правила генерации', 'Generation rules') },
+      { id: 'customFields', labelKey: 'customFields', hint: tr('Доп. поля объектов ERP', 'ERP object custom fields') },
+      { id: 'workspace', labelKey: 'workspace', hint: tr('Списки и фильтры', 'Lists and filters') },
+      { id: 'currency', labelKey: 'currencyStock', hint: tr('Валюта, макс. остатки, сроки', 'Currency, caps, expiry') },
+      { id: 'automation', labelKey: 'automation', hint: tr('Правила если → то', 'If → then rules') },
+      { id: 'integrations', labelKey: 'integrations', hint: tr('CommerceML, устройства, ЭДО, плагины', 'CommerceML, devices, EDI, plugins') },
+      { id: 'backup', labelKey: 'backup', hint: tr('Экспорт и импорт БД', 'Export and import DB') },
+      { id: 'updates', labelKey: 'updates', hint: tr('Версия и GitHub Releases', 'Version and GitHub Releases') },
   ], [tr]);
   const [section, setSection] = useState('appearance');
   const [baudRate, setBaudRate] = useState('9600');
@@ -92,6 +90,7 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
   const [skuUseCategory, setSkuUseCategory] = useState('on');
   const [pageSize, setPageSize] = useState('50');
   const [compactFilters, setCompactFilters] = useState('on');
+  const [closeToTray, setCloseToTray] = useState('on');
   const [print, setPrint] = useState<PrintSettings>(DEFAULT_PRINT);
   const [backupKeep, setBackupKeep] = useState('30');
   const [backupInterval, setBackupInterval] = useState('6');
@@ -141,14 +140,6 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
   };
   const [autoForm, setAutoForm] = useState({ ...emptyAutoForm });
   const [autoIntervalDraft, setAutoIntervalDraft] = useState(15);
-  const [miapiStatus, setMiapiStatus] = useState<any>(null);
-  const [miapiPort, setMiapiPortDraft] = useState('47832');
-  const [miapiSecret, setMiapiSecret] = useState('');
-  const [miapiTokens, setMiapiTokens] = useState<any[]>([]);
-  const [miapiTokenLabel, setMiapiTokenLabel] = useState('');
-  const [miapiIssued, setMiapiIssued] = useState<string | null>(null);
-  const [miapiBusy, setMiapiBusy] = useState(false);
-
   async function loadAutomation() {
     try {
       const [meta, rules, log, sched] = await Promise.all([
@@ -197,35 +188,26 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
     }
   }
 
-  async function loadMiapi() {
-    try {
-      const [st, tokens] = await Promise.all([
-        (window as any).api.miapiStatus?.(),
-        (window as any).api.miapiListTokens?.(),
-      ]);
-      setMiapiStatus(st);
-      if (st?.port) setMiapiPortDraft(String(st.port));
-      setMiapiTokens(tokens || []);
-    } catch (e: any) {
-      onNotice(e?.message || (tr('Не удалось загрузить MIAPI', 'Could not load MIAPI')));
-    }
-  }
-
   useEffect(() => {
     try {
       const want = sessionStorage.getItem('metrika.settings.section');
-      if (want && SECTIONS.some((s) => s.id === want)) {
+      if (want) {
         setSection(want);
         sessionStorage.removeItem('metrika.settings.section');
       }
-    } catch {  }
+    } catch { /* ignore */ }
   }, []);
+
+  useEffect(() => {
+    if (!focusSection) return;
+    setSection(focusSection);
+    onFocusSectionConsumed?.();
+  }, [focusSection, onFocusSectionConsumed]);
 
   useEffect(() => {
     if (section === 'docSeries') void loadSeries();
     if (section === 'customFields') void loadCustomFields(cfEntity);
     if (section === 'automation') void loadAutomation();
-    if (section === 'integrations') void loadMiapi();
     if (section === 'updates') void loadUpdates();
   }, [section, cfEntity]);
 
@@ -267,7 +249,7 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
 
   async function resetSeries(docType: string) {
     const label = series.find((r) => r.doc_type === docType)?.label || docType;
-    if (!window.confirm(tr(`Сбросить счётчик серии «${label}»? Следующий номер начнётся с 1.`, `Reset counter for “${label}”? Next number will start from 1.`))) return;
+    if (!(await askConfirm(tr(`Сбросить счётчик серии «${label}»? Следующий номер начнётся с 1.`, `Reset counter for “${label}”? Next number will start from 1.`)))) return;
     setSeriesBusy(true);
     try {
       const result = await (window as any).api.resetDocumentSeries(docType);
@@ -318,6 +300,7 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
       setSkuUseCategory((await (window as any).api.getSetting('sku.useCategoryPrefix', 'on')) || 'on');
       setPageSize((await (window as any).api.getSetting('ui.pageSize', '50')) || '50');
       setCompactFilters((await (window as any).api.getSetting('ui.compactFilters', 'on')) || 'on');
+      setCloseToTray((await (window as any).api.getSetting('ui.closeToTray', 'on')) || 'on');
       setBackupKeep((await (window as any).api.getSetting('backup.keep', '30')) || '30');
       setBackupInterval((await (window as any).api.getSetting('backup.intervalHours', '6')) || '6');
       setCurrencyCode((await (window as any).api.getSetting('currency.code', 'RUB')) || 'RUB');
@@ -348,10 +331,11 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
       } catch {
         setPrint(DEFAULT_PRINT);
       }
-      const savedTheme = await (window as any).api.getSetting('theme', 'light');
-      if (savedTheme && !ALLOWED_THEMES.has(savedTheme)) {
-        onTheme('1c-light');
-        await (window as any).api.setSetting('theme', '1c-light');
+      const savedTheme = await (window as any).api.getSetting('theme', 'dark');
+      const normalized = normalizeThemeId(savedTheme);
+      if (savedTheme !== normalized) {
+        onTheme(normalized);
+        await (window as any).api.setSetting('theme', normalized);
       }
       await refreshAutoBackups();
     })();
@@ -363,8 +347,9 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
   }
 
   async function saveTheme(value: string) {
-    onTheme(value);
-    await (window as any).api.setSetting('theme', value);
+    const next = normalizeThemeId(value);
+    onTheme(next);
+    await (window as any).api.setSetting('theme', next);
     onNotice(tr('Тема сохранена', 'Theme saved'));
   }
 
@@ -388,7 +373,6 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
     }
   }
 
-  const groups = [...new Set(THEMES.map((entry) => entry.groupKey))];
   const currentSection = SECTIONS.find((entry) => entry.id === section);
 
   return <>
@@ -422,8 +406,7 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
 
         {section === 'appearance' && (
           <SettingsAppearanceSection
-          THEMES={THEMES}
-          groups={groups}
+          THEMES={THEME_OPTIONS}
           locale={locale}
           onNotice={onNotice}
           saveTheme={saveTheme}
@@ -540,6 +523,8 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
           save={save}
           setCompactFilters={setCompactFilters}
           setPageSize={setPageSize}
+          closeToTray={closeToTray}
+          setCloseToTray={setCloseToTray}
           />
         )}
 
@@ -584,24 +569,7 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload }: Pro
         )}
 
         {section === 'integrations' && (
-          <SettingsIntegrationsSection
-          loadMiapi={loadMiapi}
-          locale={locale}
-          miapiBusy={miapiBusy}
-          miapiIssued={miapiIssued}
-          miapiPort={miapiPort}
-          miapiSecret={miapiSecret}
-          miapiStatus={miapiStatus}
-          miapiTokenLabel={miapiTokenLabel}
-          miapiTokens={miapiTokens}
-          onNotice={onNotice}
-          setMiapiBusy={setMiapiBusy}
-          setMiapiIssued={setMiapiIssued}
-          setMiapiPortDraft={setMiapiPortDraft}
-          setMiapiSecret={setMiapiSecret}
-          setMiapiStatus={setMiapiStatus}
-          setMiapiTokenLabel={setMiapiTokenLabel}
-          />
+          <SettingsIntegrationsSection locale={locale} onNotice={onNotice} />
         )}
 
         {section === 'backup' && (

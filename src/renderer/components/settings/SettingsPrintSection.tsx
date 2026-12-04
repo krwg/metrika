@@ -1,4 +1,5 @@
 import { useI18n } from '../../i18n';
+import ThemedSelect from '../ThemedSelect';
 export default function SettingsPrintSection(props: {
   locale: any;
   print: any;
@@ -7,17 +8,26 @@ export default function SettingsPrintSection(props: {
 }) {
   const { tr } = useI18n();
   const { locale, print, savePrint, t } = props;
+  const yesNo = [
+    { value: 'on', label: tr('Да', 'Yes') },
+    { value: 'off', label: tr('Нет', 'No') },
+  ];
   return (
     <section className="card settings-card">
             <div className="form-grid">
               <label>{tr('Тип штрихкода на этикетке', 'Label barcode type')}
-                <select value={print.barcodeType} onChange={(event) => savePrint({ ...print, barcodeType: event.target.value })}>
-                  <option value="code128">Code 128</option>
-                  <option value="qrcode">QR Code</option>
-                  <option value="datamatrix">Data Matrix</option>
-                  <option value="ean13">EAN-13</option>
-                  <option value="code39">Code 39</option>
-                </select>
+                <ThemedSelect
+                  aria-label={tr('Тип штрихкода на этикетке', 'Label barcode type')}
+                  value={print.barcodeType}
+                  onChange={(v) => savePrint({ ...print, barcodeType: v })}
+                  options={[
+                    { value: 'code128', label: 'Code 128' },
+                    { value: 'qrcode', label: 'QR Code' },
+                    { value: 'datamatrix', label: 'Data Matrix' },
+                    { value: 'ean13', label: 'EAN-13' },
+                    { value: 'code39', label: 'Code 39' },
+                  ]}
+                />
               </label>
               <label>{tr('Ширина этикетки, мм', 'Label width, mm')}
                 <input type="number" min="20" max="120" value={print.labelWidthMm} onChange={(event) => savePrint({ ...print, labelWidthMm: Number(event.target.value) || 60 })} />
@@ -29,22 +39,28 @@ export default function SettingsPrintSection(props: {
                 <input type="number" min="1" max="20" value={print.copies} onChange={(event) => savePrint({ ...print, copies: Math.max(1, Number(event.target.value) || 1) })} />
               </label>
               <label>{tr('Показывать название', 'Show name')}
-                <select value={print.showName ? 'on' : 'off'} onChange={(event) => savePrint({ ...print, showName: event.target.value === 'on' })}>
-                  <option value="on">{tr('Да', 'Yes')}</option>
-                  <option value="off">{tr('Нет', 'No')}</option>
-                </select>
+                <ThemedSelect
+                  aria-label={tr('Показывать название', 'Show name')}
+                  value={print.showName ? 'on' : 'off'}
+                  onChange={(v) => savePrint({ ...print, showName: v === 'on' })}
+                  options={yesNo}
+                />
               </label>
               <label>{t('showSku')}
-                <select value={print.showSku ? 'on' : 'off'} onChange={(event) => savePrint({ ...print, showSku: event.target.value === 'on' })}>
-                  <option value="on">{tr('Да', 'Yes')}</option>
-                  <option value="off">{tr('Нет', 'No')}</option>
-                </select>
+                <ThemedSelect
+                  aria-label={t('showSku')}
+                  value={print.showSku ? 'on' : 'off'}
+                  onChange={(v) => savePrint({ ...print, showSku: v === 'on' })}
+                  options={yesNo}
+                />
               </label>
               <label>{tr('Показывать цену', 'Show price')}
-                <select value={print.showPrice !== false ? 'on' : 'off'} onChange={(event) => savePrint({ ...print, showPrice: event.target.value === 'on' })}>
-                  <option value="on">{tr('Да', 'Yes')}</option>
-                  <option value="off">{tr('Нет', 'No')}</option>
-                </select>
+                <ThemedSelect
+                  aria-label={tr('Показывать цену', 'Show price')}
+                  value={print.showPrice !== false ? 'on' : 'off'}
+                  onChange={(v) => savePrint({ ...print, showPrice: v === 'on' })}
+                  options={yesNo}
+                />
               </label>
             </div>
             <div className="section-label" style={{ marginTop: 18 }}>{tr('Документы склада (какие формы предлагать)', 'Warehouse documents (available forms)')}</div>

@@ -27,6 +27,8 @@ import {
   normalizeChangeValue,
   type EntityChangeLine,
 } from './customFields';
+import { reconcileCategories } from './categoryService';
+import { reconcileUnits } from './unitService';
 
 let db: Database.Database;
 let dbPath = '';
@@ -43,8 +45,6 @@ export function initDatabase(customPath?: string) {
     openNativeOrgDb(dbPath);
   } catch { /* native optional */ }
   db = new Database(dbPath);
-  db.pragma('foreign_keys = ON');
-  db.pragma('journal_mode = WAL');
   bindOpenDatabase(db, dbPath);
 
   applyMigrations(db, {
@@ -53,15 +53,19 @@ export function initDatabase(customPath?: string) {
       rebuildInventoryFromLedger();
     },
     afterMigrate: () => {
-      try {
-        healQuantityMigrationArtifacts();
-        ensureStockReservesView();
-        purgeStaleReservations();
-        db.prepare('DELETE FROM inventory WHERE quantity <= 0').run();
-      } catch (healError) {
-        console.error('[Metrika] heal after migrate failed:', healError);
-        try { healQuantityMigrationArtifacts(); } catch {  }
-      }
+  try {
+    healQuantityMigrationArtifacts();
+    ensureStockReservesView();
+    purgeStaleReservations();
+    db.prepare('DELETE FROM inventory WHERE quantity <= 0').run();
+    reconcileCategories(db);
+    reconcileUnits(db);
+  } catch (healError) {
+    console.error('[Metrika] heal after migrate failed:', healError);
+    try { healQuantityMigrationArtifacts(); } catch {  }
+    try { reconcileCategories(db); } catch { /* category heal optional */ }
+    try { reconcileUnits(db); } catch { /* unit heal optional */ }
+  }
     },
   });
 
@@ -490,9 +494,19 @@ export function stampedFileName(base: string, ext: string) {
   return `${cleanBase}_${stamp}.${cleanExt}`;
 }
 
-export function backupDatabase(destination: string) {
-  db.pragma('wal_checkpoint(TRUNCATE)');
-  fs.copyFileSync(dbPath, destination);
+/** Prefer SQLite Online Backup API; fall back to checkpoint + copy. */
+export async function backupDatabase(destination: string) {
+  if (!db) throw new Error('База организации не открыта');
+  fs.mkdirSync(path.dirname(destination), { recursive: true });
+  try {
+    await db.backup(destination);
+    return destination;
+  } catch (error) {
+    console.warn('[Metrika] Database#backup failed, using checkpoint copy:', error);
+    db.pragma('wal_checkpoint(TRUNCATE)');
+    fs.copyFileSync(dbPath, destination);
+    return destination;
+  }
 }
 
 export async function restoreDatabase(source: string) {

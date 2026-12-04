@@ -3,9 +3,11 @@ import ItemPickerDialog from './ItemPickerDialog';
 import DateField from './DateField';
 import LocationPicker from './LocationPicker';
 import SuppliersPanel from './SuppliersPanel';
+import ThemedSelect from './ThemedSelect';
 import PrintJobDialog, { type PrintJobResult } from './PrintJobDialog';
 import { useCurrency } from '../currency';
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
 
 export default function PurchasesPage({
   refreshToken,
@@ -20,7 +22,7 @@ export default function PurchasesPage({
   focusOrderId?: number | null;
   onFocusConsumed?: () => void;
 }) {
-  const { tr, locale } = useI18n();
+  const { tr, t, locale } = useI18n();
   const numberLocale = locale === 'en' ? 'en-US' : 'ru-RU';
   const PO_STATUS = useMemo(() => ({
     draft: tr('Черновик', 'Draft'),
@@ -206,7 +208,7 @@ export default function PurchasesPage({
   }
 
   async function removeShipment(id: number) {
-    if (!window.confirm(tr('Удалить отправление?', 'Delete shipment?'))) return;
+    if (!(await askConfirm(tr('Удалить отправление?', 'Delete shipment?')))) return;
     try {
       await (window as any).api.deletePurchaseShipment(id);
       if (selected) await openOrder(selected);
@@ -280,9 +282,6 @@ export default function PurchasesPage({
     });
   }, [orders, search, statusFilter]);
 
-  const openValue = orders
-    .filter((o) => ['draft', 'ordered', 'partial'].includes(o.status))
-    .reduce((sum, o) => sum + Number(o.remaining_qty ?? o.total_qty ?? 0), 0);
   const planTotal = lines.reduce((sum, line) => sum + Number(line.quantity || 0) * Number(line.unit_price || 0), 0);
   const factTotal = lines.reduce((sum, line) => {
     const qty = Number(line.received_qty || 0);
@@ -415,8 +414,8 @@ export default function PurchasesPage({
       onChanged();
       onNotice(
         result.unpackedPieces > 0
-          ? tr(`Принято ${result.receivedUnits} уп. → ${result.unpackedPieces} шт · ${PO_STATUS[result.status] || result.status}`, `Received ${result.receivedUnits} pack(s) → ${result.unpackedPieces} pc · ${PO_STATUS[result.status] || result.status}`)
-          : tr(`Принято ${result.receivedUnits} ед. · статус: ${PO_STATUS[result.status] || result.status}`, `Received ${result.receivedUnits} units · status: ${PO_STATUS[result.status] || result.status}`),
+          ? tr(`Принято ${result.receivedUnits} уп. → ${result.unpackedPieces} шт — ${PO_STATUS[result.status] || result.status}`, `Received ${result.receivedUnits} pack(s) → ${result.unpackedPieces} pc — ${PO_STATUS[result.status] || result.status}`)
+          : tr(`Принято ${result.receivedUnits} ед. — статус: ${PO_STATUS[result.status] || result.status}`, `Received ${result.receivedUnits} units — status: ${PO_STATUS[result.status] || result.status}`),
       );
       setError('');
     } catch (e: any) {
@@ -426,7 +425,7 @@ export default function PurchasesPage({
 
   async function unreceivePo() {
     if (!selected) return;
-    if (!window.confirm(tr(`Отменить проведение приёмки ${selected.order_no}? Остатки будут сторнированы.`, `Reverse receipt ${selected.order_no}? Stock will be reversed.`))) return;
+    if (!(await askConfirm(tr(`Отменить проведение приёмки ${selected.order_no}? Остатки будут сторнированы.`, `Reverse receipt ${selected.order_no}? Stock will be reversed.`)))) return;
     try {
       const result = await (window as any).api.unreceivePurchaseOrder(selected.id);
       await openOrder(selected);
@@ -443,34 +442,27 @@ export default function PurchasesPage({
     <>
       <div className="page-header">
         <div>
-          <div className="section-label">{tr('Снабжение', 'Procurement')}</div>
-          <h1>{tr('Закупки', 'Purchases')}</h1>
-          <p>{tr('Заказы поставщикам: плановые и фактические цены/даты, частичная приёмка. Печать — с выбором формы (заказ / накладная / краткая).', 'Supplier orders: planned and actual prices/dates, partial receipt. Print with form choice (order / delivery note / brief).')}</p>
+          <div className="section-label">{tr('Операции', 'Operations')}</div>
+          <h1>{t('purchases')}</h1>
+          <p>{tr('Заказы поставщикам, приёмка и печать', 'Supplier orders, receipt, and print')}</p>
         </div>
-        <div className="table-actions">
-          <button className={`filter-chip ${tab === 'orders' ? 'active' : ''}`} onClick={() => setTab('orders')}>{tr('Заказы PO', 'PO orders')}</button>
-          <button className={`filter-chip ${tab === 'suppliers' ? 'active' : ''}`} onClick={() => setTab('suppliers')}>{tr('Поставщики', 'Suppliers')}</button>
+        <div className="filter-row">
+          <button type="button" className={`filter-chip ${tab === 'orders' ? 'active' : ''}`} onClick={() => setTab('orders')}>{tr('Заказы', 'Orders')}</button>
+          <button type="button" className={`filter-chip ${tab === 'suppliers' ? 'active' : ''}`} onClick={() => setTab('suppliers')}>{tr('Поставщики', 'Suppliers')}</button>
           {tab === 'orders' && (
-            <button className="btn btn-secondary" onClick={fillFromPlan} disabled={!planHint}>
+            <button
+              type="button"
+              className="filter-chip"
+              onClick={() => void fillFromPlan()}
+              disabled={!planHint || !selected}
+              title={!selected ? tr('Откройте заказ', 'Open an order') : undefined}
+            >
               {tr('Из плана', 'From plan')} ({planHint})
             </button>
           )}
         </div>
       </div>
       {error && <div className="form-error page-error">{error}</div>}
-
-      {tab === 'orders' && (
-        <div className="dashboard-grid reorder-summary" style={{ marginBottom: 16 }}>
-          <div className="stat-card"><div className="stat-label">{tr('Всего PO', 'Total POs')}</div><div className="stat-value">{orders.length}</div></div>
-          <div className="stat-card"><div className="stat-label">{tr('К поставке', 'To receive')}</div><div className="stat-value">{openValue}</div><div className="stat-hint">{tr('ед. остаток по открытым', 'units remaining on open POs')}</div></div>
-          <div className="stat-card"><div className="stat-label">{tr('План пополнения', 'Replenishment plan')}</div><div className="stat-value">{planHint}</div><div className="stat-hint">{tr('позиций к заказу', 'lines to order')}</div></div>
-          <div className="stat-card">
-            <div className="stat-label">{tr('Сумма выбранного', 'Selected total')}</div>
-            <div className="stat-value">{Math.round(planTotal).toLocaleString(numberLocale)}</div>
-            <div className="stat-hint">{tr('план', 'plan')} {symbol}{factTotal > 0 ? ` · ${tr('факт', 'actual')} ${Math.round(factTotal).toLocaleString(numberLocale)}` : ''}</div>
-          </div>
-        </div>
-      )}
 
       {tab === 'suppliers' && (
         <SuppliersPanel
@@ -482,39 +474,59 @@ export default function PurchasesPage({
 
       {tab === 'orders' && (
         <div className="project-layout">
-          <section className="card project-list">
-            <div className="table-header"><h2>{tr('Заказы на закупку', 'Purchase orders')}</h2><span className="table-caption">{filteredOrders.length}</span></div>
-            <form className="project-create" onSubmit={createPo}>
-              <select value={poForm.supplier_id} onChange={(e) => setPoForm({ ...poForm, supplier_id: e.target.value })}>
-                <option value="">{tr('Поставщик', 'Supplier')}</option>
-                {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-              <DateField label={tr('Ожидаемая дата', 'Expected date')} value={poForm.expected_at} onChange={(expected_at) => setPoForm({ ...poForm, expected_at })} />
-              <input placeholder={tr('Комментарий', 'Comment')} value={poForm.note} onChange={(e) => setPoForm({ ...poForm, note: e.target.value })} />
-              <button className="btn btn-primary">{tr('Создать заказ', 'Create order')}</button>
+          <section className="card project-list warehouse-panel">
+            <div className="table-header"><h2>{tr('Заказы', 'Orders')}</h2><span className="warehouse-count">{filteredOrders.length}</span></div>
+            <form className="warehouse-toolbar-simple warehouse-toolbar-row-create" onSubmit={createPo}>
+              <label className="warehouse-field warehouse-field-grow">
+                <span>{tr('Поставщик', 'Supplier')}</span>
+                <ThemedSelect
+                  aria-label={tr('Поставщик', 'Supplier')}
+                  value={String(poForm.supplier_id || '')}
+                  onChange={(supplier_id) => setPoForm({ ...poForm, supplier_id })}
+                  options={[
+                    { value: '', label: tr('Не выбран', 'Not selected') },
+                    ...suppliers.map((s) => ({ value: String(s.id), label: s.name })),
+                  ]}
+                />
+              </label>
+              <div className="warehouse-field warehouse-field-date">
+                <DateField label={tr('Ожидается', 'Expected')} value={poForm.expected_at} onChange={(expected_at) => setPoForm({ ...poForm, expected_at })} />
+              </div>
+              <label className="warehouse-field warehouse-field-grow">
+                <span>{tr('Комментарий', 'Comment')}</span>
+                <input value={poForm.note} onChange={(e) => setPoForm({ ...poForm, note: e.target.value })} />
+              </label>
+              <div className="warehouse-toolbar-actions">
+                <button type="submit" className="btn btn-primary">{tr('Создать', 'Create')}</button>
+              </div>
             </form>
-            <div className="project-list-tools">
-              <input placeholder={tr('Поиск заказа / поставщика', 'Search order / supplier')} value={search} onChange={(e) => { setSearch(e.target.value); setActiveViewId(null); }} />
-              <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setActiveViewId(null); }}>
-                <option value="all">{tr('Все статусы', 'All statuses')}</option>
-                {Object.entries(PO_STATUS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
+            <div className="warehouse-toolbar-simple">
+              <label className="warehouse-field warehouse-field-grow">
+                <span>{tr('Поиск', 'Search')}</span>
+                <input placeholder={tr('Номер, поставщик', 'Number, supplier')} value={search} onChange={(e) => { setSearch(e.target.value); setActiveViewId(null); }} />
+              </label>
+              <label className="warehouse-field">
+                <span>{tr('Срез', 'View')}</span>
+                <input
+                  value={viewName}
+                  onChange={(e) => setViewName(e.target.value)}
+                  placeholder={tr('Название', 'Name')}
+                  onKeyDown={(e) => { if (e.key === 'Enter') void saveCurrentView(); }}
+                />
+              </label>
+              <div className="warehouse-toolbar-actions">
+                <button type="button" className="btn btn-secondary" onClick={() => void saveCurrentView()}>{tr('Сохранить', 'Save')}</button>
+              </div>
             </div>
-            <div className="filter-row" style={{ margin: '8px 0 12px', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-              <span className="subtext">{tr('Представления', 'Views')}</span>
-              <input
-                className="search-input"
-                style={{ maxWidth: 180 }}
-                value={viewName}
-                onChange={(e) => setViewName(e.target.value)}
-                placeholder={tr('Название среза…', 'View name…')}
-                onKeyDown={(e) => { if (e.key === 'Enter') void saveCurrentView(); }}
-              />
-              <button type="button" className="btn btn-secondary" onClick={() => void saveCurrentView()}>{tr('Сохранить', 'Save')}</button>
+            <div className="warehouse-toolbar-filters">
+              <button type="button" className={`filter-chip ${statusFilter === 'all' ? 'active' : ''}`} onClick={() => { setStatusFilter('all'); setActiveViewId(null); }}>{tr('Все', 'All')}</button>
+              {Object.entries(PO_STATUS).map(([value, label]) => (
+                <button key={value} type="button" className={`filter-chip ${statusFilter === value ? 'active' : ''}`} onClick={() => { setStatusFilter(value); setActiveViewId(null); }}>{label}</button>
+              ))}
               {savedViews.map((row) => (
-                <span key={row.id} className={`filter-chip ${activeViewId === row.id ? 'active' : ''}`} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-                  <button type="button" className="btn btn-text" style={{ padding: 0 }} onClick={() => applyView(row)}>{row.name}</button>
-                  <button type="button" className="btn btn-text" style={{ padding: 0 }} title={tr('Удалить', 'Delete')} onClick={() => void removeView(row.id)}>×</button>
+                <span key={row.id} className={`filter-chip ${activeViewId === row.id ? 'active' : ''}`}>
+                  <button type="button" className="btn btn-text warehouse-view-name" onClick={() => applyView(row)}>{row.name}</button>
+                  <button type="button" className="btn btn-text warehouse-view-remove" title={tr('Удалить', 'Delete')} onClick={() => void removeView(row.id)}>×</button>
                 </span>
               ))}
             </div>
@@ -524,13 +536,13 @@ export default function PurchasesPage({
                   <span>
                     <strong>{order.order_no}</strong>
                     <small>
-                      {PO_STATUS[order.status] || order.status} · {order.supplier_name || tr('Без поставщика', 'No supplier')} · {order.line_count} {tr('поз.', 'lines')}
-                      · {order.received_qty || 0}/{order.total_qty || 0}
-                      {order.expected_at ? ` · ${tr('ожид.', 'exp.')} ${order.expected_at}` : ''}
-                      {order.actual_received_at ? ` · ${tr('факт', 'actual')} ${order.actual_received_at}` : ''}
-                      {Number(order.remaining_qty) > 0 ? ` · ${tr('остаток', 'remaining')} ${order.remaining_qty}` : ''}
-                      {Number(order.shipment_count) > 0 ? ` · ${tr('отпр.', 'ship.')} ${order.shipment_count}` : ''}
-                      {order.active_tracking ? ` · ${tr('трек', 'track')} ${order.active_tracking}` : ''}
+                      {PO_STATUS[order.status] || order.status} — {order.supplier_name || tr('Без поставщика', 'No supplier')} — {order.line_count} {tr('поз.', 'lines')}
+                      — {order.received_qty || 0}/{order.total_qty || 0}
+                      {order.expected_at ? ` — ${tr('ожид.', 'exp.')} ${order.expected_at}` : ''}
+                      {order.actual_received_at ? ` — ${tr('факт', 'actual')} ${order.actual_received_at}` : ''}
+                      {Number(order.remaining_qty) > 0 ? ` — ${tr('остаток', 'remaining')} ${order.remaining_qty}` : ''}
+                      {Number(order.shipment_count) > 0 ? ` — ${tr('отпр.', 'ship.')} ${order.shipment_count}` : ''}
+                      {order.active_tracking ? ` — ${tr('трек', 'track')} ${order.active_tracking}` : ''}
                     </small>
                   </span>
                 </button>
@@ -539,7 +551,7 @@ export default function PurchasesPage({
                     type="button"
                     className="btn btn-danger"
                     onClick={async () => {
-                      if (!window.confirm(tr(`Удалить заказ ${order.order_no}?`, `Delete order ${order.order_no}?`))) return;
+                      if (!(await askConfirm(tr(`Удалить заказ ${order.order_no}?`, `Delete order ${order.order_no}?`)))) return;
                       try {
                         await (window as any).api.deletePurchaseOrder(order.id);
                         if (selected?.id === order.id) { setSelected(null); setLines([]); setShipments([]); }
@@ -565,11 +577,11 @@ export default function PurchasesPage({
                     <div className="section-label">{tr('Заказ на закупку', 'Purchase order')}</div>
                     <h2>{selected.order_no}</h2>
                     <div className="subtext">
-                      {PO_STATUS[selected.status]} · {selected.supplier_name || tr('Без поставщика', 'No supplier')}
-                      {selected.expected_at ? ` · ${tr('план поставки', 'planned delivery')} ${selected.expected_at}` : ''}
-                      {selected.actual_received_at ? ` · ${tr('факт поставки', 'actual delivery')} ${selected.actual_received_at}` : ''}
-                      {selected.receive_location_name ? ` · ${tr('приёмка', 'receipt')}: ${selected.receive_location_name}` : ''}
-                      {selected.posted_by ? ` · ${tr('провёл', 'posted by')} ${selected.posted_by}` : ''}
+                      {PO_STATUS[selected.status]} — {selected.supplier_name || tr('Без поставщика', 'No supplier')}
+                      {selected.expected_at ? ` — ${tr('план поставки', 'planned delivery')} ${selected.expected_at}` : ''}
+                      {selected.actual_received_at ? ` — ${tr('факт поставки', 'actual delivery')} ${selected.actual_received_at}` : ''}
+                      {selected.receive_location_name ? ` — ${tr('приёмка', 'receipt')}: ${selected.receive_location_name}` : ''}
+                      {selected.posted_by ? ` — ${tr('провёл', 'posted by')} ${selected.posted_by}` : ''}
                     </div>
                   </div>
                   <div className="order-actions">
@@ -586,7 +598,7 @@ export default function PurchasesPage({
                     {canUnreceive && <button className="btn btn-secondary" onClick={unreceivePo}>{tr('Отменить проведение', 'Reverse receipt')}</button>}
                     {selected.status === 'draft' && (
                       <button className="btn btn-danger" onClick={async () => {
-                        if (!window.confirm(tr('Отменить заказ?', 'Cancel order?'))) return;
+                        if (!(await askConfirm(tr('Отменить заказ?', 'Cancel order?')))) return;
                         try {
                           await (window as any).api.setPurchaseStatus(selected.id, 'cancelled');
                           await openOrder(selected); await load(); onChanged();
@@ -594,7 +606,7 @@ export default function PurchasesPage({
                       }}>{tr('Отменить', 'Cancel')}</button>
                     )}
                     <button className="btn btn-danger" onClick={async () => {
-                      if (!window.confirm(tr(`Удалить заказ ${selected.order_no}?`, `Delete order ${selected.order_no}?`))) return;
+                      if (!(await askConfirm(tr(`Удалить заказ ${selected.order_no}?`, `Delete order ${selected.order_no}?`)))) return;
                       try {
                         await (window as any).api.deletePurchaseOrder(selected.id);
                         setSelected(null); setLines([]);
@@ -605,23 +617,37 @@ export default function PurchasesPage({
                 </div>
 
                 {canEditLines && (
-                  <div className="project-create" style={{ marginBottom: 12 }}>
-                    <select value={headerDraft.supplier_id} onChange={(e) => setHeaderDraft({ ...headerDraft, supplier_id: e.target.value })}>
-                      <option value="">{tr('Поставщик', 'Supplier')}</option>
-                      {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                    </select>
-                    <DateField
-                      label={tr('Плановая дата поставки', 'Planned delivery date')}
-                      value={headerDraft.expected_at}
-                      onChange={(expected_at) => setHeaderDraft({ ...headerDraft, expected_at })}
-                    />
-                    <input
-                      placeholder={tr('Комментарий', 'Comment')}
-                      value={headerDraft.note}
-                      onChange={(e) => setHeaderDraft({ ...headerDraft, note: e.target.value })}
-                    />
-                    <button type="button" className="btn btn-secondary" onClick={saveHeader}>{tr('Сохранить шапку', 'Save header')}</button>
-                  </div>
+                  <form className="warehouse-toolbar-simple warehouse-toolbar-row-create" style={{ marginBottom: 12 }} onSubmit={(e) => { e.preventDefault(); void saveHeader(); }}>
+                    <label className="warehouse-field warehouse-field-grow">
+                      <span>{tr('Поставщик', 'Supplier')}</span>
+                      <ThemedSelect
+                        aria-label={tr('Поставщик', 'Supplier')}
+                        value={String(headerDraft.supplier_id || '')}
+                        onChange={(supplier_id) => setHeaderDraft({ ...headerDraft, supplier_id })}
+                        options={[
+                          { value: '', label: tr('Не выбран', 'Not selected') },
+                          ...suppliers.map((s) => ({ value: String(s.id), label: s.name })),
+                        ]}
+                      />
+                    </label>
+                    <div className="warehouse-field warehouse-field-date">
+                      <DateField
+                        label={tr('Плановая дата поставки', 'Planned delivery date')}
+                        value={headerDraft.expected_at}
+                        onChange={(expected_at) => setHeaderDraft({ ...headerDraft, expected_at })}
+                      />
+                    </div>
+                    <label className="warehouse-field warehouse-field-grow">
+                      <span>{tr('Комментарий', 'Comment')}</span>
+                      <input
+                        value={headerDraft.note}
+                        onChange={(e) => setHeaderDraft({ ...headerDraft, note: e.target.value })}
+                      />
+                    </label>
+                    <div className="warehouse-toolbar-actions">
+                      <button type="submit" className="btn btn-secondary">{tr('Сохранить шапку', 'Save header')}</button>
+                    </div>
+                  </form>
                 )}
 
                 {selected.status !== 'cancelled' && (
@@ -635,10 +661,10 @@ export default function PurchasesPage({
                           <strong>{ship.carrier || tr('Перевозчик не указан', 'Carrier not specified')}</strong>
                           <small className="subtext mono">
                             {ship.tracking_no || tr('без трека', 'no tracking')}
-                            {ship.shipped_at ? ` · ${tr('отпр.', 'ship.')} ${ship.shipped_at}` : ''}
-                            {ship.expected_at ? ` · ${tr('ожид.', 'exp.')} ${ship.expected_at}` : ''}
-                            {ship.delivered_at ? ` · ${tr('достав.', 'deliv.')} ${ship.delivered_at}` : ''}
-                            {ship.note ? ` · ${ship.note}` : ''}
+                            {ship.shipped_at ? ` — ${tr('отпр.', 'ship.')} ${ship.shipped_at}` : ''}
+                            {ship.expected_at ? ` — ${tr('ожид.', 'exp.')} ${ship.expected_at}` : ''}
+                            {ship.delivered_at ? ` — ${tr('достав.', 'deliv.')} ${ship.delivered_at}` : ''}
+                            {ship.note ? ` — ${ship.note}` : ''}
                           </small>
                         </span>
                         <strong>{SHIP_STATUS[ship.status] || ship.status}</strong>
@@ -656,7 +682,7 @@ export default function PurchasesPage({
                     {selected.status !== 'received' && (
                       <div className="project-create" style={{ marginTop: 8, flexWrap: 'wrap' }}>
                         <input
-                          placeholder={tr('Перевозчик (СДЭК, DPD…)', 'Carrier (SDEK, DPD…)')}
+                          placeholder={tr('Перевозчик (СДЭК, DPD)', 'Carrier (SDEK, DPD)')}
                           value={shipForm.carrier}
                           onChange={(e) => setShipForm({ ...shipForm, carrier: e.target.value })}
                         />
@@ -675,11 +701,12 @@ export default function PurchasesPage({
                           value={shipForm.expected_at}
                           onChange={(expected_at) => setShipForm({ ...shipForm, expected_at })}
                         />
-                        <select value={shipForm.status} onChange={(e) => setShipForm({ ...shipForm, status: e.target.value })}>
-                          {Object.entries(SHIP_STATUS).filter(([k]) => k !== 'cancelled').map(([value, label]) => (
-                            <option key={value} value={value}>{label}</option>
-                          ))}
-                        </select>
+                        <ThemedSelect
+                          aria-label={tr('Статус отправления', 'Shipment status')}
+                          value={shipForm.status}
+                          onChange={(status) => setShipForm({ ...shipForm, status })}
+                          options={Object.entries(SHIP_STATUS).filter(([k]) => k !== 'cancelled').map(([value, label]) => ({ value, label }))}
+                        />
                         <input
                           placeholder={tr('Комментарий', 'Comment')}
                           value={shipForm.note}
@@ -760,7 +787,7 @@ export default function PurchasesPage({
                               {line.item_name}
                               <div className="subtext">
                                 {line.sku}
-                                {line.expand_packs ? ` · ${tr('упаковочная закупка', 'pack-based PO')}` : ''}
+                                {line.expand_packs ? ` — ${tr('упаковочная закупка', 'pack-based PO')}` : ''}
                               </div>
                               {canExpand && unpackOn && contentHint > 0 && recvN > 0 && (
                                 <div className="subtext">{tr('→ на склад', '→ to stock')} {recvN * contentHint} {unitPcs}</div>
@@ -842,13 +869,10 @@ export default function PurchasesPage({
                               </td>
                             )}
                             {canReceive && (
-                              <td>
-                                <input
-                                  type="date"
-                                  style={{ width: 132 }}
+                              <td style={{ minWidth: 160 }}>
+                                <DateField
                                   value={receiveExpiry[line.item_id] ?? ''}
-                                  disabled={remaining <= 0}
-                                  onChange={(e) => setReceiveExpiry((prev) => ({ ...prev, [line.item_id]: e.target.value }))}
+                                  onChange={(next) => setReceiveExpiry((prev) => ({ ...prev, [line.item_id]: next }))}
                                 />
                               </td>
                             )}
@@ -927,14 +951,14 @@ export default function PurchasesPage({
                 {(planTotal > 0 || factTotal > 0) && (
                   <div className="subtext" style={{ marginTop: 10 }}>
                     {tr('Итого план', 'Plan total')}: <strong>{money(planTotal)}</strong>
-                    {factTotal > 0 ? <> · {tr('факт', 'actual')}: <strong>{money(factTotal)}</strong></> : null}
+                    {factTotal > 0 ? <> — {tr('факт', 'actual')}: <strong>{money(factTotal)}</strong></> : null}
                   </div>
                 )}
               </>
             ) : (
               <div className="empty">
-                <h3>{tr('Выберите PO', 'Select a PO')}</h3>
-                <p>{tr('Создайте заказ вручную или нажмите «Из плана». При приёмке укажите фактическую дату и цену — они попадут в журнал документов.', 'Create an order manually or click «From plan». On receipt, enter actual date and price — they go to the document log.')}</p>
+                <h3>{tr('Выберите заказ', 'Select an order')}</h3>
+                <p>{tr('Создайте PO или возьмите строки из плана пополнения.', 'Create a PO or pull lines from replenishment.')}</p>
               </div>
             )}
           </section>
@@ -946,7 +970,7 @@ export default function PurchasesPage({
       {printOpen && selected && (
         <PrintJobDialog
           open
-          title={`${tr('Печать', 'Print')} · ${selected.order_no}`}
+          title={`${tr('Печать', 'Print')} — ${selected.order_no}`}
           forms={printForms}
           defaultFormId={printFormId}
           busy={printBusy}

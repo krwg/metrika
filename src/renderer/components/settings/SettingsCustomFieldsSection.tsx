@@ -1,4 +1,6 @@
 import { useI18n } from '../../i18n';
+import { askConfirm, askPrompt } from '../../confirm';
+import ThemedSelect from '../ThemedSelect';
 export default function SettingsCustomFieldsSection(props: {
   cfBusy: any;
   cfEntity: any;
@@ -30,7 +32,7 @@ export default function SettingsCustomFieldsSection(props: {
                   key={id}
                   type="button"
                   className={`btn ${cfEntity === id ? 'btn-primary' : 'btn-secondary'}`}
-                  onClick={() => {
+                  onClick={async () => {
                     setCfEntity(id);
                     setCfForm({ ...emptyCfForm, field_type: 'text' });
                   }}
@@ -52,14 +54,19 @@ export default function SettingsCustomFieldsSection(props: {
                 />
               </label>
               <label>{tr('Тип', 'Type')}
-                <select value={cfForm.field_type} onChange={(e) => setCfForm({ ...cfForm, field_type: e.target.value, required: e.target.value === 'formula' ? false : cfForm.required })}>
-                  <option value="text">{tr('Текст', 'Text')}</option>
-                  <option value="number">{tr('Число', 'Number')}</option>
-                  <option value="date">{tr('Дата', 'Date')}</option>
-                  <option value="bool">{tr('Да / нет', 'Yes/No')}</option>
-                  <option value="select">{tr('Список', 'Select')}</option>
-                  {cfEntity === 'item' && <option value="formula">{tr('Формула', 'Formula')}</option>}
-                </select>
+                <ThemedSelect
+                  aria-label={tr('Тип', 'Type')}
+                  value={cfForm.field_type}
+                  onChange={(v) => setCfForm({ ...cfForm, field_type: v, required: v === 'formula' ? false : cfForm.required })}
+                  options={[
+                    { value: 'text', label: tr('Текст', 'Text') },
+                    { value: 'number', label: tr('Число', 'Number') },
+                    { value: 'date', label: tr('Дата', 'Date') },
+                    { value: 'bool', label: tr('Да / нет', 'Yes/No') },
+                    { value: 'select', label: tr('Список', 'Select') },
+                    ...(cfEntity === 'item' ? [{ value: 'formula', label: tr('Формула', 'Formula') }] : []),
+                  ]}
+                />
               </label>
               <label>{tr('Порядок', 'Order')}
                 <input type="number" min="0" value={cfForm.sort_order} onChange={(e) => setCfForm({ ...cfForm, sort_order: e.target.value })} />
@@ -84,7 +91,7 @@ export default function SettingsCustomFieldsSection(props: {
                     placeholder="round(cost_price * 1.2, 2)"
                   />
                   <span className="subtext">
-                    {tr('Поля карточки: cost_price, sale_price, min_stock, max_stock, reorder_point, package_qty, on_hand, available… Другие доп. поля — по ключу или {ключ}.', 'Card fields: cost_price, sale_price, min_stock… Other custom fields by key or {key}.')}
+                    {tr('Поля карточки: cost_price, sale_price, min_stock, max_stock, reorder_point, package_qty, on_hand, available. Другие доп. поля — по ключу или {ключ}.', 'Card fields: cost_price, sale_price, min_stock and others. Other custom fields by key or {key}.')}
                   </span>
                 </label>
               )}
@@ -179,7 +186,7 @@ export default function SettingsCustomFieldsSection(props: {
                             className="btn btn-danger"
                             disabled={cfBusy}
                             onClick={async () => {
-                              if (!window.confirm(tr(`Архивировать поле «${field.label}»? Значения сохранятся, поле исчезнет из карточки.`, `Archive “${field.label}”? Values stay, field leaves the card.`))) return;
+                              if (!(await askConfirm(tr(`Архивировать поле «${field.label}»? Значения сохранятся, поле исчезнет из карточки.`, `Archive “${field.label}”? Values stay, field leaves the card.`)))) return;
                               setCfBusy(true);
                               try {
                                 await (window as any).api.archiveCustomField(field.id);

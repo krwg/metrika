@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
 
 export default function BatchCart({ items, onChange, onApplied }: { items: any[]; onChange: (items: any[]) => void; onApplied: () => void }) {
   const { tr, locale } = useI18n();
@@ -20,7 +21,7 @@ export default function BatchCart({ items, onChange, onApplied }: { items: any[]
     if (!locationId) { setError(tr('Выберите ячейку для списания', 'Select a bin to issue from')); return; }
     const totalQuantity = items.reduce((sum, entry) => sum + Number(entry.quantity || 0), 0);
     const reasonLabel = ISSUE_REASONS.find((r) => r.id === reason)?.label || reason;
-    if (!window.confirm(tr(`Списать ${totalQuantity} ед. (${reasonLabel}) без накладной?`, `Issue ${totalQuantity} units (${reasonLabel}) without a document?`))) return;
+    if (!(await askConfirm(tr(`Списать ${totalQuantity} ед. (${reasonLabel}) без накладной?`, `Issue ${totalQuantity} units (${reasonLabel}) without a document?`)))) return;
     const comment = [reasonLabel, note.trim()].filter(Boolean).join(' · ') || tr('Пакетный расход', 'Batch issue');
     try {
       await (window as any).api.batchAdjustInventory({
@@ -66,7 +67,7 @@ export default function BatchCart({ items, onChange, onApplied }: { items: any[]
           </select>
         </label>
         <label className="field-wide">{tr('Комментарий (необязательно)', 'Comment (optional)')}
-          <input value={note} onChange={(event) => setNote(event.target.value)} placeholder={tr('напр. сборка дрона, подарок, тест…', 'e.g. drone build, gift, test…')} />
+          <input value={note} onChange={(event) => setNote(event.target.value)} placeholder={tr('напр. сборка дрона, подарок, тест', 'e.g. drone build, gift, test')} />
         </label>
       </div>
       <div className="batch-footer">

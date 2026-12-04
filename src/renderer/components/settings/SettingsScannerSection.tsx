@@ -1,4 +1,5 @@
 import { useI18n } from '../../i18n';
+import ThemedSelect from '../ThemedSelect';
 export default function SettingsScannerSection(props: {
   autoConnect: any;
   baudRate: any;
@@ -27,6 +28,15 @@ export default function SettingsScannerSection(props: {
 }) {
   const { tr } = useI18n();
   const { autoConnect, baudRate, locale, onNotice, save, scannerDataBits, scannerDebounceMs, scannerDelimiter, scannerPort, scannerPrefixStrip, scannerProfileId, scannerProfiles, scannerSound, scannerSuffixStrip, setAutoConnect, setBaudRate, setScannerDataBits, setScannerDebounceMs, setScannerDelimiter, setScannerPrefixStrip, setScannerProfileId, setScannerSound, setScannerSuffixStrip, t } = props;
+  const profileList = scannerProfiles.length ? scannerProfiles : [
+    { id: 'generic-cr', label: 'Generic CR', labelRu: 'Обычный CR' },
+    { id: 'generic-lf', label: 'Generic LF', labelRu: 'Обычный LF' },
+    { id: 'generic-crlf', label: 'Generic CRLF', labelRu: 'Обычный CRLF' },
+  ];
+  const profileOptions = [
+    ...profileList.map((p: any) => ({ value: p.id, label: tr(p.labelRu || p.label, p.label) })),
+    { value: 'custom', label: tr('Свой', 'Custom') },
+  ];
   return (
     <section className="card settings-card">
             <p className="subtext" style={{ marginTop: 0 }}>
@@ -34,12 +44,12 @@ export default function SettingsScannerSection(props: {
             </p>
             <div className="form-grid">
               <label>{tr('Профиль устройства', 'Device profile')}
-                <select
+                <ThemedSelect
+                  aria-label={tr('Профиль устройства', 'Device profile')}
                   value={scannerProfileId}
-                  onChange={(event) => {
-                    const id = event.target.value;
+                  onChange={(id) => {
                     setScannerProfileId(id);
-                    const builtin = scannerProfiles.find((p) => p.id === id);
+                    const builtin = scannerProfiles.find((p: any) => p.id === id);
                     if (builtin?.defaults) {
                       const d = builtin.defaults.delimiter === '\r\n' ? '\\r\\n' : builtin.defaults.delimiter === '\n' ? '\\n' : '\\r';
                       setScannerDelimiter(d);
@@ -49,37 +59,44 @@ export default function SettingsScannerSection(props: {
                     }
                     if (id === 'custom') setScannerProfileId('custom');
                   }}
-                >
-                  {(scannerProfiles.length ? scannerProfiles : [
-                    { id: 'generic-cr', label: 'Generic CR', labelRu: 'Обычный CR' },
-                    { id: 'generic-lf', label: 'Generic LF', labelRu: 'Обычный LF' },
-                    { id: 'generic-crlf', label: 'Generic CRLF', labelRu: 'Обычный CRLF' },
-                  ]).map((p: any) => (
-                    <option key={p.id} value={p.id}>{tr(p.labelRu || p.label, p.label)}</option>
-                  ))}
-                  <option value="custom">{tr('Свой', 'Custom')}</option>
-                </select>
+                  options={profileOptions}
+                />
               </label>
               <label>{t('baudRate')}
-                <select value={baudRate} onChange={(event) => { setBaudRate(event.target.value); setScannerProfileId('custom'); }}>
-                  <option value="9600">9600</option>
-                  <option value="19200">19200</option>
-                  <option value="38400">38400</option>
-                  <option value="115200">115200</option>
-                </select>
+                <ThemedSelect
+                  aria-label={t('baudRate')}
+                  value={baudRate}
+                  onChange={(v) => { setBaudRate(v); setScannerProfileId('custom'); }}
+                  options={[
+                    { value: '9600', label: '9600' },
+                    { value: '19200', label: '19200' },
+                    { value: '38400', label: '38400' },
+                    { value: '115200', label: '115200' },
+                  ]}
+                />
               </label>
               <label>{tr('Разделитель', 'Delimiter')}
-                <select value={scannerDelimiter} onChange={(event) => { setScannerDelimiter(event.target.value); setScannerProfileId('custom'); }}>
-                  <option value="\\r">CR (\\r)</option>
-                  <option value="\\n">LF (\\n)</option>
-                  <option value="\\r\\n">CRLF (\\r\\n)</option>
-                </select>
+                <ThemedSelect
+                  aria-label={tr('Разделитель', 'Delimiter')}
+                  value={scannerDelimiter}
+                  onChange={(v) => { setScannerDelimiter(v); setScannerProfileId('custom'); }}
+                  options={[
+                    { value: '\\r', label: 'CR (\\r)' },
+                    { value: '\\n', label: 'LF (\\n)' },
+                    { value: '\\r\\n', label: 'CRLF (\\r\\n)' },
+                  ]}
+                />
               </label>
               <label>{tr('Биты данных', 'Data bits')}
-                <select value={scannerDataBits} onChange={(event) => { setScannerDataBits(event.target.value); setScannerProfileId('custom'); }}>
-                  <option value="7">7</option>
-                  <option value="8">8</option>
-                </select>
+                <ThemedSelect
+                  aria-label={tr('Биты данных', 'Data bits')}
+                  value={scannerDataBits}
+                  onChange={(v) => { setScannerDataBits(v); setScannerProfileId('custom'); }}
+                  options={[
+                    { value: '7', label: '7' },
+                    { value: '8', label: '8' },
+                  ]}
+                />
               </label>
               <label>{tr('Антидребезг, мс', 'Debounce, ms')}
                 <input
@@ -97,16 +114,26 @@ export default function SettingsScannerSection(props: {
                 <input value={scannerSuffixStrip} onChange={(event) => { setScannerSuffixStrip(event.target.value); setScannerProfileId('custom'); }} />
               </label>
               <label>{tr('Звук подтверждения', 'Confirmation sound')}
-                <select value={scannerSound} onChange={(event) => { setScannerSound(event.target.value); save('scannerSound', event.target.value, tr('Звук сканера сохранён', 'Scanner sound saved')); }}>
-                  <option value="on">{tr('Включён', 'On')}</option>
-                  <option value="off">{tr('Выключен', 'Off')}</option>
-                </select>
+                <ThemedSelect
+                  aria-label={tr('Звук подтверждения', 'Confirmation sound')}
+                  value={scannerSound}
+                  onChange={(v) => { setScannerSound(v); save('scannerSound', v, tr('Звук сканера сохранён', 'Scanner sound saved')); }}
+                  options={[
+                    { value: 'on', label: tr('Включён', 'On') },
+                    { value: 'off', label: tr('Выключен', 'Off') },
+                  ]}
+                />
               </label>
               <label>{tr('Автоподключение к последнему порту', 'Auto-connect last port')}
-                <select value={autoConnect} onChange={(event) => { setAutoConnect(event.target.value); save('scannerAutoConnect', event.target.value, tr('Автоподключение сохранено', 'Auto-connect saved')); }}>
-                  <option value="on">{tr('Включено', 'On')}</option>
-                  <option value="off">{tr('Выключено', 'Off')}</option>
-                </select>
+                <ThemedSelect
+                  aria-label={tr('Автоподключение к последнему порту', 'Auto-connect last port')}
+                  value={autoConnect}
+                  onChange={(v) => { setAutoConnect(v); save('scannerAutoConnect', v, tr('Автоподключение сохранено', 'Auto-connect saved')); }}
+                  options={[
+                    { value: 'on', label: tr('Включено', 'On') },
+                    { value: 'off', label: tr('Выключено', 'Off') },
+                  ]}
+                />
               </label>
             </div>
             <p className="subtext">

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
 import { PERM_LABELS_RU, type PermKey } from '../permissions';
 import FloatingWidget from './FloatingWidget';
 
@@ -151,7 +152,7 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
   }
 
   async function removeUser(user: any) {
-    if (!window.confirm(`Удалить пользователя «${user.display_name}» (${user.login})?`)) return;
+    if (!(await askConfirm(`Удалить пользователя «${user.display_name}» (${user.login})?`))) return;
     try {
       await (window as any).api.deleteUser(user.id);
       onNotice(tr('Пользователь удалён', 'User deleted'));
@@ -164,7 +165,7 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
 
   async function switchUser(userId: number) {
     try {
-      const pwd = window.prompt(tr('Пароль (если задан):', 'Password (if set):')) || '';
+      const pwd = await askPrompt(tr('Пароль (если задан):', 'Password (if set):')) || '';
       await (window as any).api.openSession(org.id, userId, pwd);
       onNotice(tr('Активный пользователь изменён', 'Active user changed'));
       onChanged();
@@ -233,7 +234,7 @@ export default function OrganizationsPage({ refreshToken, onNotice, onChanged }:
   }
 
   async function removeGroup(group: any) {
-    if (!window.confirm(tr(`Удалить группу «${group.name}»? Участники останутся, но потеряют права группы.`, `Delete group «${group.name}»?`))) return;
+    if (!(await askConfirm(tr(`Удалить группу «${group.name}»? Участники останутся, но потеряют права группы.`, `Delete group «${group.name}»?`)))) return;
     try {
       await (window as any).api.deleteUserGroup(group.id);
       onNotice(tr('Группа удалена', 'Group deleted'));

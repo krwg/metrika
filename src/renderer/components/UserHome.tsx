@@ -227,7 +227,7 @@ export default function UserHome({ session, refreshToken, onOpenPage, onOpenItem
             className="op-pos-search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={tr('Товар или процедура: приход, ревизия, ТСД…', 'Item or procedure: receipt, stocktake, terminal…')}
+            placeholder={tr('Товар или процедура: приход, ревизия, ТСД', 'Item or procedure: receipt, stocktake, terminal')}
             aria-label={tr('Поиск товаров и процедур', 'Search items and procedures')}
           />
           {(searchHits.length > 0 || query.trim()) && (

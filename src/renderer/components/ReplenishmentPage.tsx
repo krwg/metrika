@@ -31,8 +31,8 @@ export default function ReplenishmentPage({ refreshToken, onNotice, onOpenItem, 
 
   async function reloadViews() {
     try {
-      const rows = await (window as any).api.listSavedListViews('replenishment');
-      setSavedViews(Array.isArray(rows) ? rows : []);
+      const next = await (window as any).api.listSavedListViews('replenishment');
+      setSavedViews(Array.isArray(next) ? next : []);
     } catch {
       setSavedViews([]);
     }
@@ -56,7 +56,8 @@ export default function ReplenishmentPage({ refreshToken, onNotice, onOpenItem, 
   }
 
   async function saveCurrentView() {
-    const name = viewName.trim() || (search.trim() ? `${tr('Поиск', 'Search')}: ${search.trim()}` : onlyCritical ? tr('Критичные', 'Critical') : tr('План пополнения', 'Replenishment plan'));
+    const name = viewName.trim()
+      || (search.trim() ? `${tr('Поиск', 'Search')}: ${search.trim()}` : onlyCritical ? tr('Критичные', 'Critical') : tr('План пополнения', 'Replenishment plan'));
     try {
       await (window as any).api.saveListView({
         name,
@@ -102,7 +103,7 @@ export default function ReplenishmentPage({ refreshToken, onNotice, onOpenItem, 
       .catch((loadError: any) => { if (active) setError(loadError?.message || tr('Не удалось рассчитать план', 'Failed to calculate plan')); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [leadDays, safetyDays, supplierId, onlySuggested, refreshToken]);
+  }, [leadDays, safetyDays, supplierId, onlySuggested, refreshToken, tr]);
 
   const visible = useMemo(() => {
     const q = search.trim().toLocaleLowerCase();
@@ -158,7 +159,7 @@ export default function ReplenishmentPage({ refreshToken, onNotice, onOpenItem, 
     try {
       const created = await (window as any).api.createPurchaseOrder({
         supplier_id: supplierId ? Number(supplierId) : null,
-        note: tr(`Автоплан пополнения · lead ${leadDays}д · safety ${safetyDays}д`, `Auto replenishment · lead ${leadDays}d · safety ${safetyDays}d`),
+        note: tr(`План пополнения: поставка ${leadDays} дн., страховой ${safetyDays} дн.`, `Replenishment plan: lead ${leadDays}d, safety ${safetyDays}d`),
       });
       for (const row of source) {
         await (window as any).api.addPurchaseItem(
@@ -180,9 +181,9 @@ export default function ReplenishmentPage({ refreshToken, onNotice, onOpenItem, 
     <>
       <div className="page-header">
         <div>
-          <div className="section-label">{tr('Планирование', 'Planning')}</div>
-          <h1>{tr('Умное пополнение', 'Smart replenishment')}</h1>
-          <p>{tr('Прогноз расхода, тренд, сезонность, резервы, открытые PO, MOQ и кратность. Отметьте позиции и создайте заказ одним действием.', 'Usage forecast, trend, seasonality, reserves, open POs, MOQ and pack multiples. Select lines and create a PO in one step.')}</p>
+          <div className="section-label">{tr('Склад', 'Warehouse')}</div>
+          <h1>{tr('Пополнение', 'Replenishment')}</h1>
+          <p>{tr('Потребность по расходу, резервам и открытым заказам', 'Need from usage, reserves, and open purchase orders')}</p>
         </div>
         <div className="order-actions">
           <button className="btn btn-secondary" onClick={exportPlan} disabled={!visible.length}>{tr('Экспорт CSV', 'Export CSV')}</button>
@@ -190,67 +191,97 @@ export default function ReplenishmentPage({ refreshToken, onNotice, onOpenItem, 
         </div>
       </div>
 
-      <section className="card reorder-controls">
-        <label>{tr('Срок поставки, дни', 'Lead time, days')}
-          <input type="number" min="1" max="90" value={leadDays} onChange={(e) => setLeadDays(Number(e.target.value) || 1)} />
-        </label>
-        <label>{tr('Страховой запас, дни', 'Safety stock, days')}
-          <input type="number" min="0" max="60" value={safetyDays} onChange={(e) => setSafetyDays(Number(e.target.value) || 0)} />
-        </label>
-        <label>{tr('Поиск', 'Search')}
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tr('Товар, артикул, категория', 'Item, SKU, category')} />
-        </label>
-        <label>{tr('Поставщик для PO', 'Supplier for PO')}
-          <select value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
-            <option value="">{tr('Не выбран', 'Not selected')}</option>
-            {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-        </label>
-        <label className="smart-check" style={{ alignSelf: 'end' }}>
-          <input type="checkbox" checked={onlySuggested} onChange={(e) => { setOnlySuggested(e.target.checked); setActiveViewId(null); }} />
-          {tr('Только к заказу', 'To order only')}
-        </label>
-        <label className="smart-check" style={{ alignSelf: 'end' }}>
-          <input type="checkbox" checked={onlyCritical} onChange={(e) => { setOnlyCritical(e.target.checked); setActiveViewId(null); }} />
-          {tr('Только критичные', 'Critical only')}
-        </label>
+      <section className="card warehouse-panel">
+        <div className="warehouse-toolbar">
+          <label className="warehouse-field">
+            <span>{tr('Поставка, дн.', 'Lead, days')}</span>
+            <input type="number" min="1" max="90" value={leadDays} onChange={(e) => setLeadDays(Number(e.target.value) || 1)} />
+          </label>
+          <label className="warehouse-field">
+            <span>{tr('Страховой, дн.', 'Safety, days')}</span>
+            <input type="number" min="0" max="60" value={safetyDays} onChange={(e) => setSafetyDays(Number(e.target.value) || 0)} />
+          </label>
+          <label className="warehouse-field warehouse-field-grow">
+            <span>{tr('Поиск', 'Search')}</span>
+            <input
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setActiveViewId(null); }}
+              placeholder={tr('Товар, артикул, категория', 'Item, SKU, category')}
+            />
+          </label>
+          <label className="warehouse-field">
+            <span>{tr('Поставщик PO', 'PO supplier')}</span>
+            <select value={supplierId} onChange={(e) => { setSupplierId(e.target.value); setActiveViewId(null); }}>
+              <option value="">{tr('Не выбран', 'Not selected')}</option>
+              {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </label>
+          <label className="warehouse-field">
+            <span>{tr('Срез', 'View')}</span>
+            <input
+              value={viewName}
+              onChange={(e) => setViewName(e.target.value)}
+              placeholder={tr('Название', 'Name')}
+              onKeyDown={(e) => { if (e.key === 'Enter') void saveCurrentView(); }}
+            />
+          </label>
+          <div className="warehouse-toolbar-actions">
+            <button type="button" className="btn btn-secondary" onClick={() => void saveCurrentView()}>{tr('Сохранить', 'Save')}</button>
+          </div>
+        </div>
+        <div className="warehouse-toolbar-filters">
+          <label className={`warehouse-toggle ${onlySuggested ? 'is-on' : ''}`}>
+            <input type="checkbox" checked={onlySuggested} onChange={(e) => { setOnlySuggested(e.target.checked); setActiveViewId(null); }} />
+            {tr('Только к заказу', 'To order only')}
+          </label>
+          <label className={`warehouse-toggle ${onlyCritical ? 'is-on' : ''}`}>
+            <input type="checkbox" checked={onlyCritical} onChange={(e) => { setOnlyCritical(e.target.checked); setActiveViewId(null); }} />
+            {tr('Только критичные', 'Critical only')}
+          </label>
+          {savedViews.map((row) => (
+            <span key={row.id} className={`filter-chip ${activeViewId === row.id ? 'active' : ''}`}>
+              <button type="button" className="btn btn-text warehouse-view-name" onClick={() => applyView(row)}>{row.name}</button>
+              <button type="button" className="btn btn-text warehouse-view-remove" title={tr('Удалить', 'Delete')} onClick={() => void removeView(row.id)}>×</button>
+            </span>
+          ))}
+        </div>
       </section>
-
-      <div className="filter-row" style={{ marginBottom: 12, flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-        <span className="subtext">{tr('Представления', 'Views')}</span>
-        <input
-          className="search-input"
-          style={{ maxWidth: 200 }}
-          value={viewName}
-          onChange={(e) => setViewName(e.target.value)}
-          placeholder={tr('Название среза…', 'View name…')}
-          onKeyDown={(e) => { if (e.key === 'Enter') void saveCurrentView(); }}
-        />
-        <button type="button" className="btn btn-secondary" onClick={() => void saveCurrentView()}>{tr('Сохранить текущий', 'Save current')}</button>
-        {savedViews.map((row) => (
-          <span key={row.id} className={`filter-chip ${activeViewId === row.id ? 'active' : ''}`} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-            <button type="button" className="btn btn-text" style={{ padding: 0 }} onClick={() => applyView(row)}>{row.name}</button>
-            <button type="button" className="btn btn-text" style={{ padding: 0 }} title={tr('Удалить', 'Delete')} onClick={() => void removeView(row.id)}>×</button>
-          </span>
-        ))}
-      </div>
 
       {error && <div className="form-error page-error">{error}</div>}
 
-      <div className="dashboard-grid reorder-summary">
-        <div className="stat-card"><div className="stat-label">{tr('К заказу', 'To order')}</div><div className="stat-value">{visible.length}</div><div className="stat-hint">{tr('позиций в плане', 'lines in plan')}</div></div>
-        <div className="stat-card"><div className="stat-label">{tr('Единиц', 'Units')}</div><div className="stat-value">{totalUnits}</div><div className="stat-hint">{selectedRows.length ? tr('по выбранным', 'selected') : tr('по всем видимым', 'all visible')}</div></div>
-        <div className="stat-card warning"><div className="stat-label">{tr('Критичные', 'Critical')}</div><div className="stat-value">{critical}</div><div className="stat-hint">{tr('покрытие ≤ lead time', 'coverage ≤ lead time')}</div></div>
-        <div className="stat-card"><div className="stat-label">{tr('Оценка', 'Estimate')}</div><div className="stat-value">{Math.round(totalCost).toLocaleString(numberLocale)}</div><div className="stat-hint">{symbol} {tr('по цене поставщика / за шт', 'supplier price / per pc')}</div></div>
+      <div className="warehouse-stats">
+        <div className="stat-card">
+          <div className="stat-label">{tr('К заказу', 'To order')}</div>
+          <div className="stat-value">{visible.length}</div>
+          <div className="stat-hint">{tr('позиций', 'lines')}</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-label">{tr('Единиц', 'Units')}</div>
+          <div className="stat-value">{totalUnits}</div>
+          <div className="stat-hint">{selectedRows.length ? tr('выбрано', 'selected') : tr('все видимые', 'all visible')}</div>
+        </div>
+        <div className="stat-card warning">
+          <div className="stat-label">{tr('Критичные', 'Critical')}</div>
+          <div className="stat-value">{critical}</div>
+          <div className="stat-hint">{tr('покрытие ≤ поставки', 'coverage ≤ lead')}</div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-label">{tr('Оценка', 'Estimate')}</div>
+          <div className="stat-value">{Math.round(totalCost).toLocaleString(numberLocale)}</div>
+          <div className="stat-hint">{symbol}</div>
+        </div>
       </div>
 
-      <section className="table-wrap">
+      <section className="table-wrap warehouse-panel">
         <div className="table-header">
-          <div><div className="section-label">{tr('Рекомендации', 'Recommendations')}</div><h2>{tr('Что заказать', 'What to order')}</h2></div>
+          <div>
+            <div className="section-label">{tr('План', 'Plan')}</div>
+            <h2>{tr('Что заказать', 'What to order')}</h2>
+          </div>
           <div className="table-actions">
             <button type="button" className="btn btn-text" onClick={() => toggleAll(true)}>{tr('Выбрать все', 'Select all')}</button>
             <button type="button" className="btn btn-text" onClick={() => toggleAll(false)}>{tr('Снять', 'Clear')}</button>
-            <span className="table-caption">{loading ? tr('Расчёт…', 'Calculating…') : `${visible.length} ${tr('позиций', 'lines')}`}</span>
+            <span className="warehouse-count">{loading ? tr('Расчёт', 'Calculating') : `${visible.length}`}</span>
           </div>
         </div>
         {visible.length ? (
@@ -258,39 +289,75 @@ export default function ReplenishmentPage({ refreshToken, onNotice, onOpenItem, 
             <table>
               <thead>
                 <tr>
-                  <th></th><th>{tr('Товар', 'Item')}</th><th>{tr('Доступно', 'Available')}</th><th>{tr('В PO', 'On PO')}</th><th>{tr('Ср/день', 'Avg/day')}</th><th>{tr('Тренд', 'Trend')}</th><th>{tr('Сезон', 'Season')}</th>
-                  <th>{tr('Прогноз', 'Forecast')}</th><th>{tr('Покрытие', 'Coverage')}</th><th>{tr('Цель', 'Target')}</th><th>{tr('Заказать', 'Order')}</th><th>{symbol}/{tr('шт', 'pc')}</th><th>{symbol}</th><th></th>
+                  <th></th>
+                  <th>{tr('Товар', 'Item')}</th>
+                  <th>{tr('Доступно', 'Available')}</th>
+                  <th>{tr('В PO', 'On PO')}</th>
+                  <th>{tr('Ср/день', 'Avg/day')}</th>
+                  <th>{tr('Тренд', 'Trend')}</th>
+                  <th>{tr('Сезон', 'Season')}</th>
+                  <th>{tr('Прогноз', 'Forecast')}</th>
+                  <th>{tr('Покрытие', 'Coverage')}</th>
+                  <th>{tr('Цель', 'Target')}</th>
+                  <th>{tr('Заказать', 'Order')}</th>
+                  <th>{symbol}/{tr('шт', 'pc')}</th>
+                  <th>{symbol}</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
                 {visible.map((row) => (
                   <tr key={row.id} className={selected[row.id] ? 'row-selected' : ''}>
-                    <td><input type="checkbox" checked={Boolean(selected[row.id])} onChange={(e) => setSelected({ ...selected, [row.id]: e.target.checked })} /></td>
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selected[row.id])}
+                        onChange={(e) => setSelected({ ...selected, [row.id]: e.target.checked })}
+                      />
+                    </td>
                     <td className="strong clickable-row" onClick={() => onOpenItem(row.barcode)}>
                       {row.name}
-                      <div className="subtext mono">{row.sku || '—'} · {row.category || tr('Без категории', 'No category')}</div>
+                      <div className="subtext mono">{row.sku || '—'}, {row.category || tr('Без категории', 'No category')}</div>
                     </td>
-                    <td>{row.available}<div className="subtext">{tr('резерв', 'resv')} {row.reserved}{row.reorder_point != null ? ` · ${tr('точка', 'ROP')} ${row.reorder_point}` : ''}</div></td>
+                    <td>
+                      {row.available}
+                      <div className="subtext">
+                        {tr('резерв', 'resv')} {row.reserved}
+                        {row.reorder_point != null ? `, ${tr('точка', 'ROP')} ${row.reorder_point}` : ''}
+                      </div>
+                    </td>
                     <td>{row.already_ordered || 0}</td>
                     <td>{row.average_daily}</td>
-                    <td className={Number(row.trend_pct) > 20 ? 'coverage-warning' : ''}>{row.trend_pct > 0 ? '+' : ''}{row.trend_pct}%</td>
+                    <td className={Number(row.trend_pct) > 20 ? 'coverage-warning' : ''}>
+                      {row.trend_pct > 0 ? '+' : ''}{row.trend_pct}%
+                    </td>
                     <td>{row.seasonal_factor ?? '—'}</td>
                     <td>
                       {Number(row.forecast_qty || 0).toLocaleString(numberLocale, { maximumFractionDigits: 1 })}
                       <div className="subtext">{tr('на', 'over')} {row.forecast_horizon_days || (leadDays + safetyDays)} {tr('дн.', 'd')}</div>
                     </td>
-                    <td>{row.coverage_days == null ? '—' : <span className={row.coverage_days <= leadDays ? 'coverage-warning' : ''}>{row.coverage_days} {tr('дн.', 'd')}</span>}</td>
+                    <td>
+                      {row.coverage_days == null
+                        ? '—'
+                        : <span className={row.coverage_days <= leadDays ? 'coverage-warning' : ''}>{row.coverage_days} {tr('дн.', 'd')}</span>}
+                    </td>
                     <td>{row.target_stock}</td>
-                    <td><strong className="reorder-quantity">{row.suggested_quantity}</strong>
+                    <td>
+                      <strong className="reorder-quantity">{row.suggested_quantity}</strong>
                       {(row.moq_used > 0 || row.pack_used > 1) && (
-                        <div className="subtext">MOQ {row.moq_used || 0} · ×{row.pack_used || 1}</div>
+                        <div className="subtext">MOQ {row.moq_used || 0}, ×{row.pack_used || 1}</div>
                       )}
                     </td>
-                    <td>{Number(row.unit_price || 0).toLocaleString(numberLocale, { maximumFractionDigits: 2 })}
+                    <td>
+                      {Number(row.unit_price || 0).toLocaleString(numberLocale, { maximumFractionDigits: 2 })}
                       {row.supplier_name ? <div className="subtext">{row.supplier_name}</div> : null}
                     </td>
                     <td>{Math.round(Number(row.estimated_cost || 0)).toLocaleString(numberLocale)}</td>
-                    <td><button type="button" className="btn btn-danger" onClick={() => setExcluded({ ...excluded, [row.id]: true })}>{tr('Убрать', 'Remove')}</button></td>
+                    <td>
+                      <button type="button" className="btn btn-text" onClick={() => setExcluded({ ...excluded, [row.id]: true })}>
+                        {tr('Убрать', 'Remove')}
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -298,12 +365,12 @@ export default function ReplenishmentPage({ refreshToken, onNotice, onOpenItem, 
           </div>
         ) : (
           <div className="empty">
-            <h3>{loading ? tr('Считаем потребность', 'Calculating demand') : (onlySuggested ? tr('Пополнение не требуется', 'No replenishment needed') : tr('Нет расхода и заказов', 'No usage or orders'))}</h3>
+            <h3>{loading ? tr('Считаем план', 'Calculating') : (onlySuggested ? tr('Заказывать нечего', 'Nothing to order') : tr('Нет расхода', 'No usage'))}</h3>
             <p>{loading
-              ? tr('Учитываем спрос, резерв и открытые заказы.', 'Factoring demand, reserves, and open orders.')
+              ? tr('Спрос, резерв и открытые заказы.', 'Demand, reserves, and open orders.')
               : (onlySuggested
-                ? tr('Запасы и уже оформленные PO покрывают целевой уровень. Снимите «Только к заказу», чтобы увидеть позиции с расходом.', 'Stock and open POs cover the target. Clear To order only to see items with usage.')
-                : tr('За выбранный период нет движений расхода по каталогу.', 'No issue movements in the catalog for the selected period.'))}</p>
+                ? tr('Остаток и открытые PO покрывают цель. Снимите «Только к заказу».', 'Stock and open POs cover the target. Clear To order only.')
+                : tr('За период нет расхода по каталогу.', 'No catalog issues in this period.'))}</p>
           </div>
         )}
       </section>

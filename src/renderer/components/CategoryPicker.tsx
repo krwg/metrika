@@ -1,15 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import FloatingWidget from './FloatingWidget';
+import { buildCategoryTree, categoryPathOf, parentKey, type CategoryNode } from '../categoryTree';
 import { useI18n } from '../i18n';
 
-type Category = {
-  id: number;
-  name: string;
-  parent_id: number | null;
-  sku_prefix?: string | null;
-  archived?: number | null;
-  color?: string;
-};
+type Category = CategoryNode;
 
 type Props = {
   value: string;
@@ -19,36 +13,6 @@ type Props = {
   label?: string;
   valueMode?: 'name' | 'id';
 };
-
-function parentKey(parentId: number | null | undefined): number | null {
-  const n = Number(parentId);
-  return Number.isFinite(n) && n > 0 ? n : null;
-}
-
-function buildTree(categories: Category[]) {
-  const byParent = new Map<number | null, Category[]>();
-  for (const cat of categories) {
-    if (cat.archived) continue;
-    const key = parentKey(cat.parent_id);
-    const list = byParent.get(key) || [];
-    list.push(cat);
-    byParent.set(key, list);
-  }
-  for (const list of byParent.values()) list.sort((a, b) => a.name.localeCompare(b.name, 'ru'));
-  return byParent;
-}
-
-function pathOf(cat: Category, byId: Map<number, Category>): string {
-  const parts = [cat.name];
-  let cursor = parentKey(cat.parent_id);
-  while (cursor) {
-    const parent = byId.get(cursor);
-    if (!parent) break;
-    parts.unshift(parent.name);
-    cursor = parentKey(parent.parent_id);
-  }
-  return parts.join(' / ');
-}
 
 export default function CategoryPicker({
   value,
@@ -75,15 +39,19 @@ export default function CategoryPicker({
   }, [open]);
 
   const byId = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
-  const tree = useMemo(() => buildTree(categories), [categories]);
+  const tree = useMemo(() => buildCategoryTree(categories), [categories]);
 
   const selectedCat = useMemo(() => {
     if (!value) return null;
     if (valueMode === 'id') return byId.get(Number(value)) || null;
-    return categories.find((c) => c.name === value) || null;
+    return categories.find((c) => c.name === value)
+      || categories.find((c) => c.name.toLowerCase() === value.toLowerCase())
+      || null;
   }, [value, valueMode, categories, byId]);
 
-  const selectedPath = selectedCat ? pathOf(selectedCat, byId) : resolvedEmptyLabel;
+  const selectedPath = selectedCat
+    ? categoryPathOf(selectedCat, byId)
+    : (value ? value : resolvedEmptyLabel);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -91,10 +59,10 @@ export default function CategoryPicker({
     return categories
       .filter((c) => !c.archived)
       .filter((c) => {
-        const path = pathOf(c, byId).toLowerCase();
+        const path = categoryPathOf(c, byId).toLowerCase();
         return path.includes(q) || String(c.sku_prefix || '').toLowerCase().includes(q);
       })
-      .sort((a, b) => pathOf(a, byId).localeCompare(pathOf(b, byId), 'ru'));
+      .sort((a, b) => categoryPathOf(a, byId).localeCompare(categoryPathOf(b, byId), 'ru'));
   }, [query, categories, byId]);
 
   const browseChildren = useMemo(() => {
@@ -104,7 +72,7 @@ export default function CategoryPicker({
 
   const browseTitle = browseId == null
     ? tr('Корень', 'Root')
-    : (byId.get(browseId) ? pathOf(byId.get(browseId)!, byId) : tr('Папка', 'Folder'));
+    : (byId.get(browseId) ? categoryPathOf(byId.get(browseId)!, byId) : tr('Папка', 'Folder'));
 
   function toggleExpand(id: number) {
     setExpanded((current) => ({ ...current, [id]: !current[id] }));
@@ -184,7 +152,7 @@ export default function CategoryPicker({
             className="cat-picker-search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={tr('Поиск по пути или префиксу…', 'Search path or prefix…')}
+            placeholder={tr('Поиск по пути или префиксу', 'Search path or prefix')}
             autoFocus
           />
           {allowEmpty && (
@@ -208,7 +176,7 @@ export default function CategoryPicker({
                         className={`cat-picker-item flat ${selected ? 'selected' : ''}`}
                         onClick={() => pick(cat)}
                       >
-                        <span className="cat-picker-name">{pathOf(cat, byId)}</span>
+                        <span className="cat-picker-name">{categoryPathOf(cat, byId)}</span>
                         {cat.sku_prefix && <span className="cat-picker-prefix">{cat.sku_prefix}</span>}
                       </button>
                     );

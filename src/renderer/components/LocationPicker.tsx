@@ -170,7 +170,7 @@ export default function LocationPicker({
             className="cat-picker-search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={tr('Поиск склада, ячейки или кода…', 'Search warehouse, bin or code…')}
+            placeholder={tr('Поиск склада, ячейки или кода', 'Search warehouse, bin or code')}
             autoFocus
           />
           <div className="cat-picker-scroll loc-picker-float-scroll">

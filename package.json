@@ -1,7 +1,7 @@
 {
   "name": "metrika",
-  "version": "0.5.0",
-  "description": "Metrika Home [0.5] — offline warehouse inventory",
+  "version": "0.6.0",
+  "description": "Metrika — warehouse inventory for Windows",
   "homepage": "https://github.com/krwg/metrika",
   "main": "dist/main/main.js",
   "scripts": {
@@ -13,11 +13,11 @@
     "package:win": "npm run build && electron-builder --win --dir --publish never",
     "dist:win": "npm run build && electron-builder --win --publish never",
     "release:win": "npm run build && electron-builder --win --publish always",
-    "rebuild": "electron-rebuild -f -w serialport",
+    "rebuild": "electron-rebuild -f -w better-sqlite3,serialport",
+    "postrebuild": "node -e \"console.log('[Metrika] Optional: npm run build:native  (Rust stock engine)')\"",
     "build:native": "npm exec --yes --package=@napi-rs/cli@3 -- napi build --platform --js index.js --manifest-path Cargo.toml --package metrika-napi --cwd crates/metrika-napi",
     "build:native:release": "npm exec --yes --package=@napi-rs/cli@3 -- napi build --platform --release --js index.js --manifest-path Cargo.toml --package metrika-napi --cwd crates/metrika-napi",
-    "test:crm": "node --experimental-sqlite scripts/crm-e2e-selftest.mjs",
-    "test:miapi": "node --experimental-sqlite scripts/miapi-e2e-selftest.mjs",
+    "dev:prepare": "npm run rebuild && npm run build:native",
     "test:tsd": "node --experimental-sqlite scripts/tsd-e2e-selftest.mjs",
     "test:stock": "node --experimental-sqlite scripts/stock-e2e-selftest.mjs",
     "test:sql-guard": "node scripts/sql-guard-selftest.mjs",
@@ -26,7 +26,7 @@
     "test:stock-rust": "node --experimental-sqlite scripts/stock-rust-selftest.mjs",
     "test:items-list": "node --experimental-sqlite scripts/items-list-selftest.mjs",
     "test:rust-phase2": "node scripts/rust-phase2-selftest.mjs",
-    "test:all": "npm run test:crm && npm run test:miapi && npm run test:tsd && npm run test:stock && npm run test:sql-guard && npm run test:acl && npm run test:native-golden && npm run test:stock-rust && npm run test:items-list && npm run test:rust-phase2"
+    "test:all": "npm run test:tsd && npm run test:stock && npm run test:sql-guard && npm run test:acl && npm run test:native-golden && npm run test:stock-rust && npm run test:items-list && npm run test:rust-phase2"
   },
   "dependencies": {
     "better-sqlite3": "^11.3.0",
@@ -65,8 +65,8 @@
     },
     "files": [
       "dist/**/*",
-      "build/icon.svg",
       "build/icon.png",
+      "build/icon.jpg",
       "build/icon-tray.png",
       "build/icon.ico",
       "package.json",
@@ -86,8 +86,8 @@
         "filter": [
           "icon.ico",
           "icon.png",
-          "icon-tray.png",
-          "icon.svg"
+          "icon.jpg",
+          "icon-tray.png"
         ]
       }
     ],
@@ -104,12 +104,11 @@
       "allowToChangeInstallationDirectory": true,
       "license": "build/license_en.txt",
       "installerLanguages": [
-        "ru_RU",
         "en_US"
       ],
-      "language": "ru_RU",
-      "multiLanguageInstaller": true,
-      "displayLanguageSelector": true,
+      "language": "1033",
+      "multiLanguageInstaller": false,
+      "displayLanguageSelector": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Metrika",

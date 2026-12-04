@@ -1,4 +1,4 @@
-﻿import { isBomType } from './itemDialogShared';
+import { isBomType } from './itemDialogShared';
 import { useI18n } from '../../i18n';
 
 function bomSectionTitleI18n(t: string, tr: (ru: string, en: string) => string) {
@@ -206,7 +206,7 @@ export default function ItemBomSection(props: ItemBomSectionProps) {
                             }
                           }}
                         >
-                          <option value="">{tr('+ заменитель…', '+ substitute…')}</option>
+                          <option value="">{tr('+ заменитель', '+ substitute')}</option>
                           {catalog
                             .filter((c) => c.id !== item.id && c.id !== row.id && c.item_type !== 'service' && !isBomType(c.item_type)
                               && !(row.alternatives || []).some((a: any) => a.id === c.id))
@@ -252,7 +252,7 @@ export default function ItemBomSection(props: ItemBomSectionProps) {
                 {canEdit && (
                   <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                     <select value={kitPick} onChange={(e) => setKitPick(e.target.value)} style={{ flex: '1 1 180px' }}>
-                      <option value="">{tr('Добавить компонент…', 'Add component…')}</option>
+                      <option value="">{tr('Добавить компонент', 'Add component')}</option>
                       {catalog
                         .filter((row) => row.id !== item.id && row.item_type !== 'service' && !isBomType(row.item_type) && !kitParts.some((p) => p.id === row.id))
                         .slice(0, 400)
@@ -325,7 +325,7 @@ export default function ItemBomSection(props: ItemBomSectionProps) {
                   {canEdit && (
                     <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                       <input
-                        placeholder={tr('Операция (пайка, сборка, ОТК…)', 'Operation (solder, assembly, QC…)')}
+                        placeholder={tr('Операция (пайка, сборка, ОТК)', 'Operation (solder, assembly, QC)')}
                         value={techTitle}
                         onChange={(e) => setTechTitle(e.target.value)}
                         style={{ flex: '1 1 180px' }}
@@ -380,7 +380,7 @@ export default function ItemBomSection(props: ItemBomSectionProps) {
                         onChange={(e) => setUnpackLocId(e.target.value)}
                         style={{ minWidth: 160 }}
                       >
-                        <option value="">{tr('Ячейка…', 'Bin…')}</option>
+                        <option value="">{tr('Ячейка', 'Bin')}</option>
                         {(item.stock || [])
                           .filter((s: any) => Number(s.on_hand ?? s.quantity ?? 0) > 0)
                           .map((s: any) => (
@@ -403,7 +403,7 @@ export default function ItemBomSection(props: ItemBomSectionProps) {
                         style={{ width: 88 }}
                         value={unpackContentQty}
                         onChange={(e) => setUnpackContentQty(e.target.value)}
-                        placeholder={tr(`шт в уп. (${kitParts.reduce((s, p) => s + Number(p.quantity), 0) || '…'})`, `pcs/pack (${kitParts.reduce((s, p) => s + Number(p.quantity), 0) || '…'})`)}
+                        placeholder={tr(`шт в уп. (${kitParts.reduce((s, p) => s + Number(p.quantity), 0) || '—'})`, `pcs/pack (${kitParts.reduce((s, p) => s + Number(p.quantity), 0) || '—'})`)}
                         title={tr('Фактическое кол-во штук в одной упаковке', 'Actual pieces per pack')}
                       />
                       <button

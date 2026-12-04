@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('api', {
   reconnectScanner: () => ipcRenderer.invoke('scanner:reconnect'),
   listScannerPorts: () => ipcRenderer.invoke('scanner:ports'),
   listScannerProfiles: () => ipcRenderer.invoke('scanner:listProfiles'),
+  getScannerStatus: () => ipcRenderer.invoke('scanner:status'),
   reconnectToPort: (
     port: string,
     baudOrOpts?: number | {
@@ -123,6 +124,7 @@ contextBridge.exposeInMainWorld('api', {
   deleteCategory: (id: number) => ipcRenderer.invoke('categories:delete', id),
   archiveCategory: (id: number) => ipcRenderer.invoke('categories:archive', id),
   mergeCategories: (sourceId: number, targetId: number) => ipcRenderer.invoke('categories:merge', sourceId, targetId),
+  reconcileCategories: () => ipcRenderer.invoke('categories:reconcile'),
   bootstrapModuleCategories: () => ipcRenderer.invoke('categories:bootstrapModules'),
   syncCategoryTaxonomy: () => ipcRenderer.invoke('categories:syncTaxonomy'),
   applyCategoryDefaults: (id: number, opts?: { mode?: 'empty' | 'all'; fields?: string[] }) => ipcRenderer.invoke('categories:applyDefaults', id, opts),
@@ -145,18 +147,6 @@ contextBridge.exposeInMainWorld('api', {
   createUnit: (data: any) => ipcRenderer.invoke('units:create', data),
   updateUnit: (id: number, data: any) => ipcRenderer.invoke('units:update', id, data),
   deleteUnit: (id: number) => ipcRenderer.invoke('units:delete', id),
-
-  configTree: () => ipcRenderer.invoke('config:tree'),
-  configTableInfo: (table: string) => ipcRenderer.invoke('config:tableInfo', table),
-  configTableRows: (table: string, opts?: { offset?: number; limit?: number }) => ipcRenderer.invoke('config:tableRows', table, opts),
-  configTableUpdate: (table: string, pk: any, patch: Record<string, any>) => ipcRenderer.invoke('config:tableUpdate', table, pk, patch),
-  configTableInsert: (table: string, row: Record<string, any>) => ipcRenderer.invoke('config:tableInsert', table, row),
-  configTableDelete: (table: string, pk: any) => ipcRenderer.invoke('config:tableDelete', table, pk),
-  configSettingsList: () => ipcRenderer.invoke('config:settingsList'),
-  configSettingsSave: (key: string, value: string) => ipcRenderer.invoke('config:settingsSave', key, value),
-  configSettingsDelete: (key: string) => ipcRenderer.invoke('config:settingsDelete', key),
-  configSeedSandbox: () => ipcRenderer.invoke('config:seedSandbox'),
-  configClearSandbox: () => ipcRenderer.invoke('config:clearSandbox'),
 
   getAbcAnalysis: (daysOrFilter?: number | { days?: number; from?: string; to?: string }) => ipcRenderer.invoke('analytics:abc', daysOrFilter),
   getDashboardAnalytics: () => ipcRenderer.invoke('analytics:overview'),
@@ -191,6 +181,7 @@ contextBridge.exposeInMainWorld('api', {
   getSearchHistory: () => ipcRenderer.invoke('search:list'),
   clearSearchHistory: () => ipcRenderer.invoke('search:clear'),
 
+  getAppVersion: () => ipcRenderer.invoke('app:getVersion') as Promise<string>,
   getSetting: (key: string, fallback?: string) => ipcRenderer.invoke('settings:get', key, fallback),
   setSetting: (key: string, value: string) => ipcRenderer.invoke('settings:set', key, value),
   getCoreStatus: () => ipcRenderer.invoke('core:status'),
@@ -202,6 +193,16 @@ contextBridge.exposeInMainWorld('api', {
     const listener = (_e: Electron.IpcRendererEvent, status: any) => cb(status);
     ipcRenderer.on('update:status', listener);
     return () => ipcRenderer.removeListener('update:status', listener);
+  },
+  onUpdateAvailable: (cb: (info: any) => void) => {
+    const listener = (_e: Electron.IpcRendererEvent, info: any) => cb(info);
+    ipcRenderer.on('update:available', listener);
+    return () => ipcRenderer.removeListener('update:available', listener);
+  },
+  onUpdateDownloaded: (cb: (info: any) => void) => {
+    const listener = (_e: Electron.IpcRendererEvent, info: any) => cb(info);
+    ipcRenderer.on('update:downloaded', listener);
+    return () => ipcRenderer.removeListener('update:downloaded', listener);
   },
 
   startInventory: (locationId: number) => ipcRenderer.invoke('inventory:start', locationId),
@@ -372,10 +373,9 @@ contextBridge.exposeInMainWorld('api', {
   cancelStockOp: (documentId: number, options?: { cascade?: boolean }) => ipcRenderer.invoke('stockOps:cancel', documentId, options),
 
   listAudit: (limit?: number) => ipcRenderer.invoke('audit:list', limit),
+  logAudit: (action: string, detail?: string, entity?: string, entityId?: string | number | null) =>
+    ipcRenderer.invoke('audit:log', action, detail, entity, entityId),
   logClientEvent: (payload: { level?: string; text?: string; detail?: string }) => ipcRenderer.invoke('audit:logClient', payload),
-  openConfigurator: () => ipcRenderer.invoke('shell:openConfigurator'),
-  openCrm: () => ipcRenderer.invoke('shell:openCrm'),
-  openClientPortal: () => ipcRenderer.invoke('shell:openClient'),
   openDetachedPage: (page: string, title?: string) => ipcRenderer.invoke('shell:openDetachedPage', page, title),
   listAppWindows: () => ipcRenderer.invoke('shell:listAppWindows'),
   focusEntity: (payload: { type?: string; id?: number | string; page?: string }) => ipcRenderer.invoke('shell:focusEntity', payload),
@@ -435,48 +435,6 @@ contextBridge.exposeInMainWorld('api', {
   saveCounterparty: (data: any) => ipcRenderer.invoke('counterparties:save', data),
   deleteCounterparty: (id: number, opts?: { hard?: boolean }) => ipcRenderer.invoke('counterparties:delete', id, opts),
   purgeCounterparty: (id: number) => ipcRenderer.invoke('counterparties:delete', id, { hard: true }),
-  getCrmCard: (id: number) => ipcRenderer.invoke('crm:getCard', id),
-  listCrmClients: (filters?: any) => ipcRenderer.invoke('crm:listClients', filters),
-  listCrmThreads: (filters?: any) => ipcRenderer.invoke('crm:listThreads', filters),
-  getCrmThread: (id: number) => ipcRenderer.invoke('crm:getThread', id),
-  openCrmThread: (data: any) => ipcRenderer.invoke('crm:openThread', data),
-  postCrmMessage: (threadId: number, data: any) => ipcRenderer.invoke('crm:postMessage', threadId, data),
-  setCrmThreadStatus: (id: number, status: string) => ipcRenderer.invoke('crm:setThreadStatus', id, status),
-  listCrmCases: (filters?: any) => ipcRenderer.invoke('crm:listCases', filters),
-  getCrmCase: (id: number) => ipcRenderer.invoke('crm:getCase', id),
-  createCrmCase: (data: any) => ipcRenderer.invoke('crm:createCase', data),
-  assignCrmCase: (id: number, userId?: number | null) => ipcRenderer.invoke('crm:assignCase', id, userId),
-  setCrmCaseStatus: (id: number, status: string, opts?: any) => ipcRenderer.invoke('crm:setCaseStatus', id, status, opts),
-  crmCaseStatusesMeta: () => ipcRenderer.invoke('crm:caseStatusesMeta'),
-  getCrmOperatorMode: (userId?: number) => ipcRenderer.invoke('crm:getOperatorMode', userId),
-  setCrmOperatorMode: (mode: string, note?: string) => ipcRenderer.invoke('crm:setOperatorMode', mode, note),
-  listCrmOperatorModes: () => ipcRenderer.invoke('crm:listOperatorModes'),
-  crmOperatorModesMeta: () => ipcRenderer.invoke('crm:operatorModesMeta'),
-  getCrmTransportInfo: () => ipcRenderer.invoke('crm:transportInfo'),
-  pollCrmEvents: (sinceId?: number, limit?: number) => ipcRenderer.invoke('crm:pollEvents', sinceId, limit),
-  crmRemoteStatus: () => ipcRenderer.invoke('crm:remoteStatus'),
-  crmRemoteStart: (port?: number) => ipcRenderer.invoke('crm:remoteStart', port),
-  crmRemoteStop: () => ipcRenderer.invoke('crm:remoteStop'),
-  crmRemoteSetPort: (port: number) => ipcRenderer.invoke('crm:remoteSetPort', port),
-  issueCrmPortalToken: (counterpartyId: number, label?: string) => ipcRenderer.invoke('crm:issuePortalToken', counterpartyId, label),
-  listCrmPortalTokens: (counterpartyId?: number) => ipcRenderer.invoke('crm:listPortalTokens', counterpartyId),
-  revokeCrmPortalToken: (id: number) => ipcRenderer.invoke('crm:revokePortalToken', id),
-  onCrmChanged: (handler: (payload: any) => void) => {
-    const listener = (_e: any, payload: any) => handler(payload);
-    ipcRenderer.on('crm:changed', listener);
-    return () => ipcRenderer.removeListener('crm:changed', listener);
-  },
-  getCrmPortalContext: () => ipcRenderer.invoke('crm:portalContext'),
-  listCrmPortalThreads: () => ipcRenderer.invoke('crm:portalThreads'),
-  getCrmPortalThread: (id: number) => ipcRenderer.invoke('crm:portalThread', id),
-  startCrmPortalThread: (data: any) => ipcRenderer.invoke('crm:portalStart', data),
-  postCrmPortalMessage: (threadId: number, body: string, clientMsgId?: string) => ipcRenderer.invoke('crm:portalPost', threadId, body, clientMsgId),
-  listCrmQueues: (includeInactive?: boolean) => ipcRenderer.invoke('crm:listQueues', includeInactive),
-  saveCrmQueue: (data: any) => ipcRenderer.invoke('crm:saveQueue', data),
-  claimCrmNext: (queueCode?: string | null) => ipcRenderer.invoke('crm:claimNext', queueCode),
-  listCrmSlaBreaches: () => ipcRenderer.invoke('crm:listSlaBreaches'),
-  addCrmAttachment: (threadId: number, opts?: { asClient?: boolean; body?: string }) => ipcRenderer.invoke('crm:addAttachment', threadId, opts),
-  openCrmAttachment: (attachmentId: number) => ipcRenderer.invoke('crm:openAttachment', attachmentId),
   listActiveCustomForms: () => ipcRenderer.invoke('forms:listActive'),
   getCustomFormByCode: (code: string) => ipcRenderer.invoke('forms:getByCode', code),
   listDirections: (includeInactive?: boolean) => ipcRenderer.invoke('directions:list', includeInactive),
@@ -494,17 +452,6 @@ contextBridge.exposeInMainWorld('api', {
   getSalesOrder: (id: number) => ipcRenderer.invoke('sales:get', id),
   saveSalesOrder: (data: any) => ipcRenderer.invoke('sales:save', data),
   deleteSalesOrder: (id: number) => ipcRenderer.invoke('sales:delete', id),
-
-  miapiStatus: () => ipcRenderer.invoke('miapi:status'),
-  miapiStart: (port?: number) => ipcRenderer.invoke('miapi:start', port),
-  miapiStop: () => ipcRenderer.invoke('miapi:stop'),
-  miapiSetPort: (port: number) => ipcRenderer.invoke('miapi:setPort', port),
-  miapiSetWebhookSecret: (secret: string) => ipcRenderer.invoke('miapi:setWebhookSecret', secret),
-  miapiSetLan: (enabled: boolean) => ipcRenderer.invoke('miapi:setLan', enabled),
-  miapiSetCorsOrigins: (origins: string) => ipcRenderer.invoke('miapi:setCorsOrigins', origins),
-  miapiIssueToken: (label?: string) => ipcRenderer.invoke('miapi:issueToken', label),
-  miapiListTokens: () => ipcRenderer.invoke('miapi:listTokens'),
-  miapiRevokeToken: (id: number) => ipcRenderer.invoke('miapi:revokeToken', id),
 
   automationMeta: () => ipcRenderer.invoke('automation:meta'),
   listAutomationRules: () => ipcRenderer.invoke('automation:listRules'),

@@ -1,13 +1,31 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
+import { productTitle, shortAppVersion } from '../shared/appVersion';
 
 export type Locale = 'ru' | 'en';
 
 type Dict = Record<string, string>;
 
+/** Injected from package.json via Vite define; IPC can refresh later if needed. */
+export function bundledAppVersion(): string {
+  try {
+    return typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? String(__APP_VERSION__) : '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+}
+
+export function bundledProductTitle(baseName = 'Metrika Home'): string {
+  return productTitle(bundledAppVersion(), baseName);
+}
+
+export function bundledShortVersion(): string {
+  return shortAppVersion(bundledAppVersion());
+}
+
 const RU: Dict = {
   appName: 'Metrika',
   appNameShort: 'Metrika Home',
-  appTitle: 'Metrika Home [0.5]',
+  appTitle: 'Metrika Home',
   overview: 'Обзор',
   items: 'Товары',
   categories: 'Категории',
@@ -17,11 +35,11 @@ const RU: Dict = {
   locations: 'Хранение',
   inventory: 'Ревизия',
   projects: 'Проекты',
-  tsd: 'Терминал сбора',
+  tsd: 'ТСД',
   analytics: 'Аналитика',
   templates: 'Шаблоны',
   quality: 'Качество',
-  history: 'История',
+  history: 'Журнал склада',
   info: 'Информация',
   settings: 'Настройки',
   config: 'Редактор',
@@ -30,6 +48,7 @@ const RU: Dict = {
   documents: 'Журнал документов',
   reserves: 'Резервы',
   audit: 'Журнал действий',
+  navGroupDebug: 'Отладка и контроль',
   cabinet: 'Личный кабинет',
   employees: 'Сотрудники',
   edo: 'ЭДО',
@@ -46,16 +65,10 @@ const RU: Dict = {
   language: 'Язык интерфейса',
   russian: 'Русский',
   english: 'English',
-  themeGroupBase: 'Синяя (Базовый)',
-  themeGroupExtra: 'Особые',
-  themeGroup1c: 'Жёлтая',
-  themeLight: 'Синяя светлая',
-  themeDark: 'Синяя тёмная',
+  themeAuto: 'Авто',
+  themeLight: 'Светлая',
+  themeDark: 'Тёмная',
   themeOled: 'OLED',
-  themeAurora: 'Аврора',
-  themeGraphite: 'Графит',
-  theme1cLight: 'Жёлтая светлая',
-  theme1cDark: 'Жёлтая тёмная',
   settingsIntro: 'Внешний вид, сканер, печать, артикулы и сохранность данных.',
   warehouseJournal: 'Журнал склада',
   warehouseJournalSub: 'Движения остатков',
@@ -92,7 +105,7 @@ const RU: Dict = {
   purchasePrice: 'Цена закупки',
   purchaseDate: 'Дата покупки',
   purchaseUrl: 'Ссылка',
-  smartReplenishment: 'Умное пополнение',
+  smartReplenishment: 'Пополнение',
   avgDaily: 'Средний расход',
   trend: 'Тренд',
   leadTime: 'Срок поставки',
@@ -109,10 +122,11 @@ const RU: Dict = {
   menuTerminal: 'Терминал',
   menuHelp: 'Помощь',
   menuNewItem: 'Новый товар',
-  menuImportCsv: 'Импорт CSV…',
-  menuExportPdf: 'Экспорт PDF…',
-  menuBackup: 'Резервная копия…',
-  menuRestore: 'Восстановить базу…',
+  menuImportCsv: 'Импорт CSV',
+  menuExportPdf: 'Экспорт PDF',
+  menuBackup: 'Резервная копия',
+  menuUpdateApp: 'Обновить приложение',
+  menuRestore: 'Восстановить базу',
   menuExit: 'Выход',
   menuUndoLast: 'Отменить последнее движение',
   menuAbout: 'О программе',
@@ -120,6 +134,14 @@ const RU: Dict = {
   menuHelpGuide: 'Справка по разделам',
   menuConsole: 'Командная строка',
   warehouseAccounting: 'Складской учёт',
+  navGroupHome: 'Главное',
+  navGroupCatalog: 'Каталог',
+  navGroupWarehouse: 'Склад',
+  navGroupOps: 'Операции',
+  navGroupAnalytics: 'Аналитика',
+  navGroupCompany: 'Компания',
+  navGroupSystem: 'Система',
+  navGroupForms: 'Формы',
   close: 'Закрыть',
   save: 'Сохранить',
   cancel: 'Отмена',
@@ -132,7 +154,7 @@ const RU: Dict = {
 const EN: Dict = {
   appName: 'Metrika',
   appNameShort: 'Metrika Home',
-  appTitle: 'Metrika Home [0.5]',
+  appTitle: 'Metrika Home',
   overview: 'Overview',
   items: 'Items',
   categories: 'Categories',
@@ -142,11 +164,11 @@ const EN: Dict = {
   locations: 'Storage',
   inventory: 'Stocktake',
   projects: 'Projects',
-  tsd: 'Data terminal',
+  tsd: 'Handheld',
   analytics: 'Analytics',
   templates: 'Templates',
   quality: 'Quality',
-  history: 'History',
+  history: 'Warehouse journal',
   info: 'Information',
   settings: 'Settings',
   config: 'Editor',
@@ -154,7 +176,8 @@ const EN: Dict = {
   organizations: 'Organization',
   documents: 'Document journal',
   reserves: 'Reserves',
-  audit: 'Activity log',
+  audit: 'Action log',
+  navGroupDebug: 'Debug and control',
   cabinet: 'Personal cabinet',
   employees: 'Employees',
   edo: 'EDI',
@@ -171,16 +194,10 @@ const EN: Dict = {
   language: 'Interface language',
   russian: 'Русский',
   english: 'English',
-  themeGroupBase: 'Blue (Base)',
-  themeGroupExtra: 'Special',
-  themeGroup1c: 'Yellow',
-  themeLight: 'Blue light',
-  themeDark: 'Blue dark',
+  themeAuto: 'Auto',
+  themeLight: 'Light',
+  themeDark: 'Dark',
   themeOled: 'OLED',
-  themeAurora: 'Aurora',
-  themeGraphite: 'Graphite',
-  theme1cLight: 'Yellow light',
-  theme1cDark: 'Yellow dark',
   settingsIntro: 'Appearance, scanner, print forms, SKU rules and data safety.',
   warehouseJournal: 'Warehouse journal',
   warehouseJournalSub: 'Stock movements',
@@ -217,7 +234,7 @@ const EN: Dict = {
   purchasePrice: 'Purchase price',
   purchaseDate: 'Purchase date',
   purchaseUrl: 'Link',
-  smartReplenishment: 'Smart replenishment',
+  smartReplenishment: 'Replenishment',
   avgDaily: 'Average usage',
   trend: 'Trend',
   leadTime: 'Lead time',
@@ -234,10 +251,11 @@ const EN: Dict = {
   menuTerminal: 'Terminal',
   menuHelp: 'Help',
   menuNewItem: 'New item',
-  menuImportCsv: 'Import CSV…',
-  menuExportPdf: 'Export PDF…',
-  menuBackup: 'Backup…',
-  menuRestore: 'Restore database…',
+  menuImportCsv: 'Import CSV',
+  menuExportPdf: 'Export PDF',
+  menuBackup: 'Backup',
+  menuUpdateApp: 'Update application',
+  menuRestore: 'Restore database',
   menuExit: 'Exit',
   menuUndoLast: 'Undo last movement',
   menuAbout: 'About',
@@ -245,6 +263,14 @@ const EN: Dict = {
   menuHelpGuide: 'Section guide',
   menuConsole: 'Command line',
   warehouseAccounting: 'Warehouse accounting',
+  navGroupHome: 'Home',
+  navGroupCatalog: 'Catalog',
+  navGroupWarehouse: 'Warehouse',
+  navGroupOps: 'Operations',
+  navGroupAnalytics: 'Analytics',
+  navGroupCompany: 'Company',
+  navGroupSystem: 'System',
+  navGroupForms: 'Forms',
   close: 'Close',
   save: 'Save',
   cancel: 'Cancel',
@@ -287,7 +313,12 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { document.documentElement.lang = locale; }, [locale]);
 
-  const t = useCallback((key: string) => DICTS[locale][key] || DICTS.ru[key] || key, [locale]);
+  const t = useCallback((key: string) => {
+    if (key === 'appTitle') {
+      return bundledProductTitle(DICTS[locale].appNameShort || DICTS.ru.appNameShort || 'Metrika Home');
+    }
+    return DICTS[locale][key] || DICTS.ru[key] || key;
+  }, [locale]);
   const tr = useCallback((ru: string, en: string) => (locale === 'en' ? en : ru), [locale]);
 
   const value = useMemo(() => ({ locale, setLocale, t, tr }), [locale, setLocale, t, tr]);

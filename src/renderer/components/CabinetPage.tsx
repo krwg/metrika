@@ -1,4 +1,5 @@
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
 import { useEffect, useState } from 'react';
 import FloatingWidget from './FloatingWidget';
 
@@ -124,7 +125,7 @@ export default function CabinetPage({ session, refreshToken, onNotice, onSession
   }
 
   async function removeDoc(id: number) {
-    if (!window.confirm(tr('Удалить документ безвозвратно?', 'Delete документ безвозвратно?'))) return;
+    if (!(await askConfirm(tr('Удалить документ безвозвратно?', 'Delete документ безвозвратно?')))) return;
     try {
       await (window as any).api.deleteEdoDocument(id);
       setViewDoc(null);
@@ -137,7 +138,7 @@ export default function CabinetPage({ session, refreshToken, onNotice, onSession
   }
 
   async function reject(doc: any) {
-    const reason = window.prompt(tr('Причина отклонения:', 'Причина отклонения:'), '') || '';
+    const reason = await askPrompt(tr('Причина отклонения:', 'Rejection reason:')) || '';
     try {
       await (window as any).api.rejectEdoDocument(doc.id, reason);
       onNotice(tr(`Отклонён ${doc.doc_no}`, `Отклонён ${doc.doc_no}`));
@@ -155,17 +156,8 @@ export default function CabinetPage({ session, refreshToken, onNotice, onSession
         <div>
           <div className="section-label">{tr('Профиль', 'Profile')}</div>
           <h1>{tr('Личный кабинет', 'Personal cabinet')}</h1>
-          <p>{tr('Учётная запись, документы на подписание и история ЭДО.', 'Account, документы на подписание и история EDI.')}</p>
+          <p>{tr('Учётная запись, документы на подписание и история ЭДО.', 'Account, documents awaiting signature and EDI history.')}</p>
         </div>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={() => void (window as any).api.openClientPortal?.()
-            .then(() => onNotice(tr('Открыт портал Метрика:Клиент', 'Opened портал Метрика:Клиент')))
-            .catch((e: any) => onNotice(e?.message || tr('Нет привязки к контрагенту', 'Нет привязки к контрагенту')))}
-        >
-          {tr('Метрика:Клиент', 'Метрика:Клиент')}
-                  </button>
       </div>
 
       <div className="org-layout">
@@ -333,7 +325,7 @@ export default function CabinetPage({ session, refreshToken, onNotice, onSession
             </div>
             {viewDoc.reject_reason && <div className="form-error">{tr('Причина отклонения:', 'Rejection reason:')} {viewDoc.reject_reason}</div>}
             <div className="modal-actions">
-              <button type="button" className="btn btn-secondary" onClick={() => void (window as any).api.printEdoDocument(viewDoc.id).then(() => onNotice(tr('Печать…', 'Print…'))).catch((e: any) => onNotice(e?.message || tr('Ошибка печати', 'Error печати')))}>{tr('Печать', 'Print')}</button>
+              <button type="button" className="btn btn-secondary" onClick={() => void (window as any).api.printEdoDocument(viewDoc.id).then(() => onNotice(tr('Печать', 'Print'))).catch((e: any) => onNotice(e?.message || tr('Ошибка печати', 'Error печати')))}>{tr('Печать', 'Print')}</button>
               <button type="button" className="btn btn-secondary" onClick={() => void (window as any).api.exportEdoPdf?.(viewDoc.id).then((r: any) => onNotice(r?.ok ? `PDF: ${r.path}` : tr('Отменено', 'Cancelled')))}>PDF</button>
               {viewDoc.status === 'sent' && Number(viewDoc.to_user_id) === Number(user.id) && (
                 <>

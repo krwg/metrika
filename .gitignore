@@ -44,13 +44,21 @@ Thumbs.db
 Desktop.ini
 
 # ════════════════════════════════════════
-# Editor / IDE
+# Editor / IDE / local agent tooling
 # ════════════════════════════════════════
 .vscode/
 .idea/
+.agents/
+.cursor/
+.antislop-pixel/
+anti-slop/
+skills-lock.json
 *.swp
 *.swo
 *~
+
+# Icon preview scratch (canonical icons stay under build/)
+build/preview/
 
 # ════════════════════════════════════════
 # Local / private working notes (not public)
@@ -60,6 +68,22 @@ millstone.md
 ARCHITECTURE_CRM_AUDIT.md
 structure.md
 /ROADMAP.md
+AGENTS.md
+DESIGN.md
+CHANGELOG.md
+RELEASE_NOTES.md
+RELEASE_NOTES.ru.md
+
+# Internal docs (not for the public tree)
+docs/ROADMAP.md
+docs/RELEASE_METADATA.md
+docs/NATIVE.md
+docs/PACKAGING.md
+docs/UPDATES.md
+docs/ACL.md
+docs/ARCHITECTURE.md
+docs/bench-*.md
+docs/TAURI_SPIKE.md
 _loc_modal.txt
 _patch_*.py
 tmp-dupont-check.*
@@ -84,11 +108,27 @@ scripts/strip-comments.mjs
 !.env.example
 *.pem
 *.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+*.kdbx
 credentials*.json
 secrets*.json
+**/secrets/**
+**/credentials/**
 
 # App user data samples
 *.db
 *.db-journal
 *.sqlite
+*.sqlite3
 backups/
+
+# Oversized generated icon masters (keep icon.png / .ico / tray in repo)
+build/icon-2048.png
+build/icon-master.jpg

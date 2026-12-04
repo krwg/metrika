@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import FloatingWidget from './FloatingWidget';
 import EntityCustomFields, { customValuesFromFields } from './EntityCustomFields';
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
 
 type Props = {
   refreshToken: number;
@@ -100,7 +101,7 @@ export default function EmployeesPage({ refreshToken, onNotice, onChanged, sessi
   }
 
   async function remove(row: any) {
-    if (!window.confirm(tr(`Удалить карточку «${row.full_name}»?`, `Delete card "${row.full_name}"?`))) return;
+    if (!(await askConfirm(tr(`Удалить карточку «${row.full_name}»?`, `Delete card "${row.full_name}"?`)))) return;
     try {
       await (window as any).api.deleteEmployee(row.id);
       await load();
@@ -127,7 +128,7 @@ export default function EmployeesPage({ refreshToken, onNotice, onChanged, sessi
           <span className="table-caption">{rows.length}</span>
         </div>
         <div style={{ padding: '12px 20px 0', display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-          <input placeholder={tr('Поиск по ФИО, должности, отделу…', 'Search by name, title, department…')} value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 360 }} />
+          <input placeholder={tr('Поиск по ФИО, должности, отделу', 'Search by name, title, department')} value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 360 }} />
           <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 13 }}>
             <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />
             {tr('Показать неактивных', 'Show inactive')}

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
 
 type Org = any;
 type User = any;
 
 type Props = {
-  onOpened: (session: any, opts?: { startPage?: string; openedConfigurator?: boolean; settingsSection?: string }) => void;
+  onOpened: (session: any, opts?: { startPage?: string; settingsSection?: string }) => void;
 };
 
 const emptyOrgForm = {
@@ -38,7 +39,6 @@ export default function LauncherPage({ onOpened }: Props) {
   const [form, setForm] = useState({ ...emptyOrgForm });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [enterMode, setEnterMode] = useState<'workspace' | 'config' | 'miapi'>('workspace');
 
   async function load() {
     const list = (await (window as any).api.listOrganizations()) || [];
@@ -49,6 +49,16 @@ export default function LauncherPage({ onOpened }: Props) {
   }
 
   useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    const themePromise = (window as any).api.getSetting?.('theme', 'dark');
+    void Promise.resolve(themePromise).then(async (theme: string) => {
+      const { normalizeThemeId, resolveTheme } = await import('../theme');
+      const stored = normalizeThemeId(theme);
+      const resolved = resolveTheme(stored);
+      document.documentElement.dataset.theme = resolved;
+      void (window as any).api.setTitleBarTheme?.(resolved);
+    });
+  }, []);
 
   useEffect(() => {
     if (!orgId || stage !== 'users') {
@@ -116,7 +126,7 @@ export default function LauncherPage({ onOpened }: Props) {
 
   async function removeOrg() {
     if (!orgId || !selectedOrg) return;
-    if (!window.confirm(tr(`Удалить организацию «${selectedOrg.name}»?\nБаза будет сохранена как архив на диске.`, `Delete organization «${selectedOrg.name}»?\nDatabase will be archived on disk.`))) return;
+    if (!(await askConfirm(tr(`Удалить организацию «${selectedOrg.name}»?\nБаза будет сохранена как архив на диске.`, `Delete organization «${selectedOrg.name}»?\nDatabase will be archived on disk.`)))) return;
     setBusy(true);
     try {
       await (window as any).api.deleteOrganization(orgId);
@@ -130,27 +140,15 @@ export default function LauncherPage({ onOpened }: Props) {
     }
   }
 
-  function goToUsers(mode: 'workspace' | 'config' | 'miapi' = 'workspace') {
+  function goToUsers() {
     if (!orgId) { setError(tr('Выберите организацию', 'Select an organization')); return; }
-    setEnterMode(mode);
     setError('');
     setStage('users');
-  }
-
-  function openConfigurator() {
-    if (!orgId) { setError(tr('Выберите организацию для редактора', 'Select an organization for the editor')); return; }
-    goToUsers('config');
-  }
-
-  function openMiapi() {
-    if (!orgId) { setError(tr('Выберите организацию для MIAPI', 'Select an organization for MIAPI')); return; }
-    goToUsers('miapi');
   }
 
   function backToOrgs() {
     setError('');
     setPassword('');
-    setEnterMode('workspace');
     setStage('orgs');
   }
 
@@ -160,24 +158,6 @@ export default function LauncherPage({ onOpened }: Props) {
     setError('');
     try {
       const session = await (window as any).api.openSession(orgId, userId, password);
-      if (enterMode === 'config') {
-        if (session?.user?.role !== 'admin') {
-          try { await (window as any).api.closeSession?.(); } catch {  }
-          throw new Error(tr('Редактор конфигурации доступен только администратору', 'Configuration editor is admin-only'));
-        }
-        await (window as any).api.openConfigurator();
-        onOpened(session, { startPage: 'dashboard', openedConfigurator: true });
-        return;
-      }
-      if (enterMode === 'miapi') {
-        if (session?.user?.role !== 'admin') {
-          try { await (window as any).api.closeSession?.(); } catch {  }
-          throw new Error(tr('MIAPI доступен только администратору', 'MIAPI is admin-only'));
-        }
-        try { sessionStorage.setItem('metrika.settings.section', 'integrations'); } catch {  }
-        onOpened(session, { startPage: 'settings', settingsSection: 'integrations' });
-        return;
-      }
       onOpened(session);
     } catch (e: any) {
       setError(e?.message || tr('Не удалось открыть организацию', 'Could not open organization'));
@@ -189,7 +169,7 @@ export default function LauncherPage({ onOpened }: Props) {
   if (stage === 'create' || stage === 'edit') {
     return (
       <div className="launcher-shell">
-        <form className="launcher-1c launcher-1c-form" onSubmit={saveOrg}>
+        <form className="launcher-1c-form" onSubmit={saveOrg}>
           <div className="launcher-1c-title">{stage === 'create' ? tr('Новая организация', 'New organization') : tr('Реквизиты организации', 'Organization details')}</div>
           <p className="launcher-hint">{tr('Адреса, почта и реквизиты. Для каждой организации — своя база.', 'Addresses, email and legal details. Each organization has its own database.')}</p>
           {error && <div className="form-error">{error}</div>}
@@ -231,74 +211,57 @@ export default function LauncherPage({ onOpened }: Props) {
       <div className="launcher-shell">
         <div className="launcher-1c">
           <div className="launcher-1c-brand">
-            <div className="logo-mark">М</div>
+            <div className="logo-mark" aria-hidden="true"><img src={new URL('../assets/metrika-mark.png', import.meta.url).href} alt="" width={36} height={36} /></div>
             <div>
-              <div className="logo-text">Metrika Home</div>
-              <div className="subtext">{selectedOrg?.name || tr('Организация', 'Organization')}</div>
+              <div className="logo-text">{selectedOrg?.name || tr('Организация', 'Organization')}</div>
+              <div className="subtext">{tr('Складской учёт', 'Warehouse accounting')}</div>
             </div>
           </div>
-          <div className="launcher-1c-title">
-            {enterMode === 'config' ? tr('Редактор конфигурации', 'Configuration editor')
-              : enterMode === 'miapi' ? tr('MIAPI — интеграции', 'MIAPI — integrations')
-                : tr('Вход в организацию', 'Sign in to organization')}
-          </div>
+          <div className="launcher-1c-title">{tr('Вход', 'Sign in')}</div>
           <p className="launcher-hint">
-            {enterMode === 'config' || enterMode === 'miapi'
-              ? tr(`Войдите как администратор организации «${selectedOrg?.name}»`, `Sign in as admin of «${selectedOrg?.name}»`)
-              : tr(`Выберите пользователя организации «${selectedOrg?.name}»`, `Choose a user for «${selectedOrg?.name}»`)}
+            {tr('Выберите пользователя', 'Select a user')}
           </p>
           {error && <div className="form-error">{error}</div>}
 
-          <div className="launcher-1c-body">
-            <div className="launcher-1c-list-col">
-              <div className="launcher-1c-label">{tr('Пользователи', 'Users')}</div>
-              <div className="launcher-1c-list launcher-1c-list-users-tall" role="listbox">
-                {users.map((user) => (
-                  <button
-                    key={user.id}
-                    type="button"
-                    role="option"
-                    aria-selected={user.id === userId}
-                    className={`launcher-1c-item ${user.id === userId ? 'selected' : ''}`}
-                    onClick={() => setUserId(user.id)}
-                    onDoubleClick={() => void enter()}
-                  >
-                    {user.display_name}
-                    <span>{user.role === 'admin' ? tr('Админ', 'Admin') : user.role === 'operator' ? tr('Оператор', 'Operator') : tr('Пользователь', 'User')}{user.has_password ? ' · ●' : ''}</span>
-                  </button>
-                ))}
-                {users.length === 0 && <div className="launcher-1c-empty">{tr('Нет пользователей', 'No users')}</div>}
-              </div>
-              <label className="launcher-1c-password">
-                {tr('Пароль', 'Password')}{selectedUser?.has_password ? '' : tr(' (не задан)', ' (not set)')}
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') void enter(); }}
-                  autoComplete="current-password"
-                  autoFocus
-                  placeholder={selectedUser?.has_password ? '' : tr('необязательно', 'optional')}
-                />
-              </label>
+          <div className="launcher-1c-body launcher-1c-body-users">
+            <div className="launcher-1c-label">{tr('Пользователи', 'Users')}</div>
+            <div className="launcher-1c-list launcher-1c-list-users-tall" role="listbox">
+              {users.map((user) => (
+                <button
+                  key={user.id}
+                  type="button"
+                  role="option"
+                  aria-selected={user.id === userId}
+                  className={`launcher-1c-item ${user.id === userId ? 'selected' : ''}`}
+                  onClick={() => setUserId(user.id)}
+                  onDoubleClick={() => void enter()}
+                >
+                  {user.display_name}
+                  <span>{user.role === 'admin' ? tr('Админ', 'Admin') : user.role === 'operator' ? tr('Оператор', 'Operator') : tr('Пользователь', 'User')}{user.has_password ? ' •' : ''}</span>
+                </button>
+              ))}
+              {users.length === 0 && <div className="launcher-1c-empty">{tr('Нет пользователей', 'No users')}</div>}
             </div>
-
+            <label className="launcher-1c-password">
+              {tr('Пароль', 'Password')}{selectedUser?.has_password ? '' : tr(' (не задан)', ' (not set)')}
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') void enter(); }}
+                autoComplete="current-password"
+                autoFocus
+                placeholder={selectedUser?.has_password ? '' : tr('необязательно', 'optional')}
+              />
+            </label>
             <div className="launcher-1c-actions">
               <button type="button" className="btn btn-primary launcher-1c-main" disabled={!userId || busy} onClick={enter}>
-                {busy ? tr('Открытие…', 'Opening…') : (enterMode === 'config' ? tr('Открыть редактор', 'Open editor') : tr('Войти', 'Sign in'))}
+                {busy ? tr('Открытие', 'Opening') : tr('Войти', 'Sign in')}
               </button>
               <div className="launcher-1c-sep" />
-              <button type="button" className="btn btn-secondary" onClick={backToOrgs}>← {tr('Организации', 'Organizations')}</button>
+              <button type="button" className="btn btn-secondary" onClick={backToOrgs}>{tr('Назад', 'Back')}</button>
             </div>
           </div>
-
-          {selectedOrg && (
-            <div className="launcher-1c-meta">
-              {[selectedOrg.legal_name || selectedOrg.name, selectedOrg.address || selectedOrg.legal_address, selectedOrg.email, selectedOrg.phone]
-                .filter(Boolean)
-                .join(' · ') || tr('Реквизиты не заполнены', 'Details not filled in')}
-            </div>
-          )}
         </div>
       </div>
     );
@@ -308,69 +271,45 @@ export default function LauncherPage({ onOpened }: Props) {
     <div className="launcher-shell">
       <div className="launcher-1c">
         <div className="launcher-1c-brand">
-          <div className="logo-mark">М</div>
+          <div className="logo-mark" aria-hidden="true"><img src={new URL('../assets/metrika-mark.png', import.meta.url).href} alt="" width={36} height={36} /></div>
           <div>
-            <div className="logo-text">Metrika Home</div>
-            <div className="subtext">Metrika Home [0.5]</div>
+            <div className="logo-text">Metrika</div>
+            <div className="subtext">{tr('Складской учёт', 'Warehouse accounting')}</div>
           </div>
         </div>
         <div className="launcher-1c-title">{tr('Организации', 'Organizations')}</div>
-        <p className="launcher-hint">{tr('Сначала выберите организацию, затем войдите под пользователем', 'Select an organization, then sign in as a user')}</p>
+        <p className="launcher-hint">{tr('Выберите организацию', 'Select an organization')}</p>
         {error && <div className="form-error">{error}</div>}
 
         <div className="launcher-1c-body">
-          <div className="launcher-1c-list-col">
-            <div className="launcher-1c-label">{tr('Организации', 'Organizations')}</div>
-            <div className="launcher-1c-list launcher-1c-list-orgs-tall" role="listbox">
-              {orgs.map((org) => (
-                <button
-                  key={org.id}
-                  type="button"
-                  role="option"
-                  aria-selected={org.id === orgId}
-                  className={`launcher-1c-item ${org.id === orgId ? 'selected' : ''}`}
-                  onClick={() => { setOrgId(org.id); setError(''); }}
-                  onDoubleClick={() => { setOrgId(org.id); goToUsers(); }}
-                >
-                  {org.name}
-                  {org.code ? <span>{org.code}</span> : null}
-                </button>
-              ))}
-              {orgs.length === 0 && <div className="launcher-1c-empty">{tr('Нет организаций — нажмите «Добавить…»', 'No organizations — click “Add…”')}</div>}
-            </div>
+          <div className="launcher-1c-label">{tr('Список', 'List')}</div>
+          <div className="launcher-1c-list launcher-1c-list-orgs-tall" role="listbox">
+            {orgs.map((org) => (
+              <button
+                key={org.id}
+                type="button"
+                role="option"
+                aria-selected={org.id === orgId}
+                className={`launcher-1c-item ${org.id === orgId ? 'selected' : ''}`}
+                onClick={() => { setOrgId(org.id); setError(''); }}
+                onDoubleClick={() => { setOrgId(org.id); goToUsers(); }}
+              >
+                {org.name}
+                {org.code ? <span>{org.code}</span> : null}
+              </button>
+            ))}
+            {orgs.length === 0 && <div className="launcher-1c-empty">{tr('Нет организаций. Нажмите «Создать»', 'No organizations. Click “Create”')}</div>}
           </div>
-
           <div className="launcher-1c-actions">
-            <button type="button" className="btn btn-primary launcher-1c-main" disabled={!orgId || busy} onClick={() => goToUsers('workspace')}>
-              {tr('Далее →', 'Next →')}
+            <button type="button" className="btn btn-primary launcher-1c-main" disabled={!orgId || busy} onClick={() => goToUsers()}>
+              {tr('Далее', 'Next')}
             </button>
             <div className="launcher-1c-sep" />
-            <button type="button" className="btn btn-secondary" onClick={openCreate}>{tr('Добавить…', 'Add…')}</button>
-            <button type="button" className="btn btn-secondary" onClick={openEdit} disabled={!orgId}>{tr('Изменить…', 'Edit…')}</button>
+            <button type="button" className="btn btn-secondary" onClick={openCreate}>{tr('Создать', 'Create')}</button>
+            <button type="button" className="btn btn-secondary" onClick={openEdit} disabled={!orgId}>{tr('Изменить', 'Edit')}</button>
             <button type="button" className="btn btn-secondary" onClick={removeOrg} disabled={!orgId || busy}>{t('delete')}</button>
-            <div className="launcher-1c-sep" />
-            <button type="button" className="btn btn-secondary" onClick={openConfigurator} disabled={!orgId || busy} title={tr('Конфигуратор метаданных и БД', 'Metadata and DB configurator')}>
-              {t('config')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={openMiapi}
-              disabled={!orgId || busy}
-              title={tr('MIAPI — интеграционный REST API и входящие webhooks', 'MIAPI — integration REST API and inbound webhooks')}
-            >
-              MIAPI
-            </button>
           </div>
         </div>
-
-        {selectedOrg && (
-          <div className="launcher-1c-meta">
-            {[selectedOrg.legal_name || selectedOrg.name, selectedOrg.address || selectedOrg.legal_address, selectedOrg.email, selectedOrg.phone]
-              .filter(Boolean)
-              .join(' · ') || tr('Реквизиты не заполнены', 'Details not filled in')}
-          </div>
-        )}
       </div>
     </div>
   );

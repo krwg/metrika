@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import FloatingWidget from './FloatingWidget';
 import { useI18n } from '../i18n';
+import { askConfirm, askPrompt } from '../confirm';
 
 type Props = {
   refreshToken: number;
@@ -101,7 +102,7 @@ export default function PartiesPage({ refreshToken, onNotice, onChanged, session
     <>
       <div className="page-header">
         <div>
-          <div className="section-label">{tr('Организация · CRM', 'Organization · CRM')}</div>
+          <div className="section-label">{tr('Организация', 'Organization')}</div>
           <h1>{tr('Единый справочник лиц', 'Unified parties directory')}</h1>
           <p>
             {tr(
@@ -119,7 +120,7 @@ export default function PartiesPage({ refreshToken, onNotice, onChanged, session
           <span className="table-caption">{rows.length}</span>
         </div>
         <div style={{ padding: '12px 20px 0', display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-          <input placeholder={tr('Поиск по ФИО, ИНН, телефону…', 'Search by name, tax ID, phone…')} value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 320 }} />
+          <input placeholder={tr('Поиск по ФИО, ИНН, телефону', 'Search by name, tax ID, phone')} value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 320 }} />
           <select value={role} onChange={(e) => setRole(e.target.value)} aria-label={tr('Роль', 'Role')}>
             <option value="">{tr('Все роли', 'All roles')}</option>
             <option value="customer">{tr('Покупатель', 'Customer')}</option>
@@ -151,8 +152,8 @@ export default function PartiesPage({ refreshToken, onNotice, onChanged, session
                     <button
                       type="button"
                       className="btn btn-secondary"
-                      onClick={() => {
-                        if (!window.confirm(tr(`Скрыть «${row.display_name}»?`, `Hide "${row.display_name}"?`))) return;
+                      onClick={async () => {
+                        if (!(await askConfirm(tr(`Скрыть «${row.display_name}»?`, `Hide "${row.display_name}"?`)))) return;
                         void (window as any).api.deleteParty(row.id).then(load).then(onChanged);
                       }}
                     >

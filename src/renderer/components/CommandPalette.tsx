@@ -181,7 +181,7 @@ export default function CommandPalette({ open, session, onClose, onRunProcedure,
         <input
           ref={inputRef}
           className="command-palette-input"
-          placeholder={tr('Команда, раздел или товар… (Ctrl+K)', 'Command, section or item… (Ctrl+K)')}
+          placeholder={tr('Команда, раздел или товар (Ctrl+K)', 'Command, section or item (Ctrl+K)')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />

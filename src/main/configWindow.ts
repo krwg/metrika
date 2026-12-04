@@ -2,46 +2,7 @@ import { BrowserWindow, net } from 'electron';
 import fs from 'fs';
 import path from 'path';
 import { loadAppIcon } from './appIcon';
-
-export type AppWindowMode = 'configurator' | 'crm' | 'client';
-
-type ModeSpec = {
-  title: string;
-  hash: string;
-  width: number;
-  height: number;
-  minWidth: number;
-  minHeight: number;
-};
-
-const MODE_SPECS: Record<AppWindowMode, ModeSpec> = {
-  configurator: {
-    title: 'Metrika Home [0.5] — Editor',
-    hash: 'configurator',
-    width: 1280,
-    height: 860,
-    minWidth: 900,
-    minHeight: 640,
-  },
-  crm: {
-    title: 'Metrika Home [0.5] — CRM',
-    hash: 'crm',
-    width: 1360,
-    height: 900,
-    minWidth: 960,
-    minHeight: 680,
-  },
-  client: {
-    title: 'Metrika Home [0.5] — Client',
-    hash: 'client',
-    width: 1080,
-    height: 780,
-    minWidth: 720,
-    minHeight: 560,
-  },
-};
-
-const windows = new Map<AppWindowMode, BrowserWindow>();
+import { titleBarOverlayOptions, titleBarWindowBackground } from './titlebarTheme';
 
 const detachedWindows = new Map<string, BrowserWindow>();
 
@@ -63,78 +24,8 @@ function loadWindowUi(win: BrowserWindow, hash = '') {
   void win.loadURL(url).catch(() => loadBuilt());
 }
 
-export function openAppWindow(mode: AppWindowMode) {
-  const spec = MODE_SPECS[mode];
-  const existing = windows.get(mode);
-  if (existing && !existing.isDestroyed()) {
-    if (existing.isMinimized()) existing.restore();
-    existing.show();
-    existing.focus();
-    return existing;
-  }
-  const windowIcon = loadAppIcon(false);
-  const win = new BrowserWindow({
-    width: spec.width,
-    height: spec.height,
-    minWidth: spec.minWidth,
-    minHeight: spec.minHeight,
-    backgroundColor: '#e8e8e0',
-    title: spec.title,
-    icon: windowIcon.isEmpty() ? undefined : windowIcon,
-    autoHideMenuBar: true,
-    titleBarStyle: 'hidden',
-    titleBarOverlay: {
-      color: '#ffd83d',
-      symbolColor: '#2a2a2a',
-      height: 32,
-    },
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-    },
-  });
-  win.setMenuBarVisibility(false);
-  loadWindowUi(win, spec.hash);
-  win.on('closed', () => {
-    if (windows.get(mode) === win) windows.delete(mode);
-  });
-  windows.set(mode, win);
-  return win;
-}
-
-export function openConfiguratorWindow() {
-  return openAppWindow('configurator');
-}
-
-export function openCrmWindow() {
-  return openAppWindow('crm');
-}
-
-export function openClientWindow() {
-  return openAppWindow('client');
-}
-
-export function getClientWindow() {
-  const win = windows.get('client');
-  return win && !win.isDestroyed() ? win : null;
-}
-
-export function getConfigWindow() {
-  const win = windows.get('configurator');
-  return win && !win.isDestroyed() ? win : null;
-}
-
-export function getCrmWindow() {
-  const win = windows.get('crm');
-  return win && !win.isDestroyed() ? win : null;
-}
-
 export function listAppWindows() {
-  const modes: Array<AppWindowMode | `detached:${string}`> = [];
-  for (const [mode, win] of windows) {
-    if (win && !win.isDestroyed()) modes.push(mode);
-  }
+  const modes: Array<`detached:${string}`> = [];
   for (const [page, win] of detachedWindows) {
     if (win && !win.isDestroyed()) modes.push(`detached:${page}`);
   }
@@ -166,16 +57,12 @@ export function openDetachedPageWindow(page: string, title?: string) {
     height: 820,
     minWidth: 720,
     minHeight: 520,
-    backgroundColor: '#e8e8e0',
+    backgroundColor: titleBarWindowBackground(),
     title: `Metrika Home — ${label}`,
     icon: windowIcon.isEmpty() ? undefined : windowIcon,
     autoHideMenuBar: true,
     titleBarStyle: 'hidden',
-    titleBarOverlay: {
-      color: '#ffd83d',
-      symbolColor: '#2a2a2a',
-      height: 32,
-    },
+    titleBarOverlay: titleBarOverlayOptions(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -217,14 +104,17 @@ export async function loadAppWindowUi(win: BrowserWindow, hash = '') {
     return;
   }
   let viteUp = false;
-  try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 600);
-    const res = await net.fetch('http://127.0.0.1:5173/', { signal: ctrl.signal });
-    clearTimeout(timer);
-    viteUp = res.ok || res.status === 304;
-  } catch {
-    viteUp = false;
+  for (let attempt = 0; attempt < 8 && !viteUp; attempt += 1) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 800);
+      const res = await net.fetch('http://127.0.0.1:5173/', { signal: ctrl.signal });
+      clearTimeout(timer);
+      viteUp = res.ok || res.status === 304;
+    } catch {
+      viteUp = false;
+    }
+    if (!viteUp) await new Promise((r) => setTimeout(r, 250));
   }
   if (viteUp) {
     const url = `http://127.0.0.1:5173/${hash ? (hash.startsWith('#') ? hash : `#${hash}`) : ''}`;

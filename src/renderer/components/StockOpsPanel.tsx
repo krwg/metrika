@@ -43,12 +43,12 @@ export default function StockOpsPanel({
 }: Props) {
   const { tr, t } = useI18n();
   const KIND_META = useMemo((): Record<Kind, { label: string; hint: string }> => ({
-    writeoff: { label: tr('Списание', 'Write-off'), hint: tr('Снять товар с остатка с указанием причины', 'Remove stock with a reason') },
-    surplus: { label: tr('Оприходование излишков', 'Surplus receipt'), hint: tr('Добавить найденный излишек на ячейку', 'Post found surplus to a bin') },
-    regrade: { label: tr('Пересортица', 'Regrade'), hint: tr('Один товар → другой в той же ячейке', 'One item → another in the same bin') },
-    disassemble: { label: tr('Разукомплектация', 'Disassembly'), hint: tr('Списать комплект и оприходовать компоненты', 'Issue kit and receive components') },
-    assemble: { label: tr('Комплектация', 'Assembly'), hint: tr('Списать компоненты и оприходовать комплект', 'Issue components and receive kit') },
-    transfer: { label: tr('Перемещение', 'Transfer'), hint: tr('Многострочная накладная между ячейками (TR)', 'Multi-line move between bins (TR)') },
+    writeoff: { label: tr('Списание', 'Write-off'), hint: tr('Снять с остатка, указать причину', 'Remove from stock, give a reason') },
+    surplus: { label: tr('Излишки', 'Surplus'), hint: tr('Оприходовать найденный остаток на ячейку', 'Post found stock to a bin') },
+    regrade: { label: tr('Пересортица', 'Regrade'), hint: tr('Заменить один товар другим в той же ячейке', 'Replace one item with another in the same bin') },
+    disassemble: { label: tr('Разукомплектация', 'Disassembly'), hint: tr('Списать комплект, оприходовать компоненты', 'Issue the kit, receive components') },
+    assemble: { label: tr('Комплектация', 'Assembly'), hint: tr('Списать компоненты, оприходовать комплект', 'Issue components, receive the kit') },
+    transfer: { label: tr('Перемещение', 'Transfer'), hint: tr('Накладная между ячейками', 'Move between bins') },
   }), [tr]);
   const [open, setOpen] = useState(Boolean(launchKind) || compact);
   const [kind, setKind] = useState<Kind>(launchKind || 'writeoff');
@@ -297,7 +297,7 @@ export default function StockOpsPanel({
         payload.components = components.map((row) => ({ item_id: row.item_id, quantity: row.quantity }));
       }
       const result = await (window as any).api.postStockOp(payload);
-      onNotice(`${KIND_META[kind].label}: ${result.doc_no} · ${tr(`строк ${result.lines}`, `lines ${result.lines}`)}`);
+      onNotice(`${KIND_META[kind].label}: ${result.doc_no}, ${tr(`строк ${result.lines}`, `lines ${result.lines}`)}`);
       onChanged();
       resetForm();
       setOpen(false);
@@ -316,11 +316,11 @@ export default function StockOpsPanel({
   return (
     <>
       {!compact && (
-        <section className="card audit-panel">
-          <div className="section-label">{tr('Складские акты', 'Warehouse acts')}</div>
-          <h2 style={{ marginTop: 4 }}>{tr('Списание · излишки · пересортица · перемещение · комплектация', 'Write-off · surplus · regrade · transfer · assembly')}</h2>
-          <p className="subtext">{tr('Каждый акт проводится одной транзакцией, пишет ledger и появляется в журнале документов с возможной связью «основание → следствие».', 'Each act posts in one transaction, writes the ledger and appears in the document journal with optional base → result links.')}</p>
-          <div className={`work-tiles${accented ? '' : ' is-flat'}`} style={{ marginTop: 14 }}>
+        <section className="card audit-panel stock-acts">
+          <div className="section-label">{tr('Склад', 'Warehouse')}</div>
+          <h2>{tr('Складские акты', 'Warehouse acts')}</h2>
+          <p className="subtext">{tr('Один акт — одна проводка в журнале. При необходимости свяжите с документом-основанием.', 'One act, one journal posting. Link a base document when needed.')}</p>
+          <div className={`work-tiles work-tiles-acts${accented ? '' : ' is-flat'}`}>
             {menuKinds.map((id) => (
               <button
                 key={id}
@@ -390,7 +390,7 @@ export default function StockOpsPanel({
                     <option value="">{tr('Без основания', 'No base document')}</option>
                     {parents.map((doc) => (
                       <option key={doc.id} value={doc.id}>
-                        {doc.doc_no} · {doc.doc_type} · {doc.party || doc.note || ''}
+                        {doc.doc_no}, {doc.doc_type}{doc.party || doc.note ? `, ${doc.party || doc.note}` : ''}
                       </option>
                     ))}
                   </select>
@@ -539,7 +539,7 @@ export default function StockOpsPanel({
                                       }));
                                     }}
                                   >
-                                    <option value="">{tr('+ из остатка…', '+ from stock…')}</option>
+                                    <option value="">{tr('+ из остатка', '+ from stock')}</option>
                                     {(row.serial_options || []).map((opt) => (
                                       <option key={opt.id} value={opt.serial_no}>{opt.serial_no}</option>
                                     ))}
@@ -569,12 +569,12 @@ export default function StockOpsPanel({
               <div className="form-grid" style={{ marginTop: 12 }}>
                 <label>{tr('Списать (было)', 'Issue (was)')}
                   <button type="button" className="btn btn-secondary" style={{ width: '100%' }} onClick={() => setPickTarget('from')}>
-                    {fromItem ? fromItem.name : tr('Выбрать товар…', 'Pick item…')}
+                    {fromItem ? fromItem.name : tr('Выбрать товар', 'Pick item')}
                   </button>
                 </label>
                 <label>{tr('Оприходовать (стало)', 'Receive (became)')}
                   <button type="button" className="btn btn-secondary" style={{ width: '100%' }} onClick={() => setPickTarget('to')}>
-                    {toItem ? toItem.name : tr('Выбрать товар…', 'Pick item…')}
+                    {toItem ? toItem.name : tr('Выбрать товар', 'Pick item')}
                   </button>
                 </label>
                 <label>{tr('Количество', 'Quantity')}
@@ -588,7 +588,7 @@ export default function StockOpsPanel({
                 <div className="form-grid" style={{ marginTop: 12 }}>
                   <label>{kind === 'assemble' ? tr('Комплект (результат)', 'Kit (result)') : tr('Комплект', 'Kit')}
                     <button type="button" className="btn btn-secondary" style={{ width: '100%' }} onClick={() => setPickTarget('from')}>
-                      {fromItem ? fromItem.name : tr('Выбрать комплект…', 'Pick kit…')}
+                      {fromItem ? fromItem.name : tr('Выбрать комплект', 'Pick kit')}
                     </button>
                   </label>
                   <label>{tr('Кол-во комплектов', 'Kit quantity')}

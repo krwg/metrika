@@ -1,5 +1,19 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../i18n';
+import { askConfirm } from '../../confirm';
+import ThemedSelect from '../ThemedSelect';
+
+type UpdateStatus = {
+  phase?: string;
+  currentVersion?: string;
+  packaged?: boolean;
+  autoCheck?: boolean;
+  info?: { version?: string; releaseNotes?: string | unknown } | null;
+  progress?: { percent?: number } | null;
+  error?: string | null;
+  checkedAt?: string | null;
+};
+
 export default function SettingsUpdatesSection(props: {
   locale: any;
   onNotice: any;
@@ -10,183 +24,252 @@ export default function SettingsUpdatesSection(props: {
   t: any;
   updateAutoCheck: any;
   updateBusy: any;
-  updateStatus: any;
+  updateStatus: UpdateStatus | null;
 }) {
   const { tr } = useI18n();
-  const { locale, onNotice, save, setUpdateAutoCheck, setUpdateBusy, setUpdateStatus, t, updateAutoCheck, updateBusy, updateStatus } = props;
+  const {
+    onNotice, save, setUpdateAutoCheck, setUpdateBusy, setUpdateStatus,
+    t, updateAutoCheck, updateBusy, updateStatus,
+  } = props;
+
   const [coreStatus, setCoreStatus] = useState<{
     engine?: string;
     preferred?: string;
     available?: boolean;
     load_error?: string | null;
   } | null>(null);
+
+  const phaseLabel = useMemo(() => {
+    const map: Record<string, string> = {
+      idle: tr('Ожидание', 'Idle'),
+      checking: tr('Проверка', 'Checking'),
+      available: tr('Есть обновление', 'Update available'),
+      'not-available': tr('Актуальная версия', 'Up to date'),
+      downloading: tr('Загрузка', 'Downloading'),
+      downloaded: tr('Готово к установке', 'Ready to install'),
+      error: tr('Ошибка', 'Error'),
+      disabled: tr('Недоступно в dev', 'Disabled in dev'),
+    };
+    return map[String(updateStatus?.phase || '')] || String(updateStatus?.phase || '—');
+  }, [updateStatus?.phase, tr]);
+
   const refreshCore = async () => {
     try {
-      const status = await (window as any).api.getCoreStatus();
-      setCoreStatus(status || null);
+      setCoreStatus(await (window as any).api.getCoreStatus() || null);
     } catch {
       setCoreStatus(null);
     }
   };
+
   useEffect(() => {
     void refreshCore();
   }, []);
+
+  async function runBackup() {
+    try {
+      const file = await (window as any).api.createBackup();
+      if (file) onNotice(tr(`Копия сохранена: ${file}`, `Backup saved: ${file}`));
+    } catch (e: any) {
+      onNotice(e?.message || tr('Не удалось создать копию', 'Backup failed'));
+    }
+  }
+
   return (
-    <section className="card settings-card">
-            <div className="section-label">{t('updates')}</div>
-            <h3 className="strong">{tr('Версия приложения', 'App version')}</h3>
-            <div className="subtext" style={{ marginTop: 6 }}>
-              {tr('Текущая', 'Current')}: <strong className="mono">{updateStatus?.currentVersion || '—'}</strong>
-              {' · '}
-              {updateStatus?.packaged
-                ? (tr('установленная сборка', 'packaged build'))
-                : (tr('dev-режим (обновления отключены)', 'dev mode (updates disabled)'))}
-            </div>
-            {updateStatus?.info?.version && (
-              <div className="subtext" style={{ marginTop: 6 }}>
-                {tr('Доступна', 'Available')}: <strong className="mono">{updateStatus.info.version}</strong>
-              </div>
-            )}
-            <div className="subtext" style={{ marginTop: 6 }}>
-              {tr('Статус', 'Status')}: <strong>{String(updateStatus?.phase || '—')}</strong>
-              {updateStatus?.checkedAt && (
-                <> · {new Date(updateStatus.checkedAt).toLocaleString(tr('ru-RU', 'en-US'))}</>
-              )}
-            </div>
-            {updateStatus?.progress && (
-              <div className="subtext" style={{ marginTop: 6 }}>
-                {tr('Загрузка', 'Download')}: {Math.round(Number(updateStatus.progress.percent) || 0)}%
-              </div>
-            )}
-            {updateStatus?.error && (
-              <div className="subtext" style={{ marginTop: 8, color: 'var(--danger, #b00020)' }}>
-                {updateStatus.error}
-              </div>
-            )}
-            {updateStatus?.info?.releaseNotes && (
-              <div className="subtext" style={{ marginTop: 10, whiteSpace: 'pre-wrap', maxHeight: 160, overflow: 'auto' }}>
-                {typeof updateStatus.info.releaseNotes === 'string'
-                  ? updateStatus.info.releaseNotes
-                  : JSON.stringify(updateStatus.info.releaseNotes)}
-              </div>
-            )}
-            <div className="row" style={{ gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
-              <label className="row" style={{ gap: 8, alignItems: 'center' }}>
-                <input
-                  type="checkbox"
-                  checked={updateAutoCheck === 'on'}
-                  onChange={async (e) => {
-                    const next = e.target.checked ? 'on' : 'off';
-                    setUpdateAutoCheck(next);
-                    await save(
-                      'update.autoCheck',
-                      next,
-                      tr('Настройка обновлений сохранена', 'Update preference saved'),
-                    );
-                  }}
-                />
-                <span>{tr('Проверять при запуске', 'Check on startup')}</span>
-              </label>
-            </div>
-            <div className="row" style={{ gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn"
-                disabled={updateBusy}
-                onClick={async () => {
-                  setUpdateBusy(true);
-                  try {
-                    const status = await (window as any).api.checkForUpdates();
-                    setUpdateStatus(status);
-                    onNotice(tr('Проверка обновлений завершена', 'Update check finished'));
-                  } catch (e: any) {
-                    onNotice(e?.message || (tr('Ошибка проверки', 'Check failed')));
-                  } finally {
-                    setUpdateBusy(false);
-                  }
-                }}
-              >
-                {tr('Проверить', 'Check now')}
-              </button>
-              <button
-                type="button"
-                className="btn"
-                disabled={updateBusy || updateStatus?.phase !== 'available'}
-                onClick={async () => {
-                  setUpdateBusy(true);
-                  try {
-                    const status = await (window as any).api.downloadUpdate();
-                    setUpdateStatus(status);
-                    onNotice(tr('Загрузка обновления…', 'Downloading update…'));
-                  } catch (e: any) {
-                    onNotice(e?.message || (tr('Ошибка загрузки', 'Download failed')));
-                  } finally {
-                    setUpdateBusy(false);
-                  }
-                }}
-              >
-                {tr('Скачать', 'Download')}
-              </button>
-              <button
-                type="button"
-                className="btn primary"
-                disabled={updateBusy || updateStatus?.phase !== 'downloaded'}
-                onClick={async () => {
-                  if (!window.confirm(tr('Установить обновление и перезапустить Metrika?', 'Install the update and restart Metrika?'))) return;
-                  setUpdateBusy(true);
-                  try {
-                    await (window as any).api.installUpdate();
-                  } catch (e: any) {
-                    onNotice(e?.message || (tr('Ошибка установки', 'Install failed')));
-                    setUpdateBusy(false);
-                  }
-                }}
-              >
-                {tr('Установить и перезапустить', 'Install and restart')}
-              </button>
-            </div>
-            <div className="subtext" style={{ marginTop: 12 }}>
-              {tr('Источник: GitHub Releases (krwg/metrika). В dev-сборке проверка не качает установщик.', 'Source: GitHub Releases (krwg/metrika). Dev builds do not download the installer.')}
-            </div>
-            <div className="section-label" style={{ marginTop: 22 }}>{tr('Ядро склада', 'Stock core')}</div>
-            <h3 className="strong">{tr('Движок остатков', 'Stock engine')}</h3>
-            <div className="subtext" style={{ marginTop: 6 }}>
-              {tr('Активный', 'Active')}:{' '}
-              <strong className="mono">{String(coreStatus?.engine || '—').toUpperCase()}</strong>
-              {' · '}
-              {coreStatus?.available
-                ? tr('native addon загружен', 'native addon loaded')
-                : tr('native addon недоступен', 'native addon unavailable')}
-            </div>
-            {coreStatus?.load_error && !coreStatus?.available && (
-              <div className="subtext" style={{ marginTop: 6, color: 'var(--danger, #b00020)' }}>
-                {coreStatus.load_error}
-              </div>
-            )}
-            <div className="form-grid" style={{ marginTop: 12 }}>
-              <label>
-                {tr('Предпочтительный движок', 'Preferred engine')}
-                <select
-                  value={coreStatus?.preferred === 'ts' ? 'ts' : 'rust'}
-                  onChange={async (event) => {
-                    const next = event.target.value === 'ts' ? 'ts' : 'rust';
-                    await save(
-                      'core.engine',
-                      next,
-                      tr('Движок склада сохранён', 'Stock engine preference saved'),
-                    );
-                    await refreshCore();
-                  }}
-                >
-                  <option value="rust">{tr('Rust (по умолчанию)', 'Rust (default)')}</option>
-                  <option value="ts">{tr('TypeScript (запасной)', 'TypeScript (fallback)')}</option>
-                </select>
-              </label>
-            </div>
-            <div className="subtext" style={{ marginTop: 8 }}>
-              {tr('Без .node-аддона Metrika всегда работает на TypeScript. Переопределение: METRIKA_CORE_ENGINE.', 'Without the .node addon Metrika always runs on TypeScript. Override: METRIKA_CORE_ENGINE.')}
-            </div>
-          </section>
-  
+    <section className="card settings-card settings-updates">
+      <div className="section-label">{t('updates')}</div>
+      <h3 className="strong">{tr('Обновление приложения', 'Application update')}</h3>
+      <p className="subtext" style={{ marginTop: 8, maxWidth: '68ch' }}>
+        {tr(
+          'Новая версия только уведомляет. Скачивание и установка — вручную. Перед установкой сделайте резервную копию БД.',
+          'A new version only notifies you. Download and install manually. Back up the database before installing.',
+        )}
+      </p>
+
+      <div className="settings-updates-grid">
+        <div className="settings-updates-block">
+          <div className="section-label">{tr('Текущая сборка', 'Current build')}</div>
+          <p className="settings-updates-version mono">{updateStatus?.currentVersion || '—'}</p>
+          <p className="subtext">
+            {updateStatus?.packaged
+              ? tr('Установленная сборка', 'Packaged build')
+              : tr('Dev-режим: установщик не скачивается', 'Dev mode: installer is not downloaded')}
+          </p>
+        </div>
+        <div className="settings-updates-block">
+          <div className="section-label">{tr('Статус', 'Status')}</div>
+          <p className="settings-updates-version">{phaseLabel}</p>
+          {updateStatus?.info?.version ? (
+            <p className="subtext">
+              {tr('Доступна', 'Available')}: <strong className="mono">{updateStatus.info.version}</strong>
+            </p>
+          ) : (
+            <p className="subtext">{tr('Канал: GitHub Releases', 'Channel: GitHub Releases')}</p>
+          )}
+          {updateStatus?.checkedAt && (
+            <p className="subtext">
+              {tr('Проверено', 'Checked')}: {new Date(updateStatus.checkedAt).toLocaleString(tr('ru-RU', 'en-US'))}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {updateStatus?.progress && (
+        <div className="settings-updates-progress" aria-live="polite">
+          <div className="settings-updates-progress-bar">
+            <span style={{ width: `${Math.max(2, Math.round(Number(updateStatus.progress.percent) || 0))}%` }} />
+          </div>
+          <span className="subtext">{Math.round(Number(updateStatus.progress.percent) || 0)}%</span>
+        </div>
+      )}
+
+      {updateStatus?.error && (
+        <div className="form-error" style={{ marginTop: 12 }}>{updateStatus.error}</div>
+      )}
+
+      {updateStatus?.info?.releaseNotes ? (
+        <div className="settings-updates-notes">
+          <div className="section-label">{tr('Заметки к версии', 'Release notes')}</div>
+          <pre>
+            {typeof updateStatus.info.releaseNotes === 'string'
+              ? updateStatus.info.releaseNotes
+              : JSON.stringify(updateStatus.info.releaseNotes, null, 2)}
+          </pre>
+        </div>
+      ) : null}
+
+      <div className="settings-updates-steps">
+        <div className="section-label">{tr('Порядок', 'Steps')}</div>
+        <ol>
+          <li>{tr('Резервная копия базы', 'Database backup')}</li>
+          <li>{tr('Проверить и скачать обновление', 'Check and download update')}</li>
+          <li>{tr('Установить и перезапустить', 'Install and restart')}</li>
+          <li>{tr('Проверить данные; при сомнении — восстановить копию', 'Verify data; restore backup if needed')}</li>
+        </ol>
+      </div>
+
+      <div className="row" style={{ gap: 8, marginTop: 14, flexWrap: 'wrap', alignItems: 'center' }}>
+        <label className="row" style={{ gap: 8, alignItems: 'center' }}>
+          <input
+            type="checkbox"
+            checked={updateAutoCheck === 'on'}
+            onChange={async (e) => {
+              const next = e.target.checked ? 'on' : 'off';
+              setUpdateAutoCheck(next);
+              await save(
+                'update.autoCheck',
+                next,
+                tr('Настройка обновлений сохранена', 'Update preference saved'),
+              );
+            }}
+          />
+          <span>{tr('Уведомлять о новой версии при запуске', 'Notify about new version on startup')}</span>
+        </label>
+      </div>
+
+      <div className="warehouse-toolbar-actions" style={{ marginTop: 14, justifyContent: 'flex-start', flexWrap: 'wrap' }}>
+        <button type="button" className="btn btn-secondary" onClick={() => void runBackup()}>
+          {tr('Резервная копия', 'Backup')}
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={updateBusy}
+          onClick={async () => {
+            setUpdateBusy(true);
+            try {
+              const status = await (window as any).api.checkForUpdates();
+              setUpdateStatus(status);
+              onNotice(tr('Проверка обновлений завершена', 'Update check finished'));
+            } catch (e: any) {
+              onNotice(e?.message || tr('Ошибка проверки', 'Check failed'));
+            } finally {
+              setUpdateBusy(false);
+            }
+          }}
+        >
+          {tr('Проверить', 'Check')}
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={updateBusy || updateStatus?.phase !== 'available'}
+          onClick={async () => {
+            setUpdateBusy(true);
+            try {
+              const status = await (window as any).api.downloadUpdate();
+              setUpdateStatus(status);
+              onNotice(tr('Загрузка обновления', 'Downloading update'));
+            } catch (e: any) {
+              onNotice(e?.message || tr('Ошибка загрузки', 'Download failed'));
+            } finally {
+              setUpdateBusy(false);
+            }
+          }}
+        >
+          {tr('Скачать', 'Download')}
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={updateBusy || updateStatus?.phase !== 'downloaded'}
+          onClick={async () => {
+            if (!(await askConfirm(tr(
+              'Установить обновление и перезапустить Metrika? Сначала убедитесь, что резервная копия создана.',
+              'Install the update and restart Metrika? Make sure a backup exists first.',
+            )))) return;
+            setUpdateBusy(true);
+            try {
+              await (window as any).api.installUpdate();
+            } catch (e: any) {
+              onNotice(e?.message || tr('Ошибка установки', 'Install failed'));
+              setUpdateBusy(false);
+            }
+          }}
+        >
+          {tr('Установить и перезапустить', 'Install and restart')}
+        </button>
+      </div>
+
+      <div className="section-label" style={{ marginTop: 28 }}>{tr('Ядро склада', 'Stock core')}</div>
+      <h3 className="strong">{tr('Движок остатков', 'Stock engine')}</h3>
+      <p className="subtext" style={{ marginTop: 6 }}>
+        {tr('Активный', 'Active')}:{' '}
+        <strong className="mono">{String(coreStatus?.engine || '—').toUpperCase()}</strong>
+        {' — '}
+        {coreStatus?.available
+          ? tr('native addon загружен', 'native addon loaded')
+          : tr('native addon недоступен', 'native addon unavailable')}
+      </p>
+      {coreStatus?.load_error && !coreStatus?.available && (
+        <div className="form-error" style={{ marginTop: 8 }}>{coreStatus.load_error}</div>
+      )}
+      <div className="form-grid" style={{ marginTop: 12, maxWidth: 360 }}>
+        <label className="warehouse-field">
+          <span>{tr('Предпочтительный движок', 'Preferred engine')}</span>
+          <ThemedSelect
+            aria-label={tr('Предпочтительный движок', 'Preferred engine')}
+            value={coreStatus?.preferred === 'ts' ? 'ts' : 'rust'}
+            onChange={async (next) => {
+              await save(
+                'core.engine',
+                next === 'ts' ? 'ts' : 'rust',
+                tr('Движок склада сохранён', 'Stock engine preference saved'),
+              );
+              await refreshCore();
+            }}
+            options={[
+              { value: 'rust', label: tr('Rust (по умолчанию)', 'Rust (default)') },
+              { value: 'ts', label: tr('TypeScript (запасной)', 'TypeScript (fallback)') },
+            ]}
+          />
+        </label>
+      </div>
+      <p className="subtext" style={{ marginTop: 8 }}>
+        {tr(
+          'Без .node-аддона Metrika работает на TypeScript. Переопределение: METRIKA_CORE_ENGINE.',
+          'Without the .node addon Metrika runs on TypeScript. Override: METRIKA_CORE_ENGINE.',
+        )}
+      </p>
+    </section>
   );
 }

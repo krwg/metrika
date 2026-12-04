@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import FloatingWidget from './FloatingWidget';
 import { useI18n } from '../i18n';
+import { askAlert, askConfirm } from '../confirm';
 
 type Props = { refreshToken: number; onOpen: (location: any) => void; onChanged: () => void };
 
@@ -64,7 +65,7 @@ export default function LocationsPage({ refreshToken, onOpen, onChanged }: Props
   }
 
   async function remove(location: any) {
-    if (!window.confirm(tr(`Удалить адрес «${location.name}»?`, `Delete location «${location.name}»?`))) return;
+    if (!(await askConfirm(tr(`Удалить адрес «${location.name}»?`, `Delete location «${location.name}»?`)))) return;
     try {
       await (window as any).api.deleteLocation(location.id);
       await load();
@@ -95,7 +96,7 @@ export default function LocationsPage({ refreshToken, onOpen, onChanged }: Props
   }
 
   async function removeZone(zone: any) {
-    if (!window.confirm(tr(`Удалить зону «${zone.name}»?`, `Delete zone «${zone.name}»?`))) return;
+    if (!(await askConfirm(tr(`Удалить зону «${zone.name}»?`, `Delete zone «${zone.name}»?`)))) return;
     try {
       await (window as any).api.deleteZone(zone.id);
       if (zoneFilter === String(zone.id)) setZoneFilter('all');
@@ -129,16 +130,14 @@ export default function LocationsPage({ refreshToken, onOpen, onChanged }: Props
 
   const parentOptions = locations.filter((location) => location.location_type !== 'cell' && location.id !== editing?.id);
   const addrWord = tr('адресов', 'locations');
-  const unitsWord = tr('ед.', 'units');
-  const capWord = tr('вмест.', 'cap.');
 
   return (
     <>
       <div className="page-header">
         <div>
-          <div className="section-label">{tr('Адресное хранение', 'Address storage')}</div>
-          <h1>{tr('Карта склада', 'Warehouse map')}</h1>
-          <p>{tr('Склады, подсклады, ячейки, зоны и вместимость', 'Warehouses, sub-warehouses, bins, zones and capacity')}</p>
+          <div className="section-label">{tr('Склад', 'Warehouse')}</div>
+          <h1>{t('locations')}</h1>
+          <p>{tr('Склады, ячейки, зоны и вместимость', 'Warehouses, bins, zones, and capacity')}</p>
         </div>
         <div className="settings-actions">
           <button type="button" className="btn btn-secondary" onClick={() => openZone()}>{tr('Новая зона', 'New zone')}</button>
@@ -147,41 +146,44 @@ export default function LocationsPage({ refreshToken, onOpen, onChanged }: Props
       </div>
       {error && <div className="form-error page-error">{error}</div>}
 
-      <div className="zone-summary">
-        <button
-          type="button"
-          className={`zone-chip${zoneFilter === 'all' ? ' is-active' : ''}`}
-          onClick={() => setZoneFilter('all')}
-        >
-          <strong>{tr('Все зоны', 'All zones')}</strong>
-          <span>{locations.length} {addrWord}</span>
-        </button>
-        {zones.map((zone) => (
-          <div key={zone.id} className={`zone-chip${zoneFilter === String(zone.id) ? ' is-active' : ''}`}>
-            <button type="button" className="zone-chip-main" onClick={() => setZoneFilter(String(zone.id))}>
-              <strong>{zone.name}</strong>
-              <span>
-                {zone.location_count} {addrWord} · {zone.total_qty} {unitsWord}
-                {Number(zone.capacity_total) > 0 ? ` · ${capWord} ${zone.capacity_total}` : ''}
-              </span>
-            </button>
-            <div className="zone-chip-actions">
-              <button type="button" className="btn btn-text" onClick={() => openZone(zone)}>{tr('Изменить', 'Edit')}</button>
-              <button type="button" className="btn btn-text" onClick={() => void removeZone(zone)}>{t('delete')}</button>
-            </div>
+      <section className="card warehouse-panel">
+        <div className="warehouse-toolbar-simple">
+          <label className="warehouse-field warehouse-field-grow">
+            <span>{tr('Поиск', 'Search')}</span>
+            <input
+              aria-label={tr('Поиск адреса', 'Search locations')}
+              placeholder={tr('Склад, подсклад, ячейка, зона', 'Warehouse, sub-warehouse, bin, zone')}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </label>
+          <div className="warehouse-toolbar-actions">
+            <span className="warehouse-count">{visibleLocations.length} {addrWord}</span>
           </div>
-        ))}
-      </div>
-
-      <div className="location-map-tools">
-        <input
-          aria-label={tr('Поиск адреса', 'Search locations')}
-          placeholder={tr('Найти склад, подсклад, ячейку или зону', 'Find warehouse, sub-warehouse, bin or zone')}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <span>{visibleLocations.length} {addrWord}</span>
-      </div>
+        </div>
+        <div className="warehouse-toolbar-filters">
+          <button
+            type="button"
+            className={`warehouse-toggle ${zoneFilter === 'all' ? 'is-on' : ''}`}
+            onClick={() => setZoneFilter('all')}
+          >
+            {tr('Все зоны', 'All zones')} ({locations.length})
+          </button>
+          {zones.map((zone) => (
+            <span key={zone.id} className="warehouse-zone-chip">
+              <button
+                type="button"
+                className={`warehouse-toggle ${zoneFilter === String(zone.id) ? 'is-on' : ''}`}
+                onClick={() => setZoneFilter(String(zone.id))}
+              >
+                {zone.name} ({zone.location_count})
+              </button>
+              <button type="button" className="btn btn-text warehouse-view-remove" title={tr('Изменить', 'Edit')} onClick={() => openZone(zone)}>✎</button>
+              <button type="button" className="btn btn-text warehouse-view-remove" title={t('delete')} onClick={() => void removeZone(zone)}>×</button>
+            </span>
+          ))}
+        </div>
+      </section>
 
       <div className="location-grid">
         {visibleLocations.map((location) => (
@@ -198,10 +200,10 @@ export default function LocationsPage({ refreshToken, onOpen, onChanged }: Props
       </div>
 
       {locations.length === 0 && (
-        <div className="empty"><h3>{tr('Адреса не созданы', 'No locations yet')}</h3><p>{tr('Создайте первый склад или ячейку хранения.', 'Create your first warehouse or storage bin.')}</p></div>
+        <div className="empty"><h3>{tr('Адресов нет', 'No locations')}</h3><p>{tr('Создайте склад, затем ячейку — остаток хранится только на ячейке.', 'Create a warehouse, then a bin — stock lives on bins only.')}</p></div>
       )}
       {visibleLocations.length === 0 && locations.length > 0 && (
-        <div className="empty"><h3>{tr('Ничего не найдено', 'Nothing found')}</h3><p>{tr('Измените фильтр зоны или поисковый запрос.', 'Change the zone filter or search query.')}</p></div>
+        <div className="empty"><h3>{tr('Ничего не найдено', 'Nothing found')}</h3><p>{tr('Смените зону или поисковый запрос.', 'Change the zone filter or search.')}</p></div>
       )}
 
       {editing && (
@@ -304,7 +306,7 @@ function LocationCard({ location, typeLabel, onOpen, onEdit, onDelete, onMoved, 
     if (!raw) return;
     const data = JSON.parse(raw);
     if (data.sourceId === location.id) return;
-    if (!window.confirm(tr(`Переместить ${data.quantity} ${defaultUnit} товара в ячейку «${location.name}»?`, `Move ${data.quantity} ${defaultUnit} to bin «${location.name}»?`))) return;
+    if (!(await askConfirm(tr(`Переместить ${data.quantity} ${defaultUnit} товара в ячейку «${location.name}»?`, `Move ${data.quantity} ${defaultUnit} to bin «${location.name}»?`)))) return;
     try {
       await (window as any).api.moveInventory({
         item_id: data.itemId,
@@ -314,7 +316,9 @@ function LocationCard({ location, typeLabel, onOpen, onEdit, onDelete, onMoved, 
       });
       onMoved();
     } catch (dropError: any) {
-      window.alert(dropError?.message || tr('Перемещение не выполнено', 'Transfer failed'));
+      await askAlert(dropError?.message || tr('Перемещение не выполнено', 'Transfer failed'), {
+        title: tr('Ошибка', 'Error'),
+      });
     }
   }
 
@@ -330,8 +334,10 @@ function LocationCard({ location, typeLabel, onOpen, onEdit, onDelete, onMoved, 
         <div>
           <div className="mono">{location.barcode}</div>
           <h2>{location.name}</h2>
-          <small className={`location-type-pill location-type-${location.location_type}`}>{typeLabel}</small>
-          {location.zone_name && <small className="location-zone-pill">{location.zone_name}</small>}
+          <div className="location-meta-row">
+            <small className={`location-type-pill location-type-${location.location_type}`}>{typeLabel}</small>
+            {location.zone_name && <small className="location-zone-pill">{location.zone_name}</small>}
+          </div>
         </div>
         <div className="location-actions">
           {location.location_type !== 'cell' && (
@@ -344,7 +350,7 @@ function LocationCard({ location, typeLabel, onOpen, onEdit, onDelete, onMoved, 
           <button type="button" className="btn btn-danger" onClick={(event) => { event.stopPropagation(); onDelete(location); }}>{t('delete')}</button>
         </div>
       </div>
-      <p>{location.description || tr('Описание не задано', 'No description')}</p>
+      {location.description ? <p>{location.description}</p> : null}
       {(location.aisle || location.rack || location.shelf_level || location.capacity_qty != null) && (
         <div className="subtext">
           {[
@@ -352,13 +358,13 @@ function LocationCard({ location, typeLabel, onOpen, onEdit, onDelete, onMoved, 
             location.rack && `${tr('Стеллаж', 'Rack')} ${location.rack}`,
             location.shelf_level && `${tr('Полка', 'Shelf')} ${location.shelf_level}`,
             location.capacity_qty != null && `${tr('Вместимость', 'Capacity')} ${location.capacity_qty}`,
-          ].filter(Boolean).join(' · ')}
+          ].filter(Boolean).join(', ')}
         </div>
       )}
       {fillPct != null && (
         <div className="location-fill" aria-label={tr(`Заполненность ${fillPct}%`, `Fill ${fillPct}%`)}>
           <div className="location-fill-bar" style={{ width: `${Math.min(100, fillPct)}%` }} />
-          <span>{location.total_qty}/{location.capacity_qty} · {fillPct}%</span>
+          <span>{location.total_qty}/{location.capacity_qty}, {fillPct}%</span>
         </div>
       )}
       <div className="location-contents">
@@ -368,7 +374,7 @@ function LocationCard({ location, typeLabel, onOpen, onEdit, onDelete, onMoved, 
             <strong>{item.available ?? item.quantity}</strong>
           </div>
         ))}
-        {contents.length > 4 && <small>{tr('Еще позиций', 'More lines')}: {contents.length - 4}</small>}
+        {contents.length > 4 && <small>{tr('Ещё позиций', 'More lines')}: {contents.length - 4}</small>}
         {!contents.length && <small>{location.location_type === 'cell' ? tr('Пустая ячейка', 'Empty bin') : tr('Нет товаров напрямую', 'No items at this level')}</small>}
       </div>
       <div className="location-stats">
