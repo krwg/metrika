@@ -47,6 +47,12 @@ export function resolvePageTitle(page: string, customLabels?: Record<string, str
   if (customLabels?.[page]) return customLabels[page];
   if (PAGE_TITLES[page]) return tFn ? pageTitle(page, tFn) : PAGE_TITLES[page];
   if (page.startsWith('custom_')) return customLabels?.[page] || page.replace(/^custom_/, 'Form ');
+  if (page.startsWith('mep_')) {
+    const rest = page.slice(4);
+    const idx = rest.lastIndexOf('_');
+    const pluginId = idx > 0 ? rest.slice(0, idx) : rest;
+    return customLabels?.[page] || pluginId || page;
+  }
   return page;
 }
 

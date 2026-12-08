@@ -219,7 +219,12 @@ export interface MetrikaApi {
   listOrganizations: (...args: any[]) => Promise<any>;
   listParties: (...args: any[]) => Promise<any>;
   listPluginCommands: (...args: any[]) => Promise<any>;
+  listPluginUi: (...args: any[]) => Promise<any>;
   listPlugins: (...args: any[]) => Promise<any>;
+  installPluginFromFile: (...args: any[]) => Promise<any>;
+  uninstallPlugin: (...args: any[]) => Promise<any>;
+  openPluginUi: (...args: any[]) => Promise<any>;
+  getPluginUiEntry: (...args: any[]) => Promise<any>;
   listPriceTypes: (...args: any[]) => Promise<any>;
   listPrintForms: (...args: any[]) => Promise<any>;
   listPrintTemplates: (...args: any[]) => Promise<any>;
@@ -250,6 +255,7 @@ export interface MetrikaApi {
   onConsoleLog: (handler: (...args: any[]) => void) => (() => void);
   onDataChanged: (handler: (...args: any[]) => void) => (() => void);
   onFocusEntity: (handler: (...args: any[]) => void) => (() => void);
+  onOpenPage: (handler: (...args: any[]) => void) => (() => void);
   onSettingsChanged: (handler: (...args: any[]) => void) => (() => void);
   onStatus: (handler: (...args: any[]) => void) => (() => void);
   onUpdateStatus: (handler: (...args: any[]) => void) => (() => void);

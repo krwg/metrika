@@ -130,27 +130,12 @@ export default function SettingsIntegrationsSection(props: {
               </label>
             </div>
 
-            <div className="section-label">{tr('Плагины / шина', 'Plugins / bus')}</div>
-            <div className="settings-actions">
-              <button type="button" className="btn btn-secondary" onClick={async () => {
-                try {
-                  const list = await (window as any).api.reloadPlugins?.();
-                  onNotice(tr(`Плагинов: ${list?.length || 0}`, `Plugins: ${list?.length || 0}`));
-                } catch (e: any) { onNotice(e?.message || 'Error'); }
-              }}>{tr('Перезагрузить плагины', 'Reload plugins')}</button>
-              <button type="button" className="btn btn-secondary" onClick={async () => {
-                try {
-                  const r = await (window as any).api.runPluginCommand?.('builtin.ping');
-                  onNotice(JSON.stringify(r));
-                } catch (e: any) { onNotice(e?.message || 'Error'); }
-              }}>Ping шины</button>
-              <button type="button" className="btn btn-secondary" onClick={async () => {
-                try {
-                  const root = await (window as any).api.pluginsRoot?.();
-                  onNotice(root?.root || '—');
-                } catch (e: any) { onNotice(e?.message || 'Error'); }
-              }}>{tr('Папка плагинов', 'Plugins folder')}</button>
-            </div>
+            <p className="muted" style={{ marginTop: 8 }}>
+              {tr(
+                'Внешние обработки (.mep) — в разделе «Дополнительные обработки».',
+                'External processings (.mep) are under “Additional processings”.',
+              )}
+            </p>
           </section>
 
   );

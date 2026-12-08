@@ -13,6 +13,7 @@ import SettingsWorkspaceSection from './settings/SettingsWorkspaceSection';
 import SettingsCurrencySection from './settings/SettingsCurrencySection';
 import SettingsAutomationSection from './settings/SettingsAutomationSection';
 import SettingsIntegrationsSection from './settings/SettingsIntegrationsSection';
+import SettingsPluginsSection from './settings/SettingsPluginsSection';
 import SettingsBackupSection from './settings/SettingsBackupSection';
 import SettingsUpdatesSection from './settings/SettingsUpdatesSection';
 import { normalizeThemeId, THEME_OPTIONS } from '../theme';
@@ -69,7 +70,8 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload, focus
       { id: 'workspace', labelKey: 'workspace', hint: tr('Списки и фильтры', 'Lists and filters') },
       { id: 'currency', labelKey: 'currencyStock', hint: tr('Валюта, макс. остатки, сроки', 'Currency, caps, expiry') },
       { id: 'automation', labelKey: 'automation', hint: tr('Правила если → то', 'If → then rules') },
-      { id: 'integrations', labelKey: 'integrations', hint: tr('CommerceML, устройства, ЭДО, плагины', 'CommerceML, devices, EDI, plugins') },
+      { id: 'integrations', labelKey: 'integrations', hint: tr('CommerceML, устройства, ЭДО', 'CommerceML, devices, EDI') },
+      { id: 'processings', labelKey: 'extraProcessings', hint: tr('Установка .mep и формы', 'Install .mep and forms') },
       { id: 'backup', labelKey: 'backup', hint: tr('Экспорт и импорт БД', 'Export and import DB') },
       { id: 'updates', labelKey: 'updates', hint: tr('Версия и GitHub Releases', 'Version and GitHub Releases') },
   ], [tr]);
@@ -570,6 +572,10 @@ export default function SettingsPage({ theme, onTheme, onNotice, onReload, focus
 
         {section === 'integrations' && (
           <SettingsIntegrationsSection locale={locale} onNotice={onNotice} />
+        )}
+
+        {section === 'processings' && (
+          <SettingsPluginsSection onNotice={onNotice} />
         )}
 
         {section === 'backup' && (

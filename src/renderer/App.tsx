@@ -37,6 +37,7 @@ import AssetsPage from './components/AssetsPage';
 import CustomFormPage, { isCustomFormPage, customFormCodeFromPage } from './components/CustomFormPage';
 import WorkspaceChrome, { PAGE_TITLES, Page, resolvePageTitle } from './components/WorkspaceChrome';
 import { makeTab, PagePane, paneRole } from './components/WorkspacePane';
+import PluginUiPage, { parseMepPageId } from './components/PluginUiPage';
 import BatchCart from './components/BatchCart';
 import LocationDialog from './components/LocationDialog';
 import LocationContentsDialog from './components/LocationContentsDialog';
@@ -68,22 +69,39 @@ function looksLikeAppError(message: string) {
 }
 
 function parseDetachedPageFromHash(hash: string): Page | null {
-  const m = String(hash || '').match(/#detached\/([a-z][a-z0-9_]{0,63})\b/i);
+  const m = String(hash || '').match(/#detached\/([a-z][a-z0-9_-]{0,96})\b/i);
   if (!m) return null;
   return decodeURIComponent(m[1]) as Page;
 }
 
+function readDetachedPage(): Page | null {
+  if (typeof window === 'undefined') return null;
+  return parseDetachedPageFromHash(window.location.hash || '');
+}
+
 export default function App() {
-  const hash = typeof window !== 'undefined' ? (window.location.hash || '') : '';
-  const detachedPage = parseDetachedPageFromHash(hash);
-  if (detachedPage) return <WorkspaceApp detachedPage={detachedPage} />;
-  return <WorkspaceApp />;
+  const [detachedPage, setDetachedPage] = useState<Page | null>(() => readDetachedPage());
+  useEffect(() => {
+    const sync = () => setDetachedPage(readDetachedPage());
+    sync();
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
+  return <WorkspaceApp detachedPage={detachedPage || undefined} />;
 }
 
 function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
   const { t, tr, locale } = useI18n();
   const isDetached = Boolean(detachedPage);
-  const [tabs, setTabs] = useState<WorkspaceTab[]>(() => [makeTab(detachedPage || 'dashboard')]);
+  const [tabs, setTabs] = useState<WorkspaceTab[]>(() => {
+    if (detachedPage) {
+      const label = String(detachedPage).startsWith('mep_')
+        ? tr('Обработка', 'Processing')
+        : undefined;
+      return [makeTab(detachedPage, label, t)];
+    }
+    return [makeTab('dashboard')];
+  });
   const [activeTabId, setActiveTabId] = useState(String(detachedPage || 'dashboard'));
   const page = (tabs.find((tab) => tab.id === activeTabId)?.page || detachedPage || 'dashboard') as Page;
   const openPages = useMemo(() => new Set(tabs.map((tab) => tab.page)), [tabs]);
@@ -289,13 +307,22 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
   useEffect(() => {
     const unsub = (window as any).api?.onFocusEntity?.((payload: any) => {
       const pageId = String(payload?.page || '') as Page;
-      if (pageId && (PAGE_TITLES[pageId] || isCustomFormPage(pageId))) {
+      if (pageId && (PAGE_TITLES[pageId] || isCustomFormPage(pageId) || String(pageId).startsWith('mep_'))) {
         openPage(pageId);
         setNotice(`${tr('Переход', 'Open')}: ${resolvePageTitle(pageId, undefined, t)}`);
       }
     });
     return () => { try { unsub?.(); } catch {  } };
   }, [openPage, setNotice]);
+
+  useEffect(() => {
+    const unsub = (window as any).api?.onOpenPage?.((pageId: string) => {
+      const id = String(pageId || '') as Page;
+      if (!id) return;
+      openPage(id);
+    });
+    return () => { try { unsub?.(); } catch {  } };
+  }, [openPage]);
 
   const closeTab = useCallback((tabId: string) => {
     setTabs((current) => {
@@ -536,8 +563,10 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
 
   useEffect(() => {
     if (!session) return;
+    // Detached window must keep its single section — do not restore main workspace tabs.
+    if (isDetached) return;
     void loadWorkspaceState();
-  }, [session?.organization?.id]);
+  }, [session?.organization?.id, isDetached]);
 
   useEffect(() => {
     const apply = () => setResolvedTheme(resolveTheme(theme));
@@ -771,19 +800,23 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
   return (
     <div className={`app-shell${isUser(session) ? ' user-arm-app' : ''}`}>
       <div className="title-bar">
-        <button type="button" className="nav-toggle" onClick={() => setNavOpen((value) => !value)} aria-label={tr('Меню разделов', 'Section menu')}>☰</button>
+        {!isDetached && (
+          <button type="button" className="nav-toggle" onClick={() => setNavOpen((value) => !value)} aria-label={tr('Меню разделов', 'Section menu')}>☰</button>
+        )}
         <div className="title-bar-title">{t('appTitle')}</div>
-        <AppMenu
-          onOpenPage={openPage}
-          onNotice={setNotice}
-          onReload={refresh}
-          onNewItem={() => { if (!can(session, 'items_create')) { setNotice(`${tr('Недостаточно прав', 'Insufficient permissions')}: items_create`); return; } setItemDialog({}); }}
-          onUndo={() => { void undoLastMovement(); }}
-          onImportCsv={() => { if (!can(session, 'items_edit')) { setNotice(`${tr('Недостаточно прав', 'Insufficient permissions')}: items_edit`); return; } setImportTrigger((value) => value + 1); }}
-          onAbout={() => setAboutOpen(true)}
-          onToggleConsole={() => { if (!can(session, 'console')) { setNotice(`${tr('Недостаточно прав', 'Insufficient permissions')}: console`); return; } setConsoleOpen((value) => !value); }}
-          onLogout={() => { void logoutToLauncher(); }}
-        />
+        {!isDetached && (
+          <AppMenu
+            onOpenPage={openPage}
+            onNotice={setNotice}
+            onReload={refresh}
+            onNewItem={() => { if (!can(session, 'items_create')) { setNotice(`${tr('Недостаточно прав', 'Insufficient permissions')}: items_create`); return; } setItemDialog({}); }}
+            onUndo={() => { void undoLastMovement(); }}
+            onImportCsv={() => { if (!can(session, 'items_edit')) { setNotice(`${tr('Недостаточно прав', 'Insufficient permissions')}: items_edit`); return; } setImportTrigger((value) => value + 1); }}
+            onAbout={() => setAboutOpen(true)}
+            onToggleConsole={() => { if (!can(session, 'console')) { setNotice(`${tr('Недостаточно прав', 'Insufficient permissions')}: console`); return; } setConsoleOpen((value) => !value); }}
+            onLogout={() => { void logoutToLauncher(); }}
+          />
+        )}
         <div className="title-bar-drag"></div>
         <NotificationCenter
           items={notifications}
@@ -1080,9 +1113,33 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
             
             </PagePane>
           )}
+          {Array.from(openPages).filter((p) => String(p).startsWith('mep_')).map((mepPage) => {
+            const parsed = parseMepPageId(String(mepPage));
+            if (!parsed) return null;
+            const tab = tabs.find((row) => row.page === mepPage);
+            return (
+              <PagePane
+                key={mepPage}
+                active={page === mepPage || splitPage === mepPage}
+                splitRole={paneRole(mepPage as Page, page, splitPage)}
+                pageId={String(mepPage)}
+              >
+                <PluginUiPage
+                  pluginId={parsed.pluginId}
+                  uiId={parsed.uiId}
+                  title={tab?.title}
+                  onNotice={setNotice}
+                  onOpenWindow={() => {
+                    void (window as any).api.openPluginUi?.(parsed.pluginId, parsed.uiId);
+                  }}
+                />
+              </PagePane>
+            );
+          })}
+
           {openPages.has('settings') && (
             <PagePane active={page === 'settings' || splitPage === 'settings'} splitRole={paneRole('settings', page, splitPage)} pageId="settings">
-<SettingsPage
+              <SettingsPage
                 theme={theme}
                 onTheme={setTheme}
                 onNotice={setNotice}

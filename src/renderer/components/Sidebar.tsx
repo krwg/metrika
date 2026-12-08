@@ -13,7 +13,12 @@ type Props = {
   session?: any;
 };
 
-type NavItem = { id: Page; labelKey?: string; label?: string };
+type NavItem = {
+  id: Page | string;
+  labelKey?: string;
+  label?: string;
+  mep?: { pluginId: string; uiId: string };
+};
 
 type NavGroup = {
   id: string;
@@ -103,6 +108,7 @@ export default function Sidebar({ page, onChange, open = true, onClose, collapse
   const [navHidden, setNavHidden] = useState<string[]>([]);
   const [customLabels, setCustomLabels] = useState<Record<string, string>>({});
   const [customForms, setCustomForms] = useState<NavItem[]>([]);
+  const [mepItems, setMepItems] = useState<NavItem[]>([]);
   const [openGroupId, setOpenGroupId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -129,6 +135,17 @@ export default function Sidebar({ page, onChange, open = true, onClose, collapse
       } catch {
         if (!cancelled) setCustomForms([]);
       }
+      try {
+        const ui = await (window as any).api.listPluginUi?.();
+        if (cancelled) return;
+        setMepItems((ui || []).map((u: any) => ({
+          id: `mep_${u.plugin_id}_${u.ui_id}`,
+          label: u.title || u.plugin_name,
+          mep: { pluginId: String(u.plugin_id), uiId: String(u.ui_id) },
+        })));
+      } catch {
+        if (!cancelled) setMepItems([]);
+      }
     })();
     return () => { cancelled = true; };
   }, [session?.organization?.id]);
@@ -137,7 +154,10 @@ export default function Sidebar({ page, onChange, open = true, onClose, collapse
     const byId = new Map<string, NavItem>();
     for (const row of NAV_FLAT) byId.set(row.id, row);
     for (const row of customForms) byId.set(row.id, row);
-    const visible = (it: NavItem) => !navHidden.includes(it.id) && canOpenPage(session, it.id);
+    const visible = (it: NavItem) => {
+      if (it.mep) return !navHidden.includes(it.id);
+      return !navHidden.includes(it.id) && canOpenPage(session, it.id as Page);
+    };
 
     const result: { id: string; label: string; items: NavItem[] }[] = [];
     for (const group of NAV_GROUPS) {
@@ -164,8 +184,17 @@ export default function Sidebar({ page, onChange, open = true, onClose, collapse
         ],
       });
     }
+
+    const mepVisible = mepItems.filter(visible);
+    if (mepVisible.length) {
+      result.push({
+        id: 'processings',
+        label: t('navGroupProcessings'),
+        items: mepVisible,
+      });
+    }
     return result;
-  }, [navOrder, navHidden, session, customForms, t]);
+  }, [navOrder, navHidden, session, customForms, mepItems, t]);
 
   const openGroup = groups.find((g) => g.id === openGroupId) || null;
 
@@ -176,17 +205,17 @@ export default function Sidebar({ page, onChange, open = true, onClose, collapse
   function openSection(groupId: string) {
     const group = groups.find((g) => g.id === groupId);
     if (!group) return;
-    if (group.items.length === 1) {
-      onChange(group.items[0].id);
-      setOpenGroupId(null);
-      onClose?.();
+    // Processings always open the flyout (even with one item), like other multi-section groups.
+    if (groupId === 'processings' || group.items.length > 1) {
+      setOpenGroupId((current) => (current === groupId ? null : groupId));
       return;
     }
-    setOpenGroupId((current) => (current === groupId ? null : groupId));
+    void pickItem(group.items[0]);
   }
 
-  function pickItem(it: NavItem) {
-    onChange(it.id);
+  async function pickItem(it: NavItem) {
+    // MEP: open as a normal workspace tab (docked). Separate window is available from the tab toolbar.
+    onChange(it.id as Page);
     setOpenGroupId(null);
     onClose?.();
   }

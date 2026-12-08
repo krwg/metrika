@@ -1,28 +1,44 @@
-
-
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
-import { app } from 'electron';
+import { pathToFileURL } from 'url';
+import { app, dialog } from 'electron';
+import extractZip from 'extract-zip';
 import * as eventBus from './eventBus';
 import { getDb } from './db';
 import * as registry from './registry';
+import { openMepUiWindow } from './pluginWindow';
+
+export type PluginUiContribution = {
+  id: string;
+  title: string;
+  entry: string;
+};
 
 export type PluginManifest = {
   id: string;
   name: string;
   version?: string;
+  description?: string;
+  author?: string;
+  minAppVersion?: string;
   enabled?: boolean;
+  permissions?: string[];
   contributes?: {
     commands?: Array<{ id: string; label: string; event?: string }>;
     reports?: Array<{ id: string; label: string }>;
     automations?: Array<{ id: string; label: string; trigger?: string }>;
+    ui?: PluginUiContribution[];
+    placement?: string[];
   };
 };
 
-type LoadedPlugin = {
+export type LoadedPlugin = {
   manifest: PluginManifest;
   dir: string;
   enabled: boolean;
+  source: 'builtin' | 'folder' | 'mep';
+  hasUi: boolean;
 };
 
 const loaded: LoadedPlugin[] = [];
@@ -37,7 +53,7 @@ function pluginsRoot() {
       fs.mkdirSync(dir, { recursive: true });
       return dir;
     }
-  } catch {  }
+  } catch { /* ignore */ }
   const dir = path.join(app.getPath('userData'), 'plugins', 'global');
   fs.mkdirSync(dir, { recursive: true });
   return dir;
@@ -68,8 +84,98 @@ function disabledSet(): Set<string> {
   }
 }
 
+function appVersion() {
+  try {
+    return String(require('../../package.json').version || '0.0.0');
+  } catch {
+    return '0.0.0';
+  }
+}
+
+function cmpSemver(a: string, b: string) {
+  const pa = String(a || '0').split('.').map((x) => Number(x) || 0);
+  const pb = String(b || '0').split('.').map((x) => Number(x) || 0);
+  const n = Math.max(pa.length, pb.length);
+  for (let i = 0; i < n; i += 1) {
+    const da = pa[i] || 0;
+    const db = pb[i] || 0;
+    if (da > db) return 1;
+    if (da < db) return -1;
+  }
+  return 0;
+}
+
+function sanitizePluginId(id: string) {
+  const s = String(id || '').trim();
+  if (!/^[a-z][a-z0-9._-]{1,63}$/i.test(s)) {
+    throw new Error('Некорректный id обработки');
+  }
+  return s;
+}
+
+function normalizeManifest(raw: any): PluginManifest {
+  if (!raw || typeof raw !== 'object') throw new Error('Пустой plugin.json');
+  const id = sanitizePluginId(raw.id);
+  const name = String(raw.name || '').trim();
+  if (!name) throw new Error('В plugin.json нет name');
+  const ui = Array.isArray(raw.contributes?.ui)
+    ? raw.contributes.ui
+      .map((u: any) => ({
+        id: String(u?.id || 'main').trim() || 'main',
+        title: String(u?.title || name).trim() || name,
+        entry: String(u?.entry || 'ui/index.html').replace(/\\/g, '/'),
+      }))
+      .filter((u: PluginUiContribution) => u.entry && !u.entry.includes('..'))
+    : undefined;
+  return {
+    id,
+    name,
+    version: raw.version ? String(raw.version) : undefined,
+    description: raw.description ? String(raw.description) : undefined,
+    author: raw.author ? String(raw.author) : undefined,
+    minAppVersion: raw.minAppVersion ? String(raw.minAppVersion) : undefined,
+    permissions: Array.isArray(raw.permissions) ? raw.permissions.map(String) : [],
+    contributes: {
+      commands: Array.isArray(raw.contributes?.commands) ? raw.contributes.commands : undefined,
+      reports: Array.isArray(raw.contributes?.reports) ? raw.contributes.reports : undefined,
+      automations: Array.isArray(raw.contributes?.automations) ? raw.contributes.automations : undefined,
+      ui,
+      placement: Array.isArray(raw.contributes?.placement)
+        ? raw.contributes.placement.map(String)
+        : undefined,
+    },
+  };
+}
+
+function detectSource(dir: string, manifest: PluginManifest): 'folder' | 'mep' {
+  if (manifest.contributes?.ui?.length) return 'mep';
+  if (fs.existsSync(path.join(dir, '.mep-origin'))) return 'mep';
+  return 'folder';
+}
+
+function rmrf(target: string) {
+  fs.rmSync(target, { recursive: true, force: true });
+}
+
+function copyDir(src: string, dest: string) {
+  fs.mkdirSync(dest, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    const from = path.join(src, entry.name);
+    const to = path.join(dest, entry.name);
+    if (entry.isDirectory()) copyDir(from, to);
+    else fs.copyFileSync(from, to);
+  }
+}
+
 export function listPlugins(): LoadedPlugin[] {
-  return loaded.map((p) => ({ ...p, manifest: { ...p.manifest } }));
+  return loaded.map((p) => ({
+    ...p,
+    manifest: {
+      ...p.manifest,
+      contributes: p.manifest.contributes ? { ...p.manifest.contributes } : undefined,
+      permissions: p.manifest.permissions ? [...p.manifest.permissions] : undefined,
+    },
+  }));
 }
 
 export function listPluginCommands() {
@@ -80,6 +186,23 @@ export function listPluginCommands() {
       plugin_id: p.manifest.id,
       plugin_name: p.manifest.name,
     })));
+}
+
+export function listPluginUiEntries() {
+  return loaded
+    .filter((p) => p.enabled && p.hasUi)
+    .flatMap((p) => (p.manifest.contributes?.ui || []).map((u) => ({
+      plugin_id: p.manifest.id,
+      plugin_name: p.manifest.name,
+      ui_id: u.id,
+      title: u.title,
+      placement: p.manifest.contributes?.placement || [],
+      permissions: p.manifest.permissions || [],
+    })));
+}
+
+export function getLoadedPlugin(pluginId: string) {
+  return loaded.find((p) => p.manifest.id === String(pluginId)) || null;
 }
 
 export function reloadPlugins() {
@@ -98,8 +221,9 @@ export function reloadPlugins() {
 
   const builtin: PluginManifest = {
     id: 'metrika.builtin.sample',
-    name: 'Метрика · встроенный пример',
-    version: require('../../package.json').version as string,
+    name: 'Встроенный пример шины',
+    version: appVersion(),
+    permissions: [],
     contributes: {
       commands: [
         { id: 'builtin.ping', label: 'Шина: ping', event: 'plugin.ping' },
@@ -108,7 +232,13 @@ export function reloadPlugins() {
       reports: [{ id: 'builtin.recent_events', label: 'Недавние события шины' }],
     },
   };
-  loaded.push({ manifest: builtin, dir: root, enabled: !disabled.has(builtin.id) });
+  loaded.push({
+    manifest: builtin,
+    dir: root,
+    enabled: !disabled.has(builtin.id),
+    source: 'builtin',
+    hasUi: false,
+  });
   commandHandlers.set('builtin.ping', () => {
     void eventBus.emit('plugin.ping', { at: new Date().toISOString() });
     return { ok: true, event: 'plugin.ping' };
@@ -128,23 +258,26 @@ export function reloadPlugins() {
     const manifestPath = path.join(dir, 'plugin.json');
     if (!fs.existsSync(manifestPath)) continue;
     try {
-      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as PluginManifest;
-      if (!manifest?.id || !manifest?.name) continue;
+      const manifest = normalizeManifest(JSON.parse(fs.readFileSync(manifestPath, 'utf8')));
       const enabled = !disabled.has(manifest.id);
-      loaded.push({ manifest, dir, enabled });
+      const source = detectSource(dir, manifest);
+      const hasUi = Boolean(manifest.contributes?.ui?.length);
+      loaded.push({ manifest, dir, enabled, source, hasUi });
       for (const cmd of manifest.contributes?.commands || []) {
         if (!cmd.id) continue;
         commandHandlers.set(cmd.id, () => {
           if (cmd.event) void eventBus.emit(cmd.event, { plugin_id: manifest.id, command: cmd.id });
-
-          const mainJs = path.join(dir, 'main.js');
-          if (fs.existsSync(mainJs)) {
-            try {
-
-              const mod = require(mainJs);
-              if (typeof mod?.runCommand === 'function') return mod.runCommand(cmd.id, { eventBus, getDb });
-            } catch (e) {
-              console.warn('[Metrika] plugin main.js failed:', e);
+          if (source === 'folder') {
+            const mainJs = path.join(dir, 'main.js');
+            if (fs.existsSync(mainJs)) {
+              try {
+                // Legacy folder plugins only
+                // eslint-disable-next-line @typescript-eslint/no-var-requires
+                const mod = require(mainJs);
+                if (typeof mod?.runCommand === 'function') return mod.runCommand(cmd.id, { eventBus, getDb });
+              } catch (e) {
+                console.warn('[Metrika] plugin main.js failed:', e);
+              }
             }
           }
           return { ok: true, plugin_id: manifest.id, command: cmd.id };
@@ -182,4 +315,136 @@ export function getPluginsRoot() {
 export function ensurePluginsLoaded() {
   if (!loaded.length) reloadPlugins();
   return listPlugins();
+}
+
+export async function installFromFile(filePath?: string) {
+  registry.requireSession();
+  registry.requirePerm('settings');
+
+  let selected = String(filePath || '').trim();
+  if (!selected) {
+    const pick = await dialog.showOpenDialog({
+      properties: ['openFile'],
+      filters: [{ name: 'Metrika external processing', extensions: ['mep', 'zip'] }],
+    });
+    if (pick.canceled || !pick.filePaths?.[0]) return { ok: false, canceled: true };
+    selected = pick.filePaths[0];
+  }
+  if (!fs.existsSync(selected)) throw new Error('Файл не найден');
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'metrika-mep-'));
+  try {
+    await extractZip(selected, { dir: tmp });
+    const manifestPath = path.join(tmp, 'plugin.json');
+    if (!fs.existsSync(manifestPath)) {
+      const nested = fs.readdirSync(tmp, { withFileTypes: true }).find((d) => d.isDirectory());
+      if (nested) {
+        const nestedManifest = path.join(tmp, nested.name, 'plugin.json');
+        if (fs.existsSync(nestedManifest)) {
+          const nestedDir = path.join(tmp, nested.name);
+          const staging = path.join(tmp, '__flat__');
+          copyDir(nestedDir, staging);
+          for (const name of fs.readdirSync(tmp)) {
+            if (name === '__flat__') continue;
+            rmrf(path.join(tmp, name));
+          }
+          for (const name of fs.readdirSync(staging)) {
+            fs.renameSync(path.join(staging, name), path.join(tmp, name));
+          }
+          rmrf(staging);
+        }
+      }
+    }
+    if (!fs.existsSync(path.join(tmp, 'plugin.json'))) {
+      throw new Error('В архиве нет plugin.json');
+    }
+
+    const manifest = normalizeManifest(JSON.parse(fs.readFileSync(path.join(tmp, 'plugin.json'), 'utf8')));
+    if (manifest.minAppVersion && cmpSemver(appVersion(), manifest.minAppVersion) < 0) {
+      throw new Error(`Нужна Metrika ${manifest.minAppVersion}+ (сейчас ${appVersion()})`);
+    }
+    const ui = manifest.contributes?.ui || [];
+    if (!ui.length) throw new Error('Обработка .mep должна содержать contributes.ui');
+    for (const u of ui) {
+      const entryAbs = path.join(tmp, u.entry);
+      if (!fs.existsSync(entryAbs)) throw new Error(`Нет файла формы: ${u.entry}`);
+    }
+
+    const root = pluginsRoot();
+    const dest = path.join(root, manifest.id);
+    if (fs.existsSync(dest)) rmrf(dest);
+    copyDir(tmp, dest);
+    fs.writeFileSync(path.join(dest, '.mep-origin'), JSON.stringify({
+      installed_at: new Date().toISOString(),
+      from: path.basename(selected),
+    }, null, 2), 'utf8');
+
+    reloadPlugins();
+    registry.logAudit('mep.install', {
+      entity: 'plugin',
+      entityId: manifest.id,
+      detail: `${manifest.name} ${manifest.version || ''} ← ${path.basename(selected)}`.trim(),
+    });
+    return { ok: true, plugin: getLoadedPlugin(manifest.id) };
+  } finally {
+    try { rmrf(tmp); } catch { /* ignore */ }
+  }
+}
+
+export function uninstallPlugin(pluginId: string) {
+  registry.requireSession();
+  registry.requirePerm('settings');
+  const id = sanitizePluginId(pluginId);
+  if (id === 'metrika.builtin.sample') throw new Error('Встроенный пример нельзя удалить');
+  const root = pluginsRoot();
+  const dest = path.join(root, id);
+  if (!fs.existsSync(dest)) throw new Error('Обработка не установлена');
+  rmrf(dest);
+  const set = disabledSet();
+  set.delete(id);
+  writeMeta('setting:plugins.disabled', JSON.stringify([...set]));
+  reloadPlugins();
+  registry.logAudit('mep.uninstall', { entity: 'plugin', entityId: id });
+  return { ok: true };
+}
+
+export function resolvePluginUi(pluginId: string, uiId?: string) {
+  ensurePluginsLoaded();
+  const plugin = getLoadedPlugin(String(pluginId));
+  if (!plugin) throw new Error('Обработка не найдена');
+  if (!plugin.enabled) throw new Error('Обработка отключена');
+  const uiList = plugin.manifest.contributes?.ui || [];
+  if (!uiList.length) throw new Error('У обработки нет UI-формы');
+  const ui = uiList.find((u) => u.id === String(uiId || uiList[0].id)) || uiList[0];
+  const entryHtml = path.join(plugin.dir, ui.entry);
+  if (!fs.existsSync(entryHtml)) throw new Error(`Не найден UI формы: ${ui.entry}`);
+  return { plugin, ui, entryHtml };
+}
+
+export function getPluginUiEntry(pluginId: string, uiId?: string) {
+  registry.requireSession();
+  const { plugin, ui, entryHtml } = resolvePluginUi(pluginId, uiId);
+  const preloadPath = path.join(__dirname, 'pluginPreload.js');
+  const base = pathToFileURL(entryHtml).href;
+  const hash = `plugin=${encodeURIComponent(plugin.manifest.id)}&ui=${encodeURIComponent(ui.id)}`;
+  return {
+    plugin_id: plugin.manifest.id,
+    ui_id: ui.id,
+    title: ui.title || plugin.manifest.name,
+    entry: ui.entry,
+    fileUrl: `${base}#${hash}`,
+    preloadPath,
+  };
+}
+
+export function openPluginUi(pluginId: string, uiId?: string) {
+  registry.requireSession();
+  const { plugin, ui, entryHtml } = resolvePluginUi(pluginId, uiId);
+  return openMepUiWindow({
+    pluginId: plugin.manifest.id,
+    uiId: ui.id,
+    title: ui.title || plugin.manifest.name,
+    entryHtml,
+    pluginDir: plugin.dir,
+  });
 }

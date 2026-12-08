@@ -16,6 +16,7 @@ import { reloadAllRendererWindows } from './uiBroadcast';
 import { titleBarOverlayOptions, titleBarWindowBackground } from './titlebarTheme';
 import { applyWindowMode, getWindowMode, LAUNCHER_HEIGHT, LAUNCHER_WIDTH } from './windowMode';
 import { productTitle } from './productBranding';
+import { queueMepFromArgv, consumePendingMepInstall } from './mepOpen';
 
 function isPipeError(err: unknown) {
   const code = (err as NodeJS.ErrnoException)?.code;
@@ -93,8 +94,10 @@ if (!hasSingleInstanceLock) {
   app.quit();
 }
 
-app.on('second-instance', () => {
+app.on('second-instance', (_event, argv) => {
+  queueMepFromArgv(argv || []);
   ensureMainWindowVisible();
+  void consumePendingMepInstall();
 });
 
 function createTray() {
@@ -164,6 +167,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      webviewTag: true,
     },
   });
   mainWindow.setMenuBarVisibility(false);
@@ -311,6 +315,7 @@ app.whenReady().then(() => {
     throw error;
   }
 
+  queueMepFromArgv(process.argv);
   registerPhotoProtocol();
 
   scanner.on('scan', (barcode) => {
@@ -327,6 +332,7 @@ app.whenReady().then(() => {
   createTray();
   startKeepAlive();
   startDevHotReload();
+  void consumePendingMepInstall();
 
   const forward = (level: 'info' | 'warn' | 'error') => (...args: unknown[]) => {
     try {

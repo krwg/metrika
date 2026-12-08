@@ -4118,6 +4118,12 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
     } catch (error) {
       console.warn('[Metrika] plugins/workflow/tsd on open failed:', error);
     }
+    try {
+      const { consumePendingMepInstall } = require('./mepOpen') as typeof import('./mepOpen');
+      void consumePendingMepInstall();
+    } catch (error) {
+      console.warn('[Metrika] pending .mep install on open failed:', error);
+    }
     const win = BrowserWindow.fromWebContents(event.sender);
     applyWindowMode(win, 'workspace');
     try {

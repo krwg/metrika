@@ -241,7 +241,12 @@ contextBridge.exposeInMainWorld('api', {
   setPluginEnabled: (id: string, enabled: boolean) => ipcRenderer.invoke('plugins:setEnabled', id, enabled),
   runPluginCommand: (commandId: string) => ipcRenderer.invoke('plugins:runCommand', commandId),
   listPluginCommands: () => ipcRenderer.invoke('plugins:commands'),
+  listPluginUi: () => ipcRenderer.invoke('plugins:uiList'),
   pluginsRoot: () => ipcRenderer.invoke('plugins:root'),
+  installPluginFromFile: (filePath?: string) => ipcRenderer.invoke('plugins:installFromFile', filePath),
+  uninstallPlugin: (id: string) => ipcRenderer.invoke('plugins:uninstall', id),
+  openPluginUi: (pluginId: string, uiId?: string) => ipcRenderer.invoke('plugins:openUi', pluginId, uiId),
+  getPluginUiEntry: (pluginId: string, uiId?: string) => ipcRenderer.invoke('plugins:uiEntry', pluginId, uiId),
   listRecentEvents: (limit?: number) => ipcRenderer.invoke('events:recent', limit),
 
   edoLegalSettings: () => ipcRenderer.invoke('edoLegal:settings'),
@@ -385,6 +390,11 @@ contextBridge.exposeInMainWorld('api', {
     const listener = (_e: any, payload: any) => handler(payload);
     ipcRenderer.on('shell:focusEntity', listener);
     return () => ipcRenderer.removeListener('shell:focusEntity', listener);
+  },
+  onOpenPage: (handler: (page: string) => void) => {
+    const listener = (_e: any, page: string) => handler(String(page || ''));
+    ipcRenderer.on('shell:openPage', listener);
+    return () => ipcRenderer.removeListener('shell:openPage', listener);
   },
   onSettingsChanged: (handler: (payload: { key: string; value: string }) => void) => {
     const listener = (_e: any, payload: { key: string; value: string }) => handler(payload);

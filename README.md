@@ -18,7 +18,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-GPL--3.0-555?style=flat-square&labelColor=2F6FED" alt="GPL-3.0" />
-  <img src="https://img.shields.io/badge/version-0.6.2-555?style=flat-square&labelColor=0B57D0" alt="Version 0.6.2" />
+  <img src="https://img.shields.io/badge/version-0.6.3-555?style=flat-square&labelColor=0B57D0" alt="Version 0.6.3" />
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-555?style=flat-square&labelColor=0078D6&logo=windows&logoColor=white" alt="Windows 10/11" />
   <img src="https://img.shields.io/badge/Electron-31-555?style=flat-square&labelColor=47848F&logo=electron&logoColor=white" alt="Electron" />
   <img src="https://img.shields.io/badge/React-18-555?style=flat-square&labelColor=20232A&logo=react&logoColor=61DAFB" alt="React" />
@@ -48,7 +48,7 @@ In-app help covers the same topics in more detail: **System → Information** (o
 | Single source of truth | One PC acts as the primary host for application data. |
 | Scanner-oriented | Barcode workflows cover both item identification and storage placement. |
 | Controlled access | Organizations, user roles and location-scoped permissions. |
-| Extensible | Optional integrations and automation can run on the same host. |
+| Extensible | Optional integrations, automation, and external processings (`.mep`). |
 
 ### Scope
 
@@ -98,6 +98,10 @@ Serial COM scanners are supported through `serialport`. The scanning workflow ac
 - Shipment tracking.
 - Replenishment calculations based on 90-day usage, lead time and safety stock.
 - Exportable purchasing plans.
+
+### External processings (`.mep`)
+
+Install a single `.mep` file under **Settings → Additional processings**. Each processing can open its own form window and talk to the catalog only through a safe host bridge (read / propose / apply with confirm). Format: [`docs/plugins-mep.md`](docs/plugins-mep.md). Example processing: [Chat Agent](https://github.com/krwg/chat-agent).
 
 ### Reporting and analytics
 

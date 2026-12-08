@@ -1,6 +1,6 @@
 {
   "name": "metrika",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "Metrika — warehouse inventory for Windows",
   "homepage": "https://github.com/krwg/metrika",
   "main": "dist/main/main.js",
@@ -32,6 +32,7 @@
     "better-sqlite3": "^11.3.0",
     "bwip-js": "^4.11.4",
     "electron-updater": "^6.8.11",
+    "extract-zip": "^2.0.1",
     "marked": "^18.4.1",
     "papaparse": "^5.7.0",
     "react": "^18.3.1",
@@ -71,6 +72,8 @@
       "build/icon.jpg",
       "build/icon-tray.png",
       "build/icon.ico",
+      "build/mep.ico",
+      "build/mep.png",
       "package.json",
       "node_modules/**/*",
       "crates/metrika-napi/index.js",
@@ -89,8 +92,19 @@
           "icon.ico",
           "icon.png",
           "icon.jpg",
-          "icon-tray.png"
+          "icon-tray.png",
+          "mep.ico",
+          "mep.png"
         ]
+      }
+    ],
+    "fileAssociations": [
+      {
+        "ext": "mep",
+        "name": "Metrika External Processing",
+        "description": "Metrika external processing (.mep)",
+        "icon": "build/mep.ico",
+        "role": "Editor"
       }
     ],
     "afterPack": "scripts/afterPack.js",

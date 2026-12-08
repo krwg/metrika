@@ -1,6 +1,7 @@
 import { BrowserWindow, net } from 'electron';
 import fs from 'fs';
 import path from 'path';
+import { pathToFileURL } from 'url';
 import { loadAppIcon } from './appIcon';
 import { titleBarOverlayOptions, titleBarWindowBackground } from './titlebarTheme';
 
@@ -9,18 +10,20 @@ const detachedWindows = new Map<string, BrowserWindow>();
 function loadWindowUi(win: BrowserWindow, hash = '') {
   const isDev = process.env.ELECTRON_DEV === '1';
   const htmlPath = path.join(__dirname, '../renderer/index.html');
+  const hashPart = hash ? (hash.startsWith('#') ? hash : `#${hash}`) : '';
   const loadBuilt = () => {
     if (!fs.existsSync(htmlPath)) {
       console.error('[Metrika] Built UI missing:', htmlPath);
       return;
     }
-    void win.loadFile(htmlPath, hash ? { hash: hash.replace(/^#/, '') } : undefined);
+    // Prefer loadURL+hash — more reliable for detached windows than loadFile({hash}).
+    void win.loadURL(pathToFileURL(htmlPath).href + hashPart);
   };
   if (!isDev) {
     loadBuilt();
     return;
   }
-  const url = `http://127.0.0.1:5173/${hash ? (hash.startsWith('#') ? hash : `#${hash}`) : ''}`;
+  const url = `http://127.0.0.1:5173/${hashPart}`;
   void win.loadURL(url).catch(() => loadBuilt());
 }
 
@@ -34,7 +37,8 @@ export function listAppWindows() {
 
 function sanitizeDetachedPage(page: string) {
   const key = String(page || '').trim().toLowerCase();
-  if (!/^[a-z][a-z0-9_]{0,63}$/.test(key)) {
+  // Allow mep_* processing pages (may include hyphens from plugin ids).
+  if (!/^[a-z][a-z0-9_-]{0,96}$/.test(key)) {
     throw new Error('Некорректный идентификатор раздела');
   }
   return key;
@@ -67,10 +71,11 @@ export function openDetachedPageWindow(page: string, title?: string) {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
+      webviewTag: true,
     },
   });
   win.setMenuBarVisibility(false);
-  loadWindowUi(win, `detached/${encodeURIComponent(key)}`);
+  loadWindowUi(win, `detached/${key}`);
   win.on('closed', () => {
     if (detachedWindows.get(key) === win) detachedWindows.delete(key);
   });

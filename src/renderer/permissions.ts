@@ -68,6 +68,10 @@ export function canOpenPage(session: any, page: Page) {
     if (isOperator(session)) return false;
     return true;
   }
+  if (String(page).startsWith('mep_')) {
+    if (isOperator(session)) return false;
+    return true;
+  }
   if (isAdmin(session)) return true;
   if (isOperator(session)) {
     return page === 'inventory' || page === 'locations' || page === 'items' || page === 'history' || page === 'info'

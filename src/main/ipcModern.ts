@@ -14,6 +14,7 @@ import * as partiesHub from './parties';
 import * as edoCatalog from './edoCatalog';
 import * as eventBus from './eventBus';
 import * as plugins from './plugins';
+import * as pluginHostApi from './pluginHostApi';
 import * as edoLegal from './edoLegal';
 import * as devices from './devices';
 import * as exchange from './exchange';
@@ -937,10 +938,94 @@ export function registerModernIpcHandlers() {
     registry.requireSession();
     return plugins.listPluginCommands();
   });
+  ipcMain.handle('plugins:uiList', () => {
+    registry.requireSession();
+    plugins.ensurePluginsLoaded();
+    return plugins.listPluginUiEntries();
+  });
   ipcMain.handle('plugins:root', () => {
     registry.requireSession();
     requirePerm('settings');
     return { root: plugins.getPluginsRoot() };
+  });
+  ipcMain.handle('plugins:installFromFile', async (_e, filePath?: string) => {
+    registry.requireSession();
+    requirePerm('settings');
+    return plugins.installFromFile(filePath);
+  });
+  ipcMain.handle('plugins:uninstall', (_e, id: string) => {
+    registry.requireSession();
+    requirePerm('settings');
+    return plugins.uninstallPlugin(String(id));
+  });
+  ipcMain.handle('plugins:openUi', (_e, pluginId: string, uiId?: string) => {
+    registry.requireSession();
+    return plugins.openPluginUi(String(pluginId), uiId ? String(uiId) : undefined);
+  });
+  ipcMain.handle('plugins:uiEntry', (_e, pluginId: string, uiId?: string) => {
+    registry.requireSession();
+    return plugins.getPluginUiEntry(String(pluginId), uiId ? String(uiId) : undefined);
+  });
+
+  function mepPerms(pluginId: string) {
+    plugins.ensurePluginsLoaded();
+    const p = plugins.getLoadedPlugin(String(pluginId));
+    if (!p || !p.enabled) throw new Error('Обработка недоступна');
+    return p.manifest.permissions || [];
+  }
+
+  ipcMain.handle('pluginHost:catalogListItems', (_e, pluginId: string, query?: any) => {
+    pluginHostApi.assertPluginPermission(mepPerms(pluginId), 'catalog.read');
+    return pluginHostApi.catalogListItems(query);
+  });
+  ipcMain.handle('pluginHost:catalogGetItem', (_e, pluginId: string, id: number) => {
+    pluginHostApi.assertPluginPermission(mepPerms(pluginId), 'catalog.read');
+    return pluginHostApi.catalogGetItem(Number(id));
+  });
+  ipcMain.handle('pluginHost:catalogListCategories', (_e, pluginId: string) => {
+    pluginHostApi.assertPluginPermission(mepPerms(pluginId), 'catalog.read');
+    return pluginHostApi.catalogListCategories();
+  });
+  ipcMain.handle('pluginHost:catalogListLocations', (_e, pluginId: string) => {
+    pluginHostApi.assertPluginPermission(mepPerms(pluginId), 'catalog.read');
+    return pluginHostApi.catalogListLocations();
+  });
+  ipcMain.handle('pluginHost:catalogValidateProposal', (_e, pluginId: string, proposal: any) => {
+    pluginHostApi.assertPluginPermission(mepPerms(pluginId), 'catalog.propose');
+    return pluginHostApi.validateProposal(proposal || {});
+  });
+  ipcMain.handle('pluginHost:catalogApplyProposal', (_e, pluginId: string, proposal: any, opts?: any) => {
+    pluginHostApi.assertPluginPermission(mepPerms(pluginId), 'catalog.propose');
+    return pluginHostApi.applyProposal(proposal || {}, { confirmed: Boolean(opts?.confirmed) });
+  });
+  ipcMain.handle('pluginHost:proxyFetch', (_e, pluginId: string, url: string, init?: any) => {
+    pluginHostApi.assertPluginPermission(mepPerms(pluginId), 'net.fetch');
+    return pluginHostApi.proxyFetch(String(url), init || {});
+  });
+  ipcMain.handle('pluginHost:themeTokens', (_e, _pluginId: string) => pluginHostApi.getThemeTokens());
+  ipcMain.handle('pluginHost:settingsGet', (_e, pluginId: string, key: string, fallback?: string) =>
+    pluginHostApi.getPluginSetting(String(pluginId), String(key), fallback ?? ''));
+  ipcMain.handle('pluginHost:settingsSet', (_e, pluginId: string, key: string, value: string) =>
+    pluginHostApi.setPluginSetting(String(pluginId), String(key), String(value ?? '')));
+  ipcMain.handle('pluginHost:dockToHost', (e, pluginId: string, uiId?: string) => {
+    registry.requireSession();
+    const { BrowserWindow } = require('electron') as typeof import('electron');
+    const page = `mep_${String(pluginId)}_${String(uiId || 'main')}`;
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (win.webContents.id === e.sender.id) continue;
+      try {
+        win.webContents.send('shell:openPage', page);
+        if (!win.isDestroyed()) {
+          win.show();
+          win.focus();
+        }
+      } catch { /* ignore */ }
+    }
+    try {
+      const mepWin = BrowserWindow.fromWebContents(e.sender);
+      if (mepWin && !mepWin.isDestroyed()) mepWin.close();
+    } catch { /* ignore */ }
+    return { ok: true, page };
   });
   ipcMain.handle('events:recent', (_e, limit?: number) => {
     registry.requireSession();

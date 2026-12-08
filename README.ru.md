@@ -18,7 +18,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-GPL--3.0-555?style=flat-square&labelColor=2F6FED" alt="GPL-3.0" />
-  <img src="https://img.shields.io/badge/version-0.6.2-555?style=flat-square&labelColor=0B57D0" alt="Version 0.6.2" />
+  <img src="https://img.shields.io/badge/version-0.6.3-555?style=flat-square&labelColor=0B57D0" alt="Version 0.6.3" />
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-555?style=flat-square&labelColor=0078D6&logo=windows&logoColor=white" alt="Windows 10/11" />
   <img src="https://img.shields.io/badge/Electron-31-555?style=flat-square&labelColor=47848F&logo=electron&logoColor=white" alt="Electron" />
   <img src="https://img.shields.io/badge/React-18-555?style=flat-square&labelColor=20232A&logo=react&logoColor=61DAFB" alt="React" />
@@ -48,7 +48,7 @@ Metrika — настольное приложение для Windows для уч
 | Единый источник правды | Один ПК — основной носитель данных приложения. |
 | Ориентация на сканер | Штрихкоды закрывают и идентификацию товара, и размещение в ячейке. |
 | Контроль доступа | Организации, роли и права с привязкой к складам. |
-| Расширяемость | Опциональные интеграции и автоматизация на том же хосте. |
+| Расширяемость | Опциональные интеграции, автоматизация и внешние обработки (`.mep`). |
 
 ### Границы
 
@@ -98,6 +98,14 @@ COM-сканеры подключаются через `serialport`. Режим 
 - Трекинг отправлений.
 - План пополнения по расходу за 90 дней, сроку поставки и страховому запасу.
 - Выгрузка плана в CSV.
+
+### Внешние обработки (`.mep`)
+
+Установка одного файла `.mep` в **Настройки → Дополнительные обработки**. Обработка открывает свою форму и обращается к каталогу только через безопасный bridge (чтение / proposal / применение с подтверждением). Формат: [`docs/plugins-mep.md`](docs/plugins-mep.md). Пример: [Chat Agent](https://github.com/krwg/chat-agent).
+
+### Внешние обработки (`.mep`)
+
+Установка одного файла `.mep` в **Настройки → Дополнительные обработки**. Обработка открывает свою форму и обращается к каталогу только через безопасный bridge (чтение / proposal / применение с подтверждением). Формат: [`docs/plugins-mep.md`](docs/plugins-mep.md). Пример: [Chat Agent](https://github.com/krwg/chat-agent).
 
 ### Отчёты и аналитика
 
