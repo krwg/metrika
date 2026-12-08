@@ -16,7 +16,7 @@ permissions:
 jobs:
   windows:
     name: Windows NSIS + GitHub Release
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 90
     steps:
       - name: Checkout
@@ -27,6 +27,14 @@ jobs:
         with:
           node-version: "22"
           cache: npm
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
