@@ -18,7 +18,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/license-GPL--3.0-555?style=flat-square&labelColor=2F6FED" alt="GPL-3.0" />
-  <img src="https://img.shields.io/badge/version-0.6.0-555?style=flat-square&labelColor=0B57D0" alt="Version 0.6.0" />
+  <img src="https://img.shields.io/badge/version-0.6.1-555?style=flat-square&labelColor=0B57D0" alt="Version 0.6.1" />
   <img src="https://img.shields.io/badge/platform-Windows%2010%2F11-555?style=flat-square&labelColor=0078D6&logo=windows&logoColor=white" alt="Windows 10/11" />
   <img src="https://img.shields.io/badge/Electron-31-555?style=flat-square&labelColor=47848F&logo=electron&logoColor=white" alt="Electron" />
   <img src="https://img.shields.io/badge/React-18-555?style=flat-square&labelColor=20232A&logo=react&logoColor=61DAFB" alt="React" />

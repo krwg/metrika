@@ -416,7 +416,7 @@ export function registerIpcHandlers(scanner: ScannerManager) {
       const packMultiple = data.pack_multiple === '' || data.pack_multiple == null ? null : Math.max(1, Number(data.pack_multiple) || 0);
       if (packageQty != null && (!Number.isFinite(packageQty) || packageQty < 1)) throw new Error('Кратность упаковки должна быть целым числом >= 1');
       if (weight != null && (!Number.isFinite(weight) || weight < 0)) throw new Error('Вес должен быть положительным числом');
-      const itemType = ['product', 'service', 'kit'].includes(String(data.item_type || ''))
+      const itemType = ['product', 'service', 'kit', 'pack', 'set'].includes(String(data.item_type || ''))
         ? String(data.item_type)
         : 'product';
       const trackLots = data.track_lots ? 1 : 0;
@@ -460,9 +460,10 @@ export function registerIpcHandlers(scanner: ScannerManager) {
       const packMultiple = data.pack_multiple === '' || data.pack_multiple == null ? null : Math.max(1, Number(data.pack_multiple) || 0);
       if (packageQty != null && (!Number.isFinite(packageQty) || packageQty < 1)) throw new Error('Кратность упаковки должна быть целым числом >= 1');
       if (weight != null && (!Number.isFinite(weight) || weight < 0)) throw new Error('Вес должен быть положительным числом');
-      const itemType = ['product', 'service', 'kit'].includes(String(data.item_type || ''))
-        ? String(data.item_type)
-        : (before.item_type || 'product');
+      const rawType = String(data.item_type || before.item_type || 'product');
+      const itemType = ['product', 'service', 'kit', 'pack', 'set'].includes(rawType)
+        ? rawType
+        : 'product';
       const trackLots = data.track_lots != null ? (data.track_lots ? 1 : 0) : (Number(before.track_lots) ? 1 : 0);
       const lotPolicy = ['fifo', 'fefo', 'none'].includes(String(data.lot_policy || ''))
         ? String(data.lot_policy)
@@ -600,24 +601,45 @@ export function registerIpcHandlers(scanner: ScannerManager) {
     requirePerm('items_delete');
     const db = getDb();
     try {
-      const existing = db.prepare('SELECT name FROM items WHERE id = ?').get(id) as any;
+      const existing = db.prepare('SELECT name, item_type FROM items WHERE id = ?').get(id) as any;
+      if (!existing) return { changes: 0 };
       const remove = db.transaction(() => {
-        db.prepare('DELETE FROM work_order_scans WHERE item_id = ?').run(id);
-        db.prepare('DELETE FROM project_reservations WHERE item_id = ?').run(id);
-        db.prepare('DELETE FROM project_items WHERE item_id = ?').run(id);
-        db.prepare('DELETE FROM inventory_counts WHERE item_id = ?').run(id);
-        db.prepare('DELETE FROM item_photos WHERE item_id = ?').run(id);
-        db.prepare('DELETE FROM item_barcodes WHERE item_id = ?').run(id);
-        db.prepare('DELETE FROM item_analogs WHERE item_id = ? OR analog_item_id = ?').run(id, id);
-        db.prepare('DELETE FROM item_characteristics WHERE item_id = ?').run(id);
-        db.prepare('DELETE FROM item_kit_components WHERE kit_item_id = ? OR component_item_id = ?').run(id, id);
-        db.prepare('DELETE FROM lots WHERE item_id = ?').run(id);
-        db.prepare('DELETE FROM transactions WHERE item_id = ?').run(id);
-        db.prepare('DELETE FROM inventory WHERE item_id = ?').run(id);
+        const del = (sql: string, ...params: any[]) => {
+          try { db.prepare(sql).run(...params); } catch {}
+        };
+        del('DELETE FROM work_order_scans WHERE item_id = ?', id);
+        del('DELETE FROM project_reservations WHERE item_id = ?', id);
+        del('DELETE FROM project_items WHERE item_id = ?', id);
+        del('DELETE FROM project_operations WHERE item_id = ?', id);
+        del('DELETE FROM inventory_counts WHERE item_id = ?', id);
+        del('DELETE FROM item_photos WHERE item_id = ?', id);
+        del('DELETE FROM item_barcodes WHERE item_id = ?', id);
+        del('DELETE FROM item_analogs WHERE item_id = ? OR analog_item_id = ?', id, id);
+        del('DELETE FROM item_characteristics WHERE item_id = ?', id);
+        del('DELETE FROM item_conditions WHERE item_id = ?', id);
+        del('DELETE FROM item_custom_values WHERE item_id = ?', id);
+        del('DELETE FROM item_purchase_prices WHERE item_id = ?', id);
+        del('DELETE FROM item_price_list WHERE item_id = ?', id);
+        del('DELETE FROM item_kit_components WHERE kit_item_id = ? OR component_item_id = ?', id, id);
+        del('DELETE FROM item_kit_alternatives WHERE kit_item_id = ? OR component_item_id = ? OR alt_item_id = ?', id, id, id);
+        del('DELETE FROM item_bom_versions WHERE kit_item_id = ?', id);
+        del('DELETE FROM item_tech_operations WHERE kit_item_id = ?', id);
+        del('DELETE FROM supplier_items WHERE item_id = ?', id);
+        del('DELETE FROM purchase_order_items WHERE item_id = ?', id);
+        del('DELETE FROM document_lines WHERE item_id = ?', id);
+        del('DELETE FROM serial_numbers WHERE item_id = ?', id);
+        del('DELETE FROM sales_order_lines WHERE item_id = ?', id);
+        del('DELETE FROM marketplace_order_lines WHERE item_id = ?', id);
+        del('DELETE FROM tsd_stock_counts WHERE item_id = ?', id);
+        del('UPDATE items SET parent_item_id = NULL WHERE parent_item_id = ?', id);
+        del('UPDATE projects SET result_item_id = NULL WHERE result_item_id = ?', id);
+        del('DELETE FROM lots WHERE item_id = ?', id);
+        del('DELETE FROM transactions WHERE item_id = ?', id);
+        del('DELETE FROM inventory WHERE item_id = ?', id);
         return db.prepare('DELETE FROM items WHERE id = ?').run(id).changes;
       });
       const changes = remove();
-      audit('item.delete', 'item', id, existing?.name || '');
+      audit('item.delete', 'item', id, `${existing?.name || ''}${existing?.item_type ? ` [${existing.item_type}]` : ''}`);
       return { changes };
     } catch (error) {
       throw mapDbError(error);
@@ -1520,7 +1542,14 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
       WHERE MAX(0, COALESCE((SELECT SUM(inv.quantity) FROM inventory inv WHERE inv.item_id = i.id), 0) - COALESCE((SELECT SUM(pr.quantity) FROM project_reservations pr JOIN projects p ON p.id = pr.project_id WHERE pr.item_id = i.id AND p.status IN ('reserved','picking','picked','assembly')), 0)) <= i.min_stock
       ORDER BY (i.min_stock - available) DESC, i.name LIMIT 6`).all().map((row: any) => ({ ...row, total_qty: row.available }));
     const categoryStock = db.prepare(`SELECT COALESCE(NULLIF(i.category, ''), 'Без категории') AS name, COUNT(DISTINCT i.id) AS item_count, COALESCE(SUM(inv.quantity), 0) AS total_units FROM items i LEFT JOIN inventory inv ON inv.item_id = i.id GROUP BY COALESCE(NULLIF(i.category, ''), 'Без категории') ORDER BY total_units DESC, name LIMIT 6`).all();
-    const recent = db.prepare(`SELECT t.id, t.type, t.quantity, t.timestamp, t.comment, i.name AS item_name, l.name AS location_name FROM transactions t LEFT JOIN items i ON i.id = t.item_id LEFT JOIN locations l ON l.id = t.location_id ORDER BY t.id DESC LIMIT 7`).all();
+    const recent = db.prepare(`SELECT t.id, t.type, t.quantity, t.timestamp, t.comment,
+      i.name AS item_name, i.barcode AS item_barcode, l.name AS location_name
+      FROM transactions t
+      LEFT JOIN items i ON i.id = t.item_id
+      LEFT JOIN locations l ON l.id = t.location_id
+      WHERE t.reversed_at IS NULL
+      ORDER BY COALESCE(t.id, t.rowid) DESC
+      LIMIT 8`).all();
     const movementTrend = db.prepare(`SELECT date(timestamp) AS day, SUM(CASE WHEN type = 'in' THEN quantity ELSE 0 END) AS received, SUM(CASE WHEN type = 'out' THEN quantity ELSE 0 END) AS issued FROM transactions WHERE reversed_at IS NULL AND timestamp >= datetime('now', '-13 days') GROUP BY date(timestamp) ORDER BY day`).all();
     return {
       ...summary,
@@ -2644,7 +2673,7 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
 
   ipcMain.handle('transactions:undoLast', () => {
     const db = getDb();
-    const transaction = db.prepare("SELECT * FROM transactions WHERE reversed_at IS NULL AND type IN ('in', 'out') ORDER BY id DESC LIMIT 1").get() as any;
+    const transaction = db.prepare("SELECT * FROM transactions WHERE reversed_at IS NULL AND type IN ('in', 'out') ORDER BY COALESCE(id, rowid) DESC LIMIT 1").get() as any;
     if (!transaction) throw new Error('Нет операции для отката');
     const delta = transaction.type === 'in' ? -transaction.quantity : transaction.quantity;
     const lotId = normalizeLotId(transaction.lot_id);

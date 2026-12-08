@@ -897,6 +897,7 @@ export function applyMigrations(db: Database.Database, hooks: MigrationHooks) {
         const info = db.prepare('PRAGMA table_info(transactions)').all() as any[];
         const names = info.map((c) => c.name);
         const defsNoPk = info.map((c) => {
+          if (c.name === 'id') return 'id INTEGER PRIMARY KEY AUTOINCREMENT';
           if (c.name === 'quantity') return 'quantity REAL NOT NULL DEFAULT 0';
           const typ = c.type || 'TEXT';
           const nn = c.notnull ? ' NOT NULL' : '';
@@ -2114,6 +2115,54 @@ export function applyMigrations(db: Database.Database, hooks: MigrationHooks) {
 
     try { hooks.onV70(); } catch (e) { console.error('[Metrika] v70 legacy move heal failed:', e); }
     db.prepare("INSERT INTO schema_meta (key, value) VALUES ('version', '70') ON CONFLICT(key) DO UPDATE SET value = excluded.value").run();
+  }
+
+  if (version < 71) {
+    const txInfo = db.prepare('PRAGMA table_info(transactions)').all() as Array<{ name: string; pk: number; type: string; notnull: number; dflt_value: any }>;
+    const idCol = txInfo.find((c) => c.name === 'id');
+    const needsPkHeal = !!idCol && Number(idCol.pk || 0) === 0;
+    if (needsPkHeal) {
+      db.pragma('foreign_keys = OFF');
+      db.exec('BEGIN');
+      try {
+        const maxId = Number((db.prepare('SELECT COALESCE(MAX(id), 0) AS m FROM transactions').get() as any)?.m || 0);
+        const nullRows = db.prepare('SELECT rowid FROM transactions WHERE id IS NULL ORDER BY rowid').all() as Array<{ rowid: number }>;
+        let nextId = maxId + 1;
+        const assign = db.prepare('UPDATE transactions SET id = ? WHERE rowid = ?');
+        for (const row of nullRows) {
+          assign.run(nextId++, row.rowid);
+        }
+
+        const defs = txInfo.map((c) => {
+          if (c.name === 'id') return 'id INTEGER PRIMARY KEY AUTOINCREMENT';
+          if (c.name === 'quantity') return 'quantity REAL NOT NULL DEFAULT 0';
+          const typ = c.type || 'TEXT';
+          const nn = c.notnull ? ' NOT NULL' : '';
+          const dflt = c.dflt_value != null ? ` DEFAULT ${c.dflt_value}` : '';
+          return `${c.name} ${typ}${nn}${dflt}`;
+        });
+        const names = txInfo.map((c) => c.name);
+        db.exec('DROP TABLE IF EXISTS transactions_v71');
+        db.exec(`CREATE TABLE transactions_v71 (${defs.join(', ')})`);
+        db.exec(`INSERT INTO transactions_v71 (${names.join(', ')}) SELECT ${names.join(', ')} FROM transactions`);
+        db.exec('DROP TABLE transactions');
+        db.exec('ALTER TABLE transactions_v71 RENAME TO transactions');
+        db.exec('COMMIT');
+      } catch (e) {
+        db.exec('ROLLBACK');
+        throw e;
+      } finally {
+        db.pragma('foreign_keys = ON');
+      }
+    }
+
+    db.prepare(`UPDATE items SET item_type = 'product'
+      WHERE item_type IS NULL OR TRIM(item_type) = ''
+         OR lower(trim(item_type)) NOT IN ('product', 'service', 'kit', 'pack', 'set')`).run();
+    db.prepare(`UPDATE items SET item_type = lower(trim(item_type))
+      WHERE item_type IS NOT NULL AND item_type != lower(trim(item_type))`).run();
+
+    db.prepare("INSERT INTO schema_meta (key, value) VALUES ('version', '71') ON CONFLICT(key) DO UPDATE SET value = excluded.value").run();
   }
 
   try {
