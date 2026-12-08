@@ -100,7 +100,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
         : undefined;
       return [makeTab(detachedPage, label, t)];
     }
-    return [makeTab('dashboard')];
+    return [makeTab('dashboard', undefined, t)];
   });
   const [activeTabId, setActiveTabId] = useState(String(detachedPage || 'dashboard'));
   const page = (tabs.find((tab) => tab.id === activeTabId)?.page || detachedPage || 'dashboard') as Page;
@@ -353,7 +353,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
   }, [splitPage]);
 
   const closeAllTabs = useCallback(() => {
-    const home = makeTab('dashboard');
+    const home = makeTab('dashboard', undefined, t);
     setTabs([home]);
     setActiveTabId(home.id);
     setSplitPage(null);
@@ -558,7 +558,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
         if (Array.isArray(savedTabs) && savedTabs.length) {
           const nextTabs = savedTabs
             .filter((page) => (PAGE_TITLES[page] || isCustomFormPage(page)) && canOpenPage(session, page))
-            .map((page) => makeTab(page));
+            .map((page) => makeTab(page, undefined, t));
           if (nextTabs.length) {
             setTabs(nextTabs);
             const activeCandidate = (PAGE_TITLES[activeRaw as Page] || isCustomFormPage(String(activeRaw)))
@@ -567,7 +567,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
               : nextTabs[0].id;
             setActiveTabId(String(activeCandidate));
           } else {
-            setTabs([makeTab('dashboard')]);
+            setTabs([makeTab('dashboard', undefined, t)]);
             setActiveTabId('dashboard');
           }
         }
@@ -716,7 +716,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
   async function logoutToLauncher() {
     try { await (window as any).api.closeSession(); } catch {  }
     setSession(null);
-    setTabs([makeTab('dashboard')]);
+    setTabs([makeTab('dashboard', undefined, t)]);
     setActiveTabId('dashboard');
     setFavorites([]);
     setRecent(['dashboard']);
@@ -741,7 +741,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
           setSession(next);
           notifyCurrencyChanged();
           const start = opts?.startPage && opts.startPage !== 'dashboard' ? opts.startPage : 'dashboard';
-          setTabs([makeTab(start)]);
+          setTabs([makeTab(start, undefined, t)]);
           setActiveTabId(start);
           setFavorites([]);
           setRecent([start]);

@@ -12,12 +12,16 @@ import { openMepUiWindow } from './pluginWindow';
 export type PluginUiContribution = {
   id: string;
   title: string;
+  /** Optional localized titles, e.g. `{ "ru": "Чат - Агент", "en": "Chat-Agent" }`. */
+  title_i18n?: Record<string, string>;
   entry: string;
 };
 
 export type PluginManifest = {
   id: string;
   name: string;
+  /** Optional localized product name for nav / settings. */
+  name_i18n?: Record<string, string>;
   version?: string;
   description?: string;
   author?: string;
@@ -34,6 +38,28 @@ export type PluginManifest = {
     placement?: string[];
   };
 };
+
+function hostLocale(): 'ru' | 'en' {
+  try {
+    const db = getDb();
+    const raw = String(
+      (db.prepare('SELECT value FROM schema_meta WHERE key = ?').get('setting:ui.locale') as any)?.value
+      ?? (db.prepare('SELECT value FROM schema_meta WHERE key = ?').get('setting:locale') as any)?.value
+      ?? 'ru',
+    );
+    return raw.toLowerCase().startsWith('en') ? 'en' : 'ru';
+  } catch {
+    return 'ru';
+  }
+}
+
+function pickI18n(map: Record<string, string> | undefined, fallback: string, locale = hostLocale()) {
+  if (map && typeof map === 'object') {
+    const hit = map[locale] || map.en || map.ru;
+    if (hit != null && String(hit).trim()) return String(hit).trim();
+  }
+  return fallback;
+}
 
 export type LoadedPlugin = {
   manifest: PluginManifest;
@@ -120,11 +146,13 @@ function normalizeManifest(raw: any): PluginManifest {
   const id = sanitizePluginId(raw.id);
   const name = String(raw.name || '').trim();
   if (!name) throw new Error('В plugin.json нет name');
+  const nameI18n = normalizeI18nMap(raw.name_i18n || raw.nameI18n);
   const ui = Array.isArray(raw.contributes?.ui)
     ? raw.contributes.ui
       .map((u: any) => ({
         id: String(u?.id || 'main').trim() || 'main',
         title: String(u?.title || name).trim() || name,
+        title_i18n: normalizeI18nMap(u?.title_i18n || u?.titleI18n),
         entry: String(u?.entry || 'ui/index.html').replace(/\\/g, '/'),
       }))
       .filter((u: PluginUiContribution) => u.entry && !u.entry.includes('..'))
@@ -133,6 +161,7 @@ function normalizeManifest(raw: any): PluginManifest {
   return {
     id,
     name,
+    name_i18n: nameI18n,
     version: raw.version ? String(raw.version) : undefined,
     description: raw.description ? String(raw.description) : undefined,
     author: raw.author ? String(raw.author) : undefined,
@@ -158,6 +187,17 @@ function normalizeRepository(raw: unknown): string {
     return String((raw as any).url || '').trim();
   }
   return '';
+}
+
+function normalizeI18nMap(raw: unknown): Record<string, string> | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const key = String(k || '').trim().toLowerCase();
+    const val = String(v ?? '').trim();
+    if (key && val) out[key] = val;
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 export function parseGithubRepo(repository?: string): { owner: string; repo: string; url: string } | null {
@@ -227,16 +267,22 @@ export function listPluginCommands() {
 }
 
 export function listPluginUiEntries() {
+  const locale = hostLocale();
   return loaded
     .filter((p) => p.enabled && p.hasUi)
-    .flatMap((p) => (p.manifest.contributes?.ui || []).map((u) => ({
-      plugin_id: p.manifest.id,
-      plugin_name: p.manifest.name,
-      ui_id: u.id,
-      title: u.title,
-      placement: p.manifest.contributes?.placement || [],
-      permissions: p.manifest.permissions || [],
-    })));
+    .flatMap((p) => (p.manifest.contributes?.ui || []).map((u) => {
+      const fallbackTitle = u.title || p.manifest.name;
+      return {
+        plugin_id: p.manifest.id,
+        plugin_name: pickI18n(p.manifest.name_i18n, p.manifest.name, locale),
+        plugin_name_i18n: p.manifest.name_i18n || null,
+        ui_id: u.id,
+        title: pickI18n(u.title_i18n || p.manifest.name_i18n, fallbackTitle, locale),
+        title_i18n: u.title_i18n || p.manifest.name_i18n || null,
+        placement: p.manifest.contributes?.placement || [],
+        permissions: p.manifest.permissions || [],
+      };
+    }));
 }
 
 export function getLoadedPlugin(pluginId: string) {
@@ -465,10 +511,11 @@ export function getPluginUiEntry(pluginId: string, uiId?: string) {
   const preloadPath = path.join(__dirname, 'pluginPreload.js');
   const base = pathToFileURL(entryHtml).href;
   const hash = `plugin=${encodeURIComponent(plugin.manifest.id)}&ui=${encodeURIComponent(ui.id)}&presentation=tab`;
+  const locale = hostLocale();
   return {
     plugin_id: plugin.manifest.id,
     ui_id: ui.id,
-    title: ui.title || plugin.manifest.name,
+    title: pickI18n(ui.title_i18n, ui.title || plugin.manifest.name, locale),
     entry: ui.entry,
     fileUrl: `${base}#${hash}`,
     preloadPath,
@@ -479,7 +526,8 @@ export function openPluginUi(pluginId: string, uiId?: string) {
   registry.requireSession();
   const { plugin, ui, entryHtml } = resolvePluginUi(pluginId, uiId);
   const ver = plugin.manifest.version ? ` ${plugin.manifest.version}` : '';
-  const baseTitle = ui.title || plugin.manifest.name || pluginId;
+  const locale = hostLocale();
+  const baseTitle = pickI18n(ui.title_i18n, ui.title || plugin.manifest.name || pluginId, locale);
   return openMepUiWindow({
     pluginId: plugin.manifest.id,
     uiId: ui.id,

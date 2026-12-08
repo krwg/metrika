@@ -12,11 +12,12 @@ type PluginRow = {
   manifest: {
     id: string;
     name: string;
+    name_i18n?: Record<string, string>;
     version?: string;
     description?: string;
     author?: string;
     repository?: string;
-    contributes?: { ui?: Array<{ id: string; title: string }>; placement?: string[] };
+    contributes?: { ui?: Array<{ id: string; title: string; title_i18n?: Record<string, string> }>; placement?: string[] };
   };
 };
 
@@ -34,6 +35,7 @@ export default function SettingsPluginsSection(props: {
 }) {
   const { tr, locale } = useI18n();
   const { onNotice } = props;
+  const pluginLabel = (p: PluginRow) => (p.manifest.name_i18n && p.manifest.name_i18n[locale]) || p.manifest.name;
   const [rows, setRows] = useState<PluginRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [busyId, setBusyId] = useState('');
@@ -202,7 +204,7 @@ export default function SettingsPluginsSection(props: {
               return (
                 <tr key={p.manifest.id}>
                   <td>
-                    <div>{p.manifest.name}</div>
+                    <div>{pluginLabel(p)}</div>
                     {p.manifest.description && (
                       <div className="muted" style={{ fontSize: 12 }}>{p.manifest.description}</div>
                     )}

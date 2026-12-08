@@ -1,6 +1,6 @@
 {
   "name": "metrika",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "description": "Metrika — warehouse inventory for Windows",
   "homepage": "https://github.com/krwg/metrika",
   "main": "dist/main/main.js",

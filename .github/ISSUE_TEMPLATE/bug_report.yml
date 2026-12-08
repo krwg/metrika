@@ -12,8 +12,8 @@ body:
     id: version
     attributes:
       label: Metrika version
-      description: From About / installer (e.g. 0.6.3 or main commit).
-      placeholder: 0.6.3
+      description: From About / installer (e.g. 0.6.4 or main commit).
+      placeholder: 0.6.4
     validations:
       required: true
   - type: input

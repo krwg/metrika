@@ -63,7 +63,7 @@ The engine is on by default (`core.engine=rust`). If the addon is unavailable, M
 
 ### External processings (`.mep`)
 
-Install a single `.mep` file under **Settings → Additional processings**. Each processing opens its own form (window or docked tab) and reaches the catalog only through `window.mepHost`: read, validate a proposal, apply after explicit confirmation. No raw SQL; prices and photos are not on the allowlist.
+Install a single `.mep` file under **Settings → Additional processings**. Metrika ships with no processings preinstalled. Each processing opens its own form (window or docked tab) and reaches the catalog only through `window.mepHost`: read, validate a proposal, apply after explicit confirmation. No raw SQL. Prices may be proposed on the allowlist; item photo binaries stay in the Metrika UI (processings see metadata only).
 
 If `plugin.json` declares `repository` (a GitHub URL or `owner/repo`), the same screen can open the processing's **README** in a floating markdown window, check GitHub Releases for a newer `.mep`, and download it into the current organization store.
 

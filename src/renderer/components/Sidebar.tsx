@@ -102,8 +102,17 @@ const NAV_GROUPS: NavGroup[] = [
 
 const NAV_FLAT: NavItem[] = NAV_GROUPS.flatMap((g) => g.items);
 
+function resolveMepTitle(u: any, locale: string) {
+  const map = u?.title_i18n || u?.plugin_name_i18n;
+  if (map && typeof map === 'object') {
+    const hit = map[locale] || map.en || map.ru;
+    if (hit) return String(hit);
+  }
+  return u?.title || u?.plugin_name || 'MEP';
+}
+
 export default function Sidebar({ page, onChange, open = true, onClose, collapsed = false, session }: Props) {
-  const { t, tr } = useI18n();
+  const { t, tr, locale } = useI18n();
   const [navOrder, setNavOrder] = useState<string[]>(NAV_FLAT.map((x) => x.id));
   const [navHidden, setNavHidden] = useState<string[]>([]);
   const [customLabels, setCustomLabels] = useState<Record<string, string>>({});
@@ -140,7 +149,7 @@ export default function Sidebar({ page, onChange, open = true, onClose, collapse
         if (cancelled) return;
         setMepItems((ui || []).map((u: any) => ({
           id: `mep_${u.plugin_id}_${u.ui_id}`,
-          label: u.title || u.plugin_name,
+          label: resolveMepTitle(u, locale),
           mep: { pluginId: String(u.plugin_id), uiId: String(u.ui_id) },
         })));
       } catch {
@@ -154,7 +163,7 @@ export default function Sidebar({ page, onChange, open = true, onClose, collapse
           if (cancelled) return;
           setMepItems((ui || []).map((u: any) => ({
             id: `mep_${u.plugin_id}_${u.ui_id}`,
-            label: u.title || u.plugin_name,
+            label: resolveMepTitle(u, locale),
             mep: { pluginId: String(u.plugin_id), uiId: String(u.ui_id) },
           })));
         } catch { /* ignore */ }
@@ -165,7 +174,7 @@ export default function Sidebar({ page, onChange, open = true, onClose, collapse
       cancelled = true;
       window.removeEventListener('metrika:plugins-changed', onPluginsChanged);
     };
-  }, [session?.organization?.id]);
+  }, [session?.organization?.id, locale]);
 
   const groups = useMemo(() => {
     const byId = new Map<string, NavItem>();
@@ -278,15 +287,21 @@ export default function Sidebar({ page, onChange, open = true, onClose, collapse
           {groups.map((group) => {
             const active = group.items.some((it) => it.id === page);
             const isOpen = openGroupId === group.id;
+            const short =
+              group.id === 'processings' ? tr('Обработки', 'Processings')
+                : group.id === 'system' ? tr('Система', 'System')
+                : group.id === 'forms' ? tr('Формы', 'Forms')
+                : group.label;
+            const label = collapsed ? short : group.label;
             return (
               <button
                 key={group.id}
                 type="button"
                 className={`nav-section-btn ${isOpen ? 'is-open' : ''} ${active ? 'has-active' : ''}`}
-                title={collapsed ? group.label : undefined}
+                title={group.label}
                 onClick={() => openSection(group.id)}
               >
-                <span>{group.label}</span>
+                <span>{label}</span>
                 {(group.items.length > 1 || group.id === 'processings') && !collapsed && (
                   <span className="nav-section-chevron" aria-hidden>{isOpen ? '▾' : '▸'}</span>
                 )}

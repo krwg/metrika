@@ -120,9 +120,11 @@ Weekly quality summary before planning meetings. Zero issue count does not cance
     body: `
 ## Settings layout
 
-Settings are grouped: interface, print and labels, COM scanner, backup, document series, automation, integrations. Most values live in the organization database and apply to all users after save.
+Settings are grouped: interface, print and labels, COM scanner, backup, document series, automation, integrations, additional processings. Most values live in the organization database and apply to all users after save.
 
 Access needs settings right. Administrator edits all; user without the flag sees only workspace screens.
+
+**Additional processings** installs external \`.mep\` packages into the current organization store. Details are in “Additional processings (.mep)”. Metrika ships with no processings preinstalled.
 
 ## Scanner and print
 
@@ -144,7 +146,52 @@ Settings that reset: check restore from old backup or two Metrika instances on o
 
 ## Related articles
 
-Backup schedule, theme and language, and document series have separate admin articles. Receiving and stocktake procedures do not need settings but depend on a correct scanner port.
+Backup schedule, theme and language, document series, and additional processings have separate admin articles. Receiving and stocktake procedures do not need settings but depend on a correct scanner port.
+`,
+  },
+  {
+    id: 'admin-processings',
+    thesis: 'Processings .mep',
+    title: 'Additional processings (.mep)',
+    section: 'admin',
+    roles: ['admin'],
+    tip: 'Metrika ships with no processings preinstalled. A package appears in the sidebar only after you install it for this organization.',
+    body: `
+## What it is
+
+An external processing is a single \`.mep\` file: its own HTML form and a narrow warehouse bridge from the host. The form does not get raw SQL and cannot mutate the database directly. Installing a processing does not change Metrika’s executables.
+
+Typical flow: an administrator installs the package for the organization; an operator opens the form from the sidebar (tab or separate window). Theme and language follow Metrika settings.
+
+## Install and remove
+
+Path: **Settings → Additional processings → Add from file…**. Choose a \`.mep\` file (or a compatible ZIP with \`plugin.json\`). The package unpacks into the current organization’s processing store.
+
+Double-clicking a \`.mep\` in Explorer also starts install in Metrika when the file association is registered. If no session is open yet, install continues after you enter the organization.
+
+Remove deletes the package from the organization store. Form data kept only in that processing’s settings keys usually goes with it — take a DB backup before swapping versions if you need a rollback.
+
+## Catalog writes
+
+When a processing proposes item, category, or stock changes, Metrika follows one path: validate the proposal → explicit operator confirmation → apply. There are no silent catalog writes. Allowed fields are the host allowlist; arbitrary SQL is refused. Binary item photos are still uploaded only in the Metrika UI; a processing may see metadata only.
+
+## README and updates
+
+If the processing manifest declares \`repository\` (GitHub), the processings list offers:
+
+- **README** — default-branch text (Russian or English from Metrika locale);
+- **Check** — compare the installed version to the latest release that ships a \`.mep\` asset;
+- **Download** — replace the package in the organization store the same way as a manual install.
+
+There is no silent auto-update: the administrator chooses.
+
+## Navigation
+
+The **Additional processings** sidebar group appears once at least one processing is installed. Entries open the form as a workspace tab; the form toolbar can detach a separate window.
+
+## Related articles
+
+Install rights and settings layout are covered in “Application settings”. Back up before bulk processing changes — see the backup article.
 `,
   },
   {

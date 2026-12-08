@@ -33,16 +33,16 @@ host.js         # optional; no database access
 
 ```json
 {
-  "id": "chat-agent",
-  "name": "Chat Agent",
+  "id": "example-processing",
+  "name": "Example processing",
   "version": "0.1.0",
   "description": "…",
-  "author": "krwg",
-  "repository": "https://github.com/krwg/chat-agent",
-  "minAppVersion": "0.6.3",
+  "author": "example",
+  "repository": "https://github.com/example/example-processing",
+  "minAppVersion": "0.6.4",
   "permissions": ["catalog.read", "catalog.propose", "net.fetch"],
   "contributes": {
-    "ui": [{ "id": "main", "title": "Chat Agent", "entry": "ui/index.html" }],
+    "ui": [{ "id": "main", "title": "Example", "entry": "ui/index.html" }],
     "placement": ["catalog", "system"]
   }
 }
@@ -77,7 +77,7 @@ There is no silent auto-update. The operator chooses **Check**, then **Download*
 |--------|------|
 | `catalog.listItems(query?)` | Read items (requires session and view rights). |
 | `catalog.searchItems(query?)` | Search items by text / category (slim rows for tool calling). |
-| `catalog.getItem(id)` | Read one item (stock by location, barcodes, custom fields; no prices). |
+| `catalog.getItem(id)` | Read one item (stock by location, barcodes, custom fields, prices, photo metadata). |
 | `catalog.listCategories()` | Read categories. |
 | `catalog.listLocations()` | Read storage bins. |
 | `catalog.listLowStock(limit?)` | Items at or below `min_stock`. |
@@ -101,14 +101,18 @@ There is no silent auto-update. The operator chooses **Check**, then **Download*
 
 ## Proposal allowlist
 
-**Item fields allowed:** `name`, `sku`, `category`, `description`, `print_name`, `manufacturer`, `origin`, `supplier_sku`, `unit_symbol`, `min_stock`, `barcodes`, `custom_fields`.
+**Item fields allowed:** `name`, `sku`, `category`, `description`, `print_name`, `manufacturer`, `origin`, `supplier_sku`, `unit_symbol`, `min_stock`, `barcodes`, `custom_fields`, `sale_price`, `cost_price`.
 
 **Category operations:** create and rename by name. These still require confirmation and the `categories_edit` right.
 
 **Stock:** moves of quantity between locations. Optional `stock_ops` (`receive` / `adjust`) require a second confirmation flag (`confirmedStockWrites`).
 
-**Not allowed:** `sale_price`, `cost_price`, photos, arbitrary SQL.
+**Photos:** read-only metadata on `getItem` (`photos`, `photo_count`, `has_photo`). Binary upload/delete stays in the Metrika UI.
+
+**Not allowed:** arbitrary SQL.
 
 ## Legacy folder plugins
 
 Directories with `plugin.json` and an optional `main.js` that receives `getDb` remain loadable for compatibility. New processings must ship as `.mep` and must not rely on `getDb`.
+
+Metrika ships with no processings preinstalled. Operators add `.mep` packages per organization under **Settings → Additional processings**.

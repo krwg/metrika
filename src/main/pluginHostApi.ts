@@ -19,6 +19,8 @@ const ITEM_ALLOW = new Set([
   'min_stock',
   'barcodes',
   'custom_fields',
+  'sale_price',
+  'cost_price',
 ]);
 
 export type CatalogProposal = {
@@ -121,14 +123,23 @@ export function catalogGetItem(id: number) {
     ORDER BY l.name COLLATE NOCASE
   `).all(Number(id));
   const custom = listItemCustomValues(Number(id));
+  const photos = db.prepare(`
+    SELECT id, file_path FROM item_photos WHERE item_id = ? ORDER BY id DESC
+  `).all(Number(id)).map((p: any) => ({
+    id: p.id,
+    has_file: Boolean(p.file_path),
+    file_name: p.file_path ? String(p.file_path).split(/[/\\]/).pop() : null,
+  }));
   return {
     ...row,
     barcodes: barcodesForItem(Number(id)),
     locations,
     custom_fields: custom,
-    // Never expose sale/cost to models via default get — strip sensitive write targets from accidental dumps
-    sale_price: undefined,
-    cost_price: undefined,
+    sale_price: row.sale_price != null ? Number(row.sale_price) : null,
+    cost_price: row.cost_price != null ? Number(row.cost_price) : null,
+    photos,
+    photo_count: photos.length,
+    has_photo: photos.some((p: any) => p.has_file),
   };
 }
 
@@ -158,6 +169,9 @@ export function catalogSearchItems(query?: any) {
     on_hand: it.on_hand,
     places_label: it.places_label,
     description: it.description,
+    sale_price: it.sale_price != null ? Number(it.sale_price) : null,
+    cost_price: it.cost_price != null ? Number(it.cost_price) : null,
+    has_photo: Boolean(it.has_photo || it.photo_url),
   }));
 }
 
@@ -318,6 +332,16 @@ function sanitizeItemPatch(patch: Record<string, unknown>) {
       else out.min_stock = Math.floor(n);
       continue;
     }
+    if (k === 'sale_price' || k === 'cost_price') {
+      if (v == null || v === '') {
+        out[k] = null;
+        continue;
+      }
+      const n = Number(v);
+      if (!Number.isFinite(n) || n < 0) rejected.push(k);
+      else out[k] = Math.round(n * 100) / 100;
+      continue;
+    }
     if (v == null) {
       out[k] = null;
       continue;
@@ -354,7 +378,7 @@ export function validateProposal(proposal: CatalogProposal) {
       continue;
     }
     const before = db.prepare(`
-      SELECT id, name, sku, category, description, print_name, manufacturer, origin, supplier_sku, unit_id, min_stock, barcode
+      SELECT id, name, sku, category, description, print_name, manufacturer, origin, supplier_sku, unit_id, min_stock, barcode, sale_price, cost_price
       FROM items WHERE id = ?
     `).get(id) as any;
     if (!before) {
@@ -362,6 +386,7 @@ export function validateProposal(proposal: CatalogProposal) {
       continue;
     }
     before.barcodes = barcodesForItem(id);
+    before.photo_count = Number((db.prepare('SELECT COUNT(*) AS c FROM item_photos WHERE item_id = ?').get(id) as any)?.c || 0);
     if (op === 'delete') {
       preview.items.push({ op, id, before });
       continue;
@@ -525,10 +550,12 @@ export function applyProposal(
         const supplierSku = p.supplier_sku != null ? (String(p.supplier_sku || '').trim() || null) : null;
         const unitId = p.unit_symbol != null ? ensureUnitId(db, String(p.unit_symbol)) : null;
         const minStock = p.min_stock != null ? Number(p.min_stock) || 0 : 0;
+        const salePrice = p.sale_price !== undefined ? (p.sale_price == null ? null : Number(p.sale_price)) : null;
+        const costPrice = p.cost_price !== undefined ? (p.cost_price == null ? null : Number(p.cost_price)) : null;
         const r = db.prepare(`
-          INSERT INTO items (name, sku, category, description, print_name, manufacturer, origin, supplier_sku, unit_id, min_stock)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(name, sku, category, description, printName, manufacturer, origin, supplierSku, unitId, minStock);
+          INSERT INTO items (name, sku, category, description, print_name, manufacturer, origin, supplier_sku, unit_id, min_stock, sale_price, cost_price)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(name, sku, category, description, printName, manufacturer, origin, supplierSku, unitId, minStock, salePrice, costPrice);
         const newId = Number(r.lastInsertRowid);
         if (Array.isArray(p.barcodes)) syncItemBarcodes(newId, p.barcodes as string[]);
         if (p.custom_fields && typeof p.custom_fields === 'object') {
@@ -573,12 +600,19 @@ export function applyProposal(
         unitId = ensureUnitId(db, p.unit_symbol == null ? null : String(p.unit_symbol)) ?? before.unit_id;
       }
       const minStock = p.min_stock !== undefined ? Number(p.min_stock) || 0 : before.min_stock;
+      const salePrice = p.sale_price !== undefined
+        ? (p.sale_price == null ? null : Number(p.sale_price))
+        : before.sale_price;
+      const costPrice = p.cost_price !== undefined
+        ? (p.cost_price == null ? null : Number(p.cost_price))
+        : before.cost_price;
       db.prepare(`
         UPDATE items SET
           name = ?, sku = ?, category = ?, description = ?, print_name = ?,
-          manufacturer = ?, origin = ?, supplier_sku = ?, unit_id = ?, min_stock = ?
+          manufacturer = ?, origin = ?, supplier_sku = ?, unit_id = ?, min_stock = ?,
+          sale_price = ?, cost_price = ?
         WHERE id = ?
-      `).run(name, sku, category, description, printName, manufacturer, origin, supplierSku, unitId, minStock, row.id);
+      `).run(name, sku, category, description, printName, manufacturer, origin, supplierSku, unitId, minStock, salePrice, costPrice, row.id);
       if (Array.isArray(p.barcodes)) syncItemBarcodes(Number(row.id), p.barcodes as string[]);
       if (p.custom_fields && typeof p.custom_fields === 'object') {
         saveItemCustomValues(Number(row.id), p.custom_fields as any);
@@ -753,7 +787,7 @@ export function getThemeTokens() {
   return {
     theme,
     resolved,
-    locale: readMeta('setting:locale', 'ru') || 'ru',
+    locale: readMeta('setting:ui.locale', readMeta('setting:locale', 'ru') || 'ru') || 'ru',
     tokens: THEME_TOKENS[resolved] || THEME_TOKENS.dark,
   };
 }
@@ -781,7 +815,7 @@ export function setHostTheme(theme: string) {
 
 export function getHostLocale() {
   requireSession();
-  const locale = String(readMeta('setting:locale', 'ru') || 'ru');
+  const locale = String(readMeta('setting:ui.locale', readMeta('setting:locale', 'ru') || 'ru') || 'ru');
   return locale === 'en' ? 'en' : 'ru';
 }
 
@@ -789,6 +823,7 @@ export function setHostLocale(locale: string) {
   requireSession();
   const next = String(locale || '').toLowerCase() === 'en' ? 'en' : 'ru';
   writeMeta('setting:locale', next);
+  writeMeta('setting:ui.locale', next);
   broadcastSetting('locale', next);
   return { locale: next };
 }

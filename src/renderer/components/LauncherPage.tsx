@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
 import { askConfirm, askPrompt } from '../confirm';
+import { ipcErrorMessage } from '../ipcError';
 
 type Org = any;
 type User = any;
@@ -118,7 +119,7 @@ export default function LauncherPage({ onOpened }: Props) {
         setStage('orgs');
       }
     } catch (e: any) {
-      setError(e?.message || tr('Не удалось сохранить организацию', 'Could not save organization'));
+      setError(ipcErrorMessage(e, tr('Не удалось сохранить организацию', 'Could not save organization')));
     } finally {
       setBusy(false);
     }
@@ -134,7 +135,7 @@ export default function LauncherPage({ onOpened }: Props) {
       await load();
       setStage('orgs');
     } catch (e: any) {
-      setError(e?.message || tr('Не удалось удалить', 'Could not delete'));
+      setError(ipcErrorMessage(e, tr('Не удалось удалить', 'Could not delete')));
     } finally {
       setBusy(false);
     }
@@ -160,7 +161,7 @@ export default function LauncherPage({ onOpened }: Props) {
       const session = await (window as any).api.openSession(orgId, userId, password);
       onOpened(session);
     } catch (e: any) {
-      setError(e?.message || tr('Не удалось открыть организацию', 'Could not open organization'));
+      setError(ipcErrorMessage(e, tr('Не удалось открыть организацию', 'Could not open organization')));
     } finally {
       setBusy(false);
     }
