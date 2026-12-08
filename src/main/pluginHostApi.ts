@@ -449,7 +449,12 @@ function normalizeHostTheme(raw: string | null | undefined) {
 function resolveHostTheme(theme: string) {
   const id = normalizeHostTheme(theme);
   if (id !== 'auto') return id;
-  return 'dark';
+  try {
+    const { nativeTheme } = require('electron') as typeof import('electron');
+    return nativeTheme.shouldUseDarkColors ? 'dark' : 'light';
+  } catch {
+    return 'dark';
+  }
 }
 
 function broadcastSetting(key: string, value: string) {
