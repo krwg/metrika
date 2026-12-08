@@ -6,9 +6,9 @@ Metrika is a desktop warehouse application for Windows. The primary assets are t
 
 | Version | Supported |
 | --- | --- |
-| 0.5.x (Home) | Yes — current public line |
-| `main` / milestone **0.6** | Yes — active development |
-| Older builds | Best-effort only; please reproduce on 0.5.x or `main` when possible |
+| 0.6.x | Yes — current public line |
+| `main` | Yes — active development |
+| Older builds | Best-effort only; please reproduce on 0.6.x or `main` when possible |
 
 ## Threat model (summary)
 

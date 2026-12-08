@@ -32,8 +32,6 @@ npm run dev
 3. Run the self-tests for the contour you touched:
 
    ```powershell
-   npm run test:crm
-   npm run test:miapi
    npm run test:tsd
    npm run test:stock
    npm run test:sql-guard

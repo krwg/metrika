@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Metrika Home does not work as expected
+description: Something in Metrika does not work as expected
 title: "[Bug]: "
 labels: ["bug"]
 body:
@@ -12,8 +12,8 @@ body:
     id: version
     attributes:
       label: Metrika version
-      description: From package.json / About / installer (e.g. 0.5.0 or main commit).
-      placeholder: 0.5.0
+      description: From About / installer (e.g. 0.6.3 or main commit).
+      placeholder: 0.6.3
     validations:
       required: true
   - type: input
@@ -56,7 +56,8 @@ body:
         - Scanner / devices
         - UI / workspace
         - Organizations / ACL
-        - MIAPI / integrations
+        - External processings (.mep)
+        - Automation / integrations
         - Installer / packaging
         - Docs
         - Other

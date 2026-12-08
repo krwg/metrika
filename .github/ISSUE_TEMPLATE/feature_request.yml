@@ -28,7 +28,7 @@ body:
       options:
         - Core warehouse (catalog, bins, scanner, stocktake)
         - Analytics / replenishment / print
-        - Local integrations (MIAPI, automation)
+        - Local integrations / automation / .mep
         - Architecture / tests / docs
         - Unsure
     validations:
