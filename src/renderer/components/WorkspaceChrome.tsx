@@ -68,6 +68,7 @@ type Props = {
   onCloseToRight?: (tabId: string) => void;
   onCloseToLeft?: (tabId: string) => void;
   onDetachTab?: (tabId: string) => void;
+  onReorderTabs?: (fromId: string, toId: string) => void;
   onOpenPage: (page: Page) => void;
   favorites: Page[];
   recent: Page[];
@@ -94,6 +95,7 @@ export default function WorkspaceChrome({
   onCloseToRight,
   onCloseToLeft,
   onDetachTab,
+  onReorderTabs,
   onOpenPage,
   favorites,
   recent,
@@ -114,6 +116,8 @@ export default function WorkspaceChrome({
   const windowsVersion = useSyncExternalStore(subscribeWindows, getWindowsVersion, getWindowsVersion);
   const windowTabs = useMemo(() => listWindows(), [windowsVersion]);
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const tabsStripRef = useRef<HTMLDivElement | null>(null);
+  const dragTabIdRef = useRef<string | null>(null);
   const active = tabs.find((tab) => tab.id === activeTabId);
   const isRu = locale !== 'en';
 
@@ -266,6 +270,7 @@ export default function WorkspaceChrome({
     <div className="workspace-chrome" ref={rootRef}>
       <div
         className="workspace-tabs"
+        ref={tabsStripRef}
         role="tablist"
         aria-label={isRu ? 'Открытые разделы и окна' : 'Open sections'}
         onContextMenu={(event) => {
@@ -273,13 +278,37 @@ export default function WorkspaceChrome({
           event.preventDefault();
           setCtx({ x: event.clientX, y: event.clientY, kind: 'strip' });
         }}
+        onDragOver={(event) => {
+          if ([...event.dataTransfer.types].includes('application/x-metrika-dock-mep')
+            || [...event.dataTransfer.types].includes('application/x-metrika-tab')) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+          }
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          const mepRaw = event.dataTransfer.getData('application/x-metrika-dock-mep');
+          if (mepRaw) {
+            const [pluginId, uiId] = mepRaw.split('\t');
+            if (pluginId) onOpenPage(`mep_${pluginId}_${uiId || 'main'}` as Page);
+            return;
+          }
+          const fromId = event.dataTransfer.getData('application/x-metrika-tab') || dragTabIdRef.current;
+          const target = (event.target as HTMLElement).closest('.workspace-tab') as HTMLElement | null;
+          const toId = target?.dataset.tabId;
+          if (fromId && toId && fromId !== toId) onReorderTabs?.(fromId, toId);
+          dragTabIdRef.current = null;
+        }}
       >
         {tabs.map((tab) => (
           <div
             key={tab.id}
+            data-tab-id={tab.id}
             className={`workspace-tab ${tab.id === activeTabId ? 'active' : ''}${splitPage === tab.page ? ' is-split-side' : ''}`}
             role="tab"
             aria-selected={tab.id === activeTabId}
+            draggable={!detached}
+            title={isRu ? 'Перетащите: порядок или в окно' : 'Drag to reorder or detach'}
             onClick={() => onActivate(tab.id)}
             onContextMenu={(event) => {
               event.preventDefault();
@@ -291,6 +320,25 @@ export default function WorkspaceChrome({
                 event.preventDefault();
                 onClose(tab.id);
               }
+            }}
+            onDragStart={(event) => {
+              if (detached) return;
+              dragTabIdRef.current = tab.id;
+              event.dataTransfer.setData('application/x-metrika-tab', tab.id);
+              event.dataTransfer.setData('text/plain', String(tab.page));
+              event.dataTransfer.effectAllowed = 'move';
+            }}
+            onDragEnd={(event) => {
+              const id = dragTabIdRef.current;
+              dragTabIdRef.current = null;
+              if (!id || detached || !onDetachTab) return;
+              const strip = tabsStripRef.current?.getBoundingClientRect();
+              if (!strip) return;
+              const outside = event.clientY > strip.bottom + 28
+                || event.clientY < strip.top - 40
+                || event.clientX < strip.left - 40
+                || event.clientX > strip.right + 40;
+              if (outside) onDetachTab(id);
             }}
           >
             <span className="workspace-tab-title">{pageTitle(tab.page, t)}</span>

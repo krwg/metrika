@@ -50,6 +50,17 @@ export default function PluginUiPage({ pluginId, uiId, title, onNotice, onOpenWi
     return p.startsWith('file:') ? p : `file://${p}`;
   }, [entry]);
 
+  const src = useMemo(() => {
+    if (!entry?.fileUrl) return '';
+    const base = entry.fileUrl.split('#')[0];
+    const hash = new URLSearchParams({
+      plugin: pluginId,
+      ui: uiId,
+      presentation: 'tab',
+    }).toString();
+    return `${base}#${hash}`;
+  }, [entry, pluginId, uiId]);
+
   return (
     <div className="plugin-ui-page">
       <div className="plugin-ui-toolbar">
@@ -58,6 +69,7 @@ export default function PluginUiPage({ pluginId, uiId, title, onNotice, onOpenWi
           <button
             type="button"
             className="btn btn-secondary"
+            title={tr('Или перетащите вкладку с панели вкладок', 'Or drag the tab off the tab strip')}
             onClick={() => {
               try { onOpenWindow?.(); }
               catch (e: any) { onNotice?.(e?.message || String(e)); }
@@ -70,11 +82,10 @@ export default function PluginUiPage({ pluginId, uiId, title, onNotice, onOpenWi
       {error && <div className="notice error">{error}</div>}
       {!error && entry && (
         // Electron webview — loads .mep UI with narrow pluginPreload (mepHost).
-        // @ts-expect-error webview is enabled via webPreferences.webviewTag
         <webview
           ref={ref as any}
           className="plugin-ui-webview"
-          src={entry.fileUrl}
+          src={src}
           preload={preloadUrl}
           allowpopups={false as any}
         />

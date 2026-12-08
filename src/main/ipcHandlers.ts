@@ -2737,8 +2737,16 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
       if (registry.getSession()) {
         getDb().prepare("INSERT INTO schema_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(`setting:${key}`, value);
         if (ORG_ONLY_SETTINGS.has(key)) {
-          for (const win of BrowserWindow.getAllWindows()) {
-            if (!win.isDestroyed()) try { win.webContents.send('settings:changed', { key: k, value: String(value) }); } catch { /* ignore */ }
+          try {
+            const { webContents } = require('electron') as typeof import('electron');
+            for (const wc of webContents.getAllWebContents()) {
+              if (wc.isDestroyed()) continue;
+              try { wc.send('settings:changed', { key: k, value: String(value) }); } catch { /* ignore */ }
+            }
+          } catch {
+            for (const win of BrowserWindow.getAllWindows()) {
+              if (!win.isDestroyed()) try { win.webContents.send('settings:changed', { key: k, value: String(value) }); } catch { /* ignore */ }
+            }
           }
           if (k === 'theme' || k === 'locale' || k === 'ui.closeToTray' || k.startsWith('ui.')) {
             try { audit('settings.set', 'settings', null, `${k}=${String(value).slice(0, 80)}`); } catch { /* ignore */ }
@@ -2753,8 +2761,16 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
     if (registry.getSession() && (k === 'theme' || k === 'locale' || k === 'ui.closeToTray' || k.startsWith('ui.'))) {
       try { audit('settings.set', 'settings', null, `${k}=${String(value).slice(0, 80)}`); } catch { /* ignore */ }
     }
-    for (const win of BrowserWindow.getAllWindows()) {
-      if (!win.isDestroyed()) try { win.webContents.send('settings:changed', { key: k, value: String(value) }); } catch { /* ignore */ }
+    try {
+      const { webContents } = require('electron') as typeof import('electron');
+      for (const wc of webContents.getAllWebContents()) {
+        if (wc.isDestroyed()) continue;
+        try { wc.send('settings:changed', { key: k, value: String(value) }); } catch { /* ignore */ }
+      }
+    } catch {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) try { win.webContents.send('settings:changed', { key: k, value: String(value) }); } catch { /* ignore */ }
+      }
     }
     return value;
   });

@@ -840,8 +840,12 @@ button:disabled { cursor: not-allowed; opacity: .55; }
   border-radius: 8px 8px 0 0;
   background: transparent;
   color: var(--muted);
-  cursor: pointer;
+  cursor: grab;
   white-space: nowrap;
+}
+.workspace-tab:active { cursor: grabbing; }
+.workspace-tab.drag-over {
+  outline: 1px dashed color-mix(in srgb, var(--primary) 70%, var(--border));
 }
 .workspace-tab.active {
   background: var(--surface);

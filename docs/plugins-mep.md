@@ -66,7 +66,10 @@ host.js         # optional; no database access
 | `ui.dockToHost()` | Open as Metrika tab and close floating window |
 | `ai.proxyFetch(url, init)` | Main-process fetch (CORS); needs `net.fetch` |
 | `settings.get/set(key, value)` | Scoped to processing id |
-| `ui.getThemeTokens()` | CSS variables / theme id |
+| `ui.getThemeTokens()` | Host theme (`auto`/`light`/`dark`/`oled`), resolved id, locale, CSS tokens |
+| `ui.setTheme(id)` | Write Metrika theme and sync all windows / MEP forms |
+| `ui.getLocale()` / `ui.setLocale()` | Host UI language `ru` \| `en` |
+| `ui.onHostSettings(handler)` | Subscribe to `theme` / `locale` (and other) host setting changes |
 
 ### Proposal allowlist
 

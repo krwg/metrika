@@ -32,6 +32,7 @@ export default function SettingsPluginsSection(props: {
       setRows(Array.isArray(list) ? list : []);
       const r = await (window as any).api.pluginsRoot?.();
       setRoot(r?.root || '');
+      window.dispatchEvent(new CustomEvent('metrika:plugins-changed'));
     } catch (e: any) {
       onNotice(e?.message || 'Error');
     }

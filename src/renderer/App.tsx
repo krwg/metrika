@@ -35,7 +35,7 @@ import CompanyUnfPage from './components/CompanyUnfPage';
 import PartiesPage from './components/PartiesPage';
 import AssetsPage from './components/AssetsPage';
 import CustomFormPage, { isCustomFormPage, customFormCodeFromPage } from './components/CustomFormPage';
-import WorkspaceChrome, { PAGE_TITLES, Page, resolvePageTitle } from './components/WorkspaceChrome';
+import WorkspaceChrome, { PAGE_TITLES, Page, resolvePageTitle, type WorkspaceTab } from './components/WorkspaceChrome';
 import { makeTab, PagePane, paneRole } from './components/WorkspacePane';
 import PluginUiPage, { parseMepPageId } from './components/PluginUiPage';
 import BatchCart from './components/BatchCart';
@@ -379,7 +379,12 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
     const tab = tabs.find((row) => row.id === tabId);
     if (!tab) return;
     try {
-      await (window as any).api.openDetachedPage?.(tab.page, tab.title || resolvePageTitle(tab.page, undefined, t));
+      const mep = parseMepPageId(String(tab.page));
+      if (mep) {
+        await (window as any).api.openPluginUi?.(mep.pluginId, mep.uiId);
+      } else {
+        await (window as any).api.openDetachedPage?.(tab.page, tab.title || resolvePageTitle(tab.page, undefined, t));
+      }
       setNotice(locale === 'en'
         ? `Opened “${tab.title}” in a separate window`
         : `${tr('Раздел', 'Section')} «${tab.title}» ${tr('открыт в отдельном окне', 'opened in a separate window')}`);
@@ -390,7 +395,20 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
     } catch (e: any) {
       setNotice(e?.message || (locale === 'en' ? 'Could not detach tab' : 'Не удалось открепить вкладку'));
     }
-  }, [tabs, locale, isDetached, splitPage, closeTab]);
+  }, [tabs, locale, isDetached, splitPage, closeTab, t, tr]);
+
+  const reorderTabs = useCallback((fromId: string, toId: string) => {
+    if (!fromId || !toId || fromId === toId) return;
+    setTabs((current) => {
+      const from = current.findIndex((tab) => tab.id === fromId);
+      const to = current.findIndex((tab) => tab.id === toId);
+      if (from < 0 || to < 0) return current;
+      const next = current.slice();
+      const [row] = next.splice(from, 1);
+      next.splice(to, 0, row);
+      return next;
+    });
+  }, []);
 
   const handleScan = useCallback(async (barcode: string, mode: ScanMode) => {
     if (mode === 'pair') {
@@ -855,6 +873,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
         onCloseToRight={isDetached ? undefined : closeTabsToRight}
         onCloseToLeft={isDetached ? undefined : closeTabsToLeft}
         onDetachTab={isDetached ? undefined : detachTab}
+        onReorderTabs={isDetached ? undefined : reorderTabs}
         onOpenPage={openPage}
         favorites={favorites}
         recent={recent}
@@ -1130,7 +1149,9 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
                   title={tab?.title}
                   onNotice={setNotice}
                   onOpenWindow={() => {
-                    void (window as any).api.openPluginUi?.(parsed.pluginId, parsed.uiId);
+                    const tabRow = tabs.find((row) => row.page === mepPage);
+                    if (tabRow) void detachTab(tabRow.id);
+                    else void (window as any).api.openPluginUi?.(parsed.pluginId, parsed.uiId);
                   }}
                 />
               </PagePane>

@@ -51,6 +51,7 @@ export function openMepUiWindow(opts: {
       additionalArguments: [
         `--mep-plugin-id=${opts.pluginId}`,
         `--mep-ui-id=${opts.uiId}`,
+        '--mep-presentation=window',
       ],
     },
   });

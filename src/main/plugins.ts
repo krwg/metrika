@@ -426,7 +426,7 @@ export function getPluginUiEntry(pluginId: string, uiId?: string) {
   const { plugin, ui, entryHtml } = resolvePluginUi(pluginId, uiId);
   const preloadPath = path.join(__dirname, 'pluginPreload.js');
   const base = pathToFileURL(entryHtml).href;
-  const hash = `plugin=${encodeURIComponent(plugin.manifest.id)}&ui=${encodeURIComponent(ui.id)}`;
+  const hash = `plugin=${encodeURIComponent(plugin.manifest.id)}&ui=${encodeURIComponent(ui.id)}&presentation=tab`;
   return {
     plugin_id: plugin.manifest.id,
     ui_id: ui.id,
@@ -440,10 +440,12 @@ export function getPluginUiEntry(pluginId: string, uiId?: string) {
 export function openPluginUi(pluginId: string, uiId?: string) {
   registry.requireSession();
   const { plugin, ui, entryHtml } = resolvePluginUi(pluginId, uiId);
+  const ver = plugin.manifest.version ? ` ${plugin.manifest.version}` : '';
+  const baseTitle = ui.title || plugin.manifest.name || pluginId;
   return openMepUiWindow({
     pluginId: plugin.manifest.id,
     uiId: ui.id,
-    title: ui.title || plugin.manifest.name,
+    title: `${baseTitle}${ver}`,
     entryHtml,
     pluginDir: plugin.dir,
   });

@@ -1003,6 +1003,9 @@ export function registerModernIpcHandlers() {
     return pluginHostApi.proxyFetch(String(url), init || {});
   });
   ipcMain.handle('pluginHost:themeTokens', (_e, _pluginId: string) => pluginHostApi.getThemeTokens());
+  ipcMain.handle('pluginHost:setTheme', (_e, _pluginId: string, theme: string) => pluginHostApi.setHostTheme(String(theme || '')));
+  ipcMain.handle('pluginHost:getLocale', (_e, _pluginId: string) => pluginHostApi.getHostLocale());
+  ipcMain.handle('pluginHost:setLocale', (_e, _pluginId: string, locale: string) => pluginHostApi.setHostLocale(String(locale || '')));
   ipcMain.handle('pluginHost:settingsGet', (_e, pluginId: string, key: string, fallback?: string) =>
     pluginHostApi.getPluginSetting(String(pluginId), String(key), fallback ?? ''));
   ipcMain.handle('pluginHost:settingsSet', (_e, pluginId: string, key: string, value: string) =>

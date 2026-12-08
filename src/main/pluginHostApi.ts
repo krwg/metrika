@@ -384,24 +384,129 @@ export function proxyFetch(url: string, init: any = {}) {
   });
 }
 
+const THEME_ALIASES: Record<string, string> = {
+  '1c-light': 'light',
+  '1c-dark': 'dark',
+  graphite: 'dark',
+  aurora: 'dark',
+  base: 'light',
+  blue: 'light',
+  'blue-light': 'light',
+  'blue-dark': 'dark',
+};
+
+const THEME_TOKENS: Record<string, Record<string, string>> = {
+  light: {
+    primary: '#ffd83d',
+    primaryDark: '#9a7b00',
+    surface: '#f5f5f0',
+    surfaceMuted: '#ecece4',
+    border: '#cfcfc4',
+    text: '#2a2a2a',
+    muted: '#5a5a52',
+    bg: '#e8e8e0',
+    titlebarBg: '#ffd83d',
+    radius: '2px',
+    font: 'Roboto, "Segoe UI", Arial, sans-serif',
+    controlHeight: '32px',
+  },
+  dark: {
+    primary: '#e6c200',
+    primaryDark: '#ffd83d',
+    surface: '#2b2b28',
+    surfaceMuted: '#353530',
+    border: '#4a4a42',
+    text: '#f0f0e8',
+    muted: '#b8b8a8',
+    bg: '#22221e',
+    titlebarBg: '#3a3a30',
+    radius: '2px',
+    font: 'Roboto, "Segoe UI", Arial, sans-serif',
+    controlHeight: '32px',
+  },
+  oled: {
+    primary: '#ffd83d',
+    primaryDark: '#e6c200',
+    surface: '#000000',
+    surfaceMuted: '#0a0a0a',
+    border: '#222218',
+    text: '#f0f0e8',
+    muted: '#a8a898',
+    bg: '#000000',
+    titlebarBg: '#000000',
+    radius: '2px',
+    font: 'Roboto, "Segoe UI", Arial, sans-serif',
+    controlHeight: '32px',
+  },
+};
+
+function normalizeHostTheme(raw: string | null | undefined) {
+  const value = String(raw || '').trim();
+  const mapped = THEME_ALIASES[value] || value;
+  return ['auto', 'light', 'dark', 'oled'].includes(mapped) ? mapped : 'dark';
+}
+
+function resolveHostTheme(theme: string) {
+  const id = normalizeHostTheme(theme);
+  if (id !== 'auto') return id;
+  return 'dark';
+}
+
+function broadcastSetting(key: string, value: string) {
+  try {
+    const { webContents } = require('electron') as typeof import('electron');
+    for (const wc of webContents.getAllWebContents()) {
+      if (wc.isDestroyed()) continue;
+      try { wc.send('settings:changed', { key, value: String(value) }); } catch { /* ignore */ }
+    }
+  } catch { /* ignore */ }
+}
+
 export function getThemeTokens() {
   requireSession();
+  const theme = normalizeHostTheme(readMeta('setting:theme', 'dark') || 'dark');
+  const resolved = resolveHostTheme(theme);
   return {
-    theme: readMeta('setting:ui.theme', 'light') || 'light',
-    tokens: {
-      primary: '#ffd83d',
-      primaryDark: '#9a7b00',
-      surface: '#f5f5f0',
-      surfaceMuted: '#ecece4',
-      border: '#cfcfc4',
-      text: '#2a2a2a',
-      muted: '#5a5a52',
-      bg: '#e8e8e0',
-      radius: '2px',
-      font: 'Roboto, "Segoe UI", Arial, sans-serif',
-      controlHeight: '32px',
-    },
+    theme,
+    resolved,
+    locale: readMeta('setting:locale', 'ru') || 'ru',
+    tokens: THEME_TOKENS[resolved] || THEME_TOKENS.dark,
   };
+}
+
+export function setHostTheme(theme: string) {
+  requireSession();
+  const next = normalizeHostTheme(theme);
+  writeMeta('setting:theme', next);
+  broadcastSetting('theme', next);
+  const payload = getThemeTokens();
+  try {
+    const { BrowserWindow } = require('electron') as typeof import('electron');
+    const { titleBarOverlayOptions, titleBarWindowBackground } = require('./titlebarTheme') as typeof import('./titlebarTheme');
+    const resolved = String(payload.resolved || 'dark');
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (win.isDestroyed()) continue;
+      try {
+        win.setTitleBarOverlay(titleBarOverlayOptions(resolved));
+        win.setBackgroundColor(titleBarWindowBackground(resolved));
+      } catch { /* ignore */ }
+    }
+  } catch { /* ignore */ }
+  return payload;
+}
+
+export function getHostLocale() {
+  requireSession();
+  const locale = String(readMeta('setting:locale', 'ru') || 'ru');
+  return locale === 'en' ? 'en' : 'ru';
+}
+
+export function setHostLocale(locale: string) {
+  requireSession();
+  const next = String(locale || '').toLowerCase() === 'en' ? 'en' : 'ru';
+  writeMeta('setting:locale', next);
+  broadcastSetting('locale', next);
+  return { locale: next };
 }
 
 export function pluginSettingKey(pluginId: string, key: string) {

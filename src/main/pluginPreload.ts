@@ -13,19 +13,22 @@ function fromLocationHash() {
     return {
       pluginId: String(sp.get('plugin') || ''),
       uiId: String(sp.get('ui') || ''),
+      presentation: String(sp.get('presentation') || ''),
     };
   } catch {
-    return { pluginId: '', uiId: '' };
+    return { pluginId: '', uiId: '', presentation: '' };
   }
 }
 
 const fromHash = fromLocationHash();
 const pluginId = argValue('--mep-plugin-id=') || fromHash.pluginId;
 const uiId = argValue('--mep-ui-id=') || fromHash.uiId || 'main';
+const presentation = argValue('--mep-presentation=') || fromHash.presentation || 'window';
 
 const mepHost = {
   pluginId,
   uiId,
+  presentation,
   catalog: {
     listItems: (query?: any) => ipcRenderer.invoke('pluginHost:catalogListItems', pluginId, query),
     getItem: (id: number) => ipcRenderer.invoke('pluginHost:catalogGetItem', pluginId, id),
@@ -44,7 +47,15 @@ const mepHost = {
   },
   ui: {
     getThemeTokens: () => ipcRenderer.invoke('pluginHost:themeTokens', pluginId),
+    setTheme: (theme: string) => ipcRenderer.invoke('pluginHost:setTheme', pluginId, theme),
+    getLocale: () => ipcRenderer.invoke('pluginHost:getLocale', pluginId),
+    setLocale: (locale: string) => ipcRenderer.invoke('pluginHost:setLocale', pluginId, locale),
     dockToHost: () => ipcRenderer.invoke('pluginHost:dockToHost', pluginId, uiId),
+    onHostSettings: (handler: (payload: { key: string; value: string }) => void) => {
+      const listener = (_: unknown, payload: { key: string; value: string }) => handler(payload);
+      ipcRenderer.on('settings:changed', listener);
+      return () => ipcRenderer.removeListener('settings:changed', listener);
+    },
   },
 };
 

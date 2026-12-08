@@ -147,7 +147,24 @@ export default function Sidebar({ page, onChange, open = true, onClose, collapse
         if (!cancelled) setMepItems([]);
       }
     })();
-    return () => { cancelled = true; };
+    function onPluginsChanged() {
+      void (async () => {
+        try {
+          const ui = await (window as any).api.listPluginUi?.();
+          if (cancelled) return;
+          setMepItems((ui || []).map((u: any) => ({
+            id: `mep_${u.plugin_id}_${u.ui_id}`,
+            label: u.title || u.plugin_name,
+            mep: { pluginId: String(u.plugin_id), uiId: String(u.ui_id) },
+          })));
+        } catch { /* ignore */ }
+      })();
+    }
+    window.addEventListener('metrika:plugins-changed', onPluginsChanged);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('metrika:plugins-changed', onPluginsChanged);
+    };
   }, [session?.organization?.id]);
 
   const groups = useMemo(() => {
@@ -270,7 +287,7 @@ export default function Sidebar({ page, onChange, open = true, onClose, collapse
                 onClick={() => openSection(group.id)}
               >
                 <span>{group.label}</span>
-                {group.items.length > 1 && !collapsed && (
+                {(group.items.length > 1 || group.id === 'processings') && !collapsed && (
                   <span className="nav-section-chevron" aria-hidden>{isOpen ? '▾' : '▸'}</span>
                 )}
               </button>
