@@ -52,13 +52,15 @@ export default function PluginUiPage({ pluginId, uiId, title, onNotice, onOpenWi
 
   const src = useMemo(() => {
     if (!entry?.fileUrl) return '';
-    const base = entry.fileUrl.split('#')[0];
-    const hash = new URLSearchParams({
-      plugin: pluginId,
-      ui: uiId,
-      presentation: 'tab',
-    }).toString();
-    return `${base}#${hash}`;
+    const [pathPart, existingHash = ''] = entry.fileUrl.split('#');
+    const bust = `v=${Date.now()}`;
+    const withQuery = pathPart.includes('?') ? `${pathPart}&${bust}` : `${pathPart}?${bust}`;
+    const sp = new URLSearchParams(existingHash);
+    sp.set('plugin', pluginId);
+    sp.set('ui', uiId);
+    sp.set('presentation', 'tab');
+    sp.set('v', String(Date.now()));
+    return `${withQuery}#${sp.toString()}`;
   }, [entry, pluginId, uiId]);
 
   return (
