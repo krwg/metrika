@@ -1,18 +1,18 @@
 # External processings (`.mep`)
 
-A **`.mep`** file is a Metrika external processing (1C `.epf` analogue), not a loose folder plugin.
+A `.mep` file is a self-contained extension package for Metrika. It adds its own form and features to an organization without modifying the application and without direct database access.
 
-Three required properties:
+Every `.mep` has three defining properties:
 
-1. **Install from one file** — administrator picks a `.mep`; the host unpacks it into the organization store.
-2. **UI form** — `contributes.ui` with an HTML entry; opened as a detached window from «Дополнительные обработки».
-3. **Safe catalog bridge** — the form gets `window.mepHost` only (no `getDb`, no raw SQL). Catalog writes go through validate → user confirm → apply.
+1. **Single-file install.** An administrator selects one `.mep` file; the host unpacks it into the organization store.
+2. **Own UI.** `contributes.ui` declares an HTML entry. The form opens as a detached window or a docked Metrika tab from **Additional processings**.
+3. **Restricted catalog bridge.** The form receives `window.mepHost` only: no `getDb`, no raw SQL. Catalog writes follow one path: validate → user confirmation → apply.
 
 ## Opening on Windows
 
-Double-click a `.mep` file to open it in Metrika (file association + yellow «M» icon). Metrika installs the processing into the current organization; if no session is open yet, install runs after you enter the warehouse.
+Double-click a `.mep` file to open it in Metrika (file association, yellow "M" icon). Metrika installs the processing into the current organization. If no session is open yet, installation runs after you enter the warehouse.
 
-Installer builds register the association via `fileAssociations`. For a local/dev build, run:
+Installer builds register the association through `fileAssociations`. For a local or dev build, register it manually:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/register-mep-association.ps1
@@ -20,21 +20,21 @@ powershell -ExecutionPolicy Bypass -File scripts/register-mep-association.ps1
 
 ## Package layout
 
-`.mep` is a ZIP archive:
+A `.mep` is a ZIP archive:
 
-```
+```text
 plugin.json
 ui/index.html
 ui/...          # assets referenced by the form
 host.js         # optional; no database access
 ```
 
-## `plugin.json`
+### `plugin.json`
 
 ```json
 {
   "id": "chat-agent",
-  "name": "Чат Агент",
+  "name": "Chat Agent",
   "version": "0.1.0",
   "description": "…",
   "author": "krwg",
@@ -42,55 +42,68 @@ host.js         # optional; no database access
   "minAppVersion": "0.6.3",
   "permissions": ["catalog.read", "catalog.propose", "net.fetch"],
   "contributes": {
-    "ui": [{ "id": "main", "title": "Чат Агент", "entry": "ui/index.html" }],
+    "ui": [{ "id": "main", "title": "Chat Agent", "entry": "ui/index.html" }],
     "placement": ["catalog", "system"]
   }
 }
 ```
 
-- `id` — stable folder name under `%userData%/plugins/org-{orgId}/{id}/`
-- `repository` — GitHub URL or `owner/repo`. After install, **Settings → Additional processings** can open the repo README (full markdown window, same pattern as app release notes) and check/download a newer `.mep` from GitHub Releases
-- `minAppVersion` — host refuses install if Metrika is older
-- `permissions` — declared capabilities; host enforces them on bridge calls
-- `contributes.ui` — required for `.mep` (at least one entry)
-- `contributes.placement` — where the processing appears in navigation groups
+| Field | Description |
+|-------|-------------|
+| `id` | Stable folder name under `%userData%/plugins/org-{orgId}/{id}/`. |
+| `repository` | GitHub URL or `owner/repo`. Enables README viewing and update checks (see below). |
+| `minAppVersion` | The host refuses installation if Metrika is older. |
+| `permissions` | Declared capabilities. The host enforces them on bridge calls. |
+| `contributes.ui` | Required for `.mep`: at least one entry. |
+| `contributes.placement` | Navigation groups where the processing appears. |
 
-### README and updates from the client
+## README and updates from the client
 
-When `repository` points at GitHub:
+When `repository` points at GitHub, **Settings → Additional processings** offers:
 
-1. **README** — Metrika fetches `README.ru.md` (RU locale) or `README.md` from the default branch and opens it in a floating markdown window.
-2. **Check** — reads `GET /repos/{owner}/{repo}/releases/latest`, compares semver to the installed version, looks for a `.mep` (or `.zip`) asset.
-3. **Download** — downloads that asset and reinstalls via the same path as «Add from file…» (replaces the org plugin folder).
+| Action | Behavior |
+|--------|----------|
+| **README** | Fetches `README.ru.md` (Russian locale) or `README.md` from the default branch and opens it in a floating markdown window, the same renderer used for app release notes. |
+| **Check** | Reads `GET /repos/{owner}/{repo}/releases/latest`, compares its semver with the installed version, and looks for a `.mep` (or `.zip`) asset. |
+| **Download** | Downloads that asset and reinstalls it through the same path as **Add from file…**, replacing the organization's plugin folder. |
 
-No silent auto-update: the operator chooses Check, then Download.
+There is no silent auto-update. The operator chooses **Check**, then **Download**.
 
 ## Host API (`window.mepHost`)
 
+### Catalog
+
 | Method | Role |
 |--------|------|
-| `catalog.listItems(query?)` | Read items (session + view rights) |
-| `catalog.getItem(id)` | Read one item |
-| `catalog.listCategories()` | Read categories |
-| `catalog.listLocations()` | Read storage bins |
-| `catalog.validateProposal(proposal)` | Allowlist; create/update/delete; moves; preview/errors |
-| `catalog.applyProposal(proposal, { confirmed: true })` | Write after explicit confirm |
-| `ui.dockToHost()` | Open as Metrika tab and close floating window |
-| `ai.proxyFetch(url, init)` | Main-process fetch (CORS); needs `net.fetch` |
-| `settings.get/set(key, value)` | Scoped to processing id |
-| `ui.getThemeTokens()` | Host theme (`auto`/`light`/`dark`/`oled`), resolved id, locale, CSS tokens |
-| `ui.setTheme(id)` | Write Metrika theme and sync all windows / MEP forms |
-| `ui.getLocale()` / `ui.setLocale()` | Host UI language `ru` \| `en` |
-| `ui.onHostSettings(handler)` | Subscribe to `theme` / `locale` (and other) host setting changes |
+| `catalog.listItems(query?)` | Read items (requires session and view rights). |
+| `catalog.getItem(id)` | Read one item. |
+| `catalog.listCategories()` | Read categories. |
+| `catalog.listLocations()` | Read storage bins. |
+| `catalog.validateProposal(proposal)` | Check against the allowlist. Covers create / update / delete and moves; returns preview or errors. |
+| `catalog.applyProposal(proposal, { confirmed: true })` | Write, only after explicit confirmation. |
 
-### Proposal allowlist
+### UI, settings and network
 
-Allowed item fields: `name`, `sku`, `category`, `description`, `print_name`, `manufacturer`, `origin`, `supplier_sku`, `unit_symbol`.
+| Method | Role |
+|--------|------|
+| `ui.dockToHost()` | Open as a Metrika tab and close the floating window. |
+| `ui.getThemeTokens()` | Host theme (`auto` / `light` / `dark` / `oled`), resolved id, locale and CSS tokens. |
+| `ui.setTheme(id)` | Set the Metrika theme and sync all windows and MEP forms. |
+| `ui.getLocale()` / `ui.setLocale()` | Host UI language: `ru` or `en`. |
+| `ui.onHostSettings(handler)` | Subscribe to theme, locale and other host setting changes. |
+| `settings.get(key)` / `settings.set(key, value)` | Key-value storage scoped to the processing id. |
+| `ai.proxyFetch(url, init)` | Fetch through the main process (avoids CORS). Requires `net.fetch`. |
 
-**Not allowed:** `sale_price`, `cost_price`, photos, stock quantities, arbitrary SQL.
+## Proposal allowlist
 
-Category ops in a proposal: `create` / `rename` by name (still confirm + `categories_edit`).
+**Item fields allowed:** `name`, `sku`, `category`, `description`, `print_name`, `manufacturer`, `origin`, `supplier_sku`, `unit_symbol`.
+
+**Category operations:** create and rename by name. These still require confirmation and the `categories_edit` right.
+
+**Stock:** moves of quantity between locations.
+
+**Not allowed:** `sale_price`, `cost_price`, photos, direct stock quantity edits, arbitrary SQL.
 
 ## Legacy folder plugins
 
-Directories with `plugin.json` + optional `main.js` that receive `getDb` remain loadable for compatibility. New processings must ship as `.mep` and must not rely on `getDb`.
+Directories with `plugin.json` and an optional `main.js` that receives `getDb` remain loadable for compatibility. New processings must ship as `.mep` and must not rely on `getDb`.
