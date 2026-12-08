@@ -2,6 +2,9 @@ import { net } from 'electron';
 import { getDb } from './db';
 import * as registry from './registry';
 import { listItems } from './itemsList';
+import { barcodesForItem, syncItemBarcodes } from './catalogExtras';
+import { listItemCustomValues, saveItemCustomValues } from './customFields';
+import { rustAbcByDays, rustReplenishmentSuggestions } from './nativeCore';
 
 const ITEM_ALLOW = new Set([
   'name',
@@ -13,6 +16,9 @@ const ITEM_ALLOW = new Set([
   'origin',
   'supplier_sku',
   'unit_symbol',
+  'min_stock',
+  'barcodes',
+  'custom_fields',
 ]);
 
 export type CatalogProposal = {
@@ -27,6 +33,14 @@ export type CatalogProposal = {
     from_location_id: number;
     to_location_id: number;
     quantity: number;
+  }>;
+  /** Receipt / count adjustments — require confirmedStockWrites. */
+  stock_ops?: Array<{
+    op: 'receive' | 'adjust';
+    item_id: number;
+    location_id: number;
+    quantity: number;
+    note?: string;
   }>;
 };
 
@@ -92,9 +106,163 @@ export function catalogGetItem(id: number) {
   if (!registry.hasPerm('items_view') && !registry.hasPerm('items_edit')) {
     registry.requirePerm('items_view');
   }
-  const row = getDb().prepare('SELECT * FROM items WHERE id = ?').get(Number(id));
+  const db = getDb();
+  const row = db.prepare(`
+    SELECT i.*,
+      COALESCE((SELECT SUM(inv.quantity) FROM inventory inv WHERE inv.item_id = i.id), 0) AS on_hand
+    FROM items i WHERE i.id = ?
+  `).get(Number(id)) as any;
   if (!row) throw new Error('Товар не найден');
-  return row;
+  const locations = db.prepare(`
+    SELECT inv.location_id, l.name AS location_name, inv.quantity
+    FROM inventory inv
+    LEFT JOIN locations l ON l.id = inv.location_id
+    WHERE inv.item_id = ? AND inv.quantity != 0
+    ORDER BY l.name COLLATE NOCASE
+  `).all(Number(id));
+  const custom = listItemCustomValues(Number(id));
+  return {
+    ...row,
+    barcodes: barcodesForItem(Number(id)),
+    locations,
+    custom_fields: custom,
+    // Never expose sale/cost to models via default get — strip sensitive write targets from accidental dumps
+    sale_price: undefined,
+    cost_price: undefined,
+  };
+}
+
+export function catalogSearchItems(query?: any) {
+  requireSession();
+  if (!registry.hasPerm('items_view') && !registry.hasPerm('items_edit')) {
+    registry.requirePerm('items_view');
+  }
+  const q = query && typeof query === 'object' ? query : {};
+  const text = String(q.q || q.query || q.text || '').trim();
+  const limit = Math.min(Number(q.limit) || 40, 100);
+  const result = listItems({
+    search: text || undefined,
+    category: q.category || undefined,
+    limit,
+    offset: Number(q.offset) || 0,
+    lite: true,
+  } as any);
+  const rows = Array.isArray(result) ? result : (result?.items || []);
+  return rows.map((it: any) => ({
+    id: it.id,
+    name: it.name,
+    sku: it.sku,
+    category: it.category,
+    barcode: it.barcode,
+    min_stock: it.min_stock,
+    on_hand: it.on_hand,
+    places_label: it.places_label,
+    description: it.description,
+  }));
+}
+
+export function catalogListLowStock(limit = 40) {
+  requireSession();
+  if (!registry.hasPerm('items_view') && !registry.hasPerm('inventory')) {
+    registry.requirePerm('items_view');
+  }
+  const n = Math.min(Math.max(Number(limit) || 40, 1), 200);
+  return getDb().prepare(`
+    SELECT i.id, i.name, i.sku, i.barcode, i.category, i.min_stock,
+      COALESCE((SELECT SUM(inv.quantity) FROM inventory inv WHERE inv.item_id = i.id), 0) AS on_hand
+    FROM items i
+    WHERE COALESCE((SELECT SUM(inv.quantity) FROM inventory inv WHERE inv.item_id = i.id), 0) <= i.min_stock
+    ORDER BY (i.min_stock - COALESCE((SELECT SUM(inv.quantity) FROM inventory inv WHERE inv.item_id = i.id), 0)) DESC,
+      i.name COLLATE NOCASE
+    LIMIT ?
+  `).all(n);
+}
+
+export function catalogListMovements(opts?: any) {
+  requireSession();
+  if (!registry.hasPerm('inventory') && !registry.hasPerm('items_view')) {
+    registry.requirePerm('inventory');
+  }
+  const limit = Math.min(Math.max(Number(opts?.limit) || 50, 1), 200);
+  const itemId = opts?.item_id != null ? Number(opts.item_id) : null;
+  if (itemId) {
+    return getDb().prepare(`
+      SELECT t.id, t.type, t.quantity, t.timestamp, t.item_id, i.name AS item_name,
+        t.from_location_id, t.to_location_id, t.comment
+      FROM transactions t
+      LEFT JOIN items i ON i.id = t.item_id
+      WHERE t.item_id = ? AND t.reversed_at IS NULL
+      ORDER BY t.timestamp DESC, t.id DESC
+      LIMIT ?
+    `).all(itemId, limit);
+  }
+  return getDb().prepare(`
+    SELECT t.id, t.type, t.quantity, t.timestamp, t.item_id, i.name AS item_name,
+      t.from_location_id, t.to_location_id, t.comment
+    FROM transactions t
+    LEFT JOIN items i ON i.id = t.item_id
+    WHERE t.reversed_at IS NULL
+    ORDER BY t.timestamp DESC, t.id DESC
+    LIMIT ?
+  `).all(limit);
+}
+
+export function catalogAbc(days = 90) {
+  requireSession();
+  if (!registry.hasPerm('items_view') && !registry.hasPerm('inventory')) {
+    registry.requirePerm('items_view');
+  }
+  const d = Math.min(365, Math.max(7, Number(days) || 90));
+  const rust = rustAbcByDays(d);
+  if (rust) return rust.slice(0, 80);
+  const dayParam = `-${d} days`;
+  return getDb().prepare(`
+    WITH usage AS (
+      SELECT i.id, i.name, i.sku, i.category,
+        COALESCE((SELECT SUM(t.quantity) FROM transactions t
+          WHERE t.item_id = i.id AND t.type = 'out' AND t.reversed_at IS NULL
+            AND t.timestamp >= datetime('now', ?)), 0) AS used_qty,
+        COALESCE((SELECT SUM(inv.quantity) FROM inventory inv WHERE inv.item_id = i.id), 0) AS total_stock
+      FROM items i
+    ), totals AS (SELECT SUM(used_qty) AS total FROM usage),
+    ranked AS (
+      SELECT usage.*, SUM(used_qty) OVER (ORDER BY used_qty DESC, name ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running
+      FROM usage
+    )
+    SELECT ranked.*,
+      CASE WHEN COALESCE(totals.total, 0) = 0 THEN 'C'
+           WHEN running * 1.0 / totals.total <= 0.8 THEN 'A'
+           WHEN running * 1.0 / totals.total <= 0.95 THEN 'B'
+           ELSE 'C' END AS abc_class
+    FROM ranked, totals
+    ORDER BY used_qty DESC, name
+    LIMIT 80
+  `).all(dayParam);
+}
+
+export function catalogReplenishment(opts?: { lead_time?: number; safety_days?: number }) {
+  requireSession();
+  if (!registry.hasPerm('items_view') && !registry.hasPerm('inventory')) {
+    registry.requirePerm('items_view');
+  }
+  const lead = Math.min(120, Math.max(1, Number(opts?.lead_time) || 14));
+  const safety = Math.min(60, Math.max(0, Number(opts?.safety_days) || 7));
+  const rust = rustReplenishmentSuggestions(lead, safety);
+  if (rust) return rust.slice(0, 80);
+  const horizon = lead + safety;
+  return getDb().prepare(`
+    SELECT i.id, i.name, i.sku, i.category, i.min_stock,
+      COALESCE((SELECT SUM(inv.quantity) FROM inventory inv WHERE inv.item_id = i.id), 0) AS on_hand,
+      ROUND(COALESCE((SELECT SUM(t.quantity) FROM transactions t
+        WHERE t.item_id = i.id AND t.type = 'out' AND t.reversed_at IS NULL
+          AND t.timestamp >= datetime('now', '-90 days')), 0) / 90.0, 3) AS avg_daily
+    FROM items i
+    ORDER BY avg_daily DESC, i.name COLLATE NOCASE
+    LIMIT 80
+  `).all().map((row: any) => {
+    const need = Math.max(0, Math.ceil(Number(row.avg_daily || 0) * horizon) + Number(row.min_stock || 0) - Number(row.on_hand || 0));
+    return { ...row, suggest_qty: need, lead_time_days: lead, safety_days: safety };
+  }).filter((row: any) => row.suggest_qty > 0 || Number(row.on_hand) <= Number(row.min_stock || 0));
 }
 
 export function catalogListCategories() {
@@ -128,6 +296,26 @@ function sanitizeItemPatch(patch: Record<string, unknown>) {
   for (const [k, v] of Object.entries(patch || {})) {
     if (!ITEM_ALLOW.has(k)) {
       rejected.push(k);
+      continue;
+    }
+    if (k === 'barcodes') {
+      if (v == null) {
+        out.barcodes = [];
+        continue;
+      }
+      const list = Array.isArray(v) ? v : String(v).split(/[,;\n]+/);
+      out.barcodes = list.map((x) => String(x || '').trim()).filter(Boolean);
+      continue;
+    }
+    if (k === 'custom_fields') {
+      if (v && typeof v === 'object' && !Array.isArray(v)) out.custom_fields = v;
+      else if (v != null) rejected.push('custom_fields');
+      continue;
+    }
+    if (k === 'min_stock') {
+      const n = Number(v);
+      if (!Number.isFinite(n) || n < 0) rejected.push('min_stock');
+      else out.min_stock = Math.floor(n);
       continue;
     }
     if (v == null) {
@@ -165,11 +353,15 @@ export function validateProposal(proposal: CatalogProposal) {
       errors.push('Элемент без id');
       continue;
     }
-    const before = db.prepare('SELECT id, name, sku, category, description, print_name, manufacturer, origin, supplier_sku, unit_id FROM items WHERE id = ?').get(id) as any;
+    const before = db.prepare(`
+      SELECT id, name, sku, category, description, print_name, manufacturer, origin, supplier_sku, unit_id, min_stock, barcode
+      FROM items WHERE id = ?
+    `).get(id) as any;
     if (!before) {
       errors.push(`Товар #${id} не найден`);
       continue;
     }
+    before.barcodes = barcodesForItem(id);
     if (op === 'delete') {
       preview.items.push({ op, id, before });
       continue;
@@ -241,10 +433,42 @@ export function validateProposal(proposal: CatalogProposal) {
     preview.moves.push({ item_id: itemId, from_location_id: fromId, to_location_id: toId, quantity: qty, item, fromLoc, toLoc });
   }
 
+  preview.stock_ops = [];
+  for (const op of proposal?.stock_ops || []) {
+    const kind = String(op?.op || '');
+    const itemId = Number(op?.item_id);
+    const locationId = Number(op?.location_id);
+    const qty = Number(op?.quantity);
+    if (kind !== 'receive' && kind !== 'adjust') {
+      errors.push('stock_ops: op должен быть receive|adjust');
+      continue;
+    }
+    if (!itemId || !locationId || !Number.isFinite(qty) || qty === 0) {
+      errors.push('stock_ops: нужны item_id, location_id, quantity≠0');
+      continue;
+    }
+    const item = db.prepare('SELECT id, name FROM items WHERE id = ?').get(itemId);
+    const loc = db.prepare('SELECT id, name FROM locations WHERE id = ?').get(locationId);
+    if (!item) errors.push(`stock_ops: товар #${itemId} не найден`);
+    if (!loc) errors.push(`stock_ops: склад #${locationId} не найден`);
+    preview.stock_ops.push({
+      op: kind,
+      item_id: itemId,
+      location_id: locationId,
+      quantity: qty,
+      note: op?.note ? String(op.note).slice(0, 200) : undefined,
+      item,
+      loc,
+    });
+  }
+
   return { ok: errors.length === 0, errors, preview };
 }
 
-export function applyProposal(proposal: CatalogProposal, opts: { confirmed?: boolean } = {}) {
+export function applyProposal(
+  proposal: CatalogProposal,
+  opts: { confirmed?: boolean; confirmedStockWrites?: boolean } = {},
+) {
   requireSession();
   if (!opts.confirmed) throw new Error('Нужно подтверждение: confirmed=true');
 
@@ -254,11 +478,23 @@ export function applyProposal(proposal: CatalogProposal, opts: { confirmed?: boo
   }
 
   const db = getDb();
-  const applied = { items: 0, categories: 0, moves: 0, created: [] as number[], deleted: [] as number[] };
+  const applied = {
+    items: 0,
+    categories: 0,
+    moves: 0,
+    stock_ops: 0,
+    created: [] as number[],
+    deleted: [] as number[],
+  };
   const hasItemWrites = (validated.preview.items || []).length > 0;
   const hasMoves = (validated.preview.moves || []).length > 0;
+  const hasStockOps = (validated.preview.stock_ops || []).length > 0;
+  if (hasStockOps && !opts.confirmedStockWrites) {
+    throw new Error('Приёмка/инвентаризация требуют confirmedStockWrites=true');
+  }
   if (hasItemWrites) registry.requirePerm('items_edit');
   if (hasMoves) registry.requirePerm('post_transfer');
+  if (hasStockOps) registry.requirePerm('inventory');
 
   const run = db.transaction(() => {
     for (const cat of validated.preview.categories) {
@@ -288,11 +524,16 @@ export function applyProposal(proposal: CatalogProposal, opts: { confirmed?: boo
         const origin = p.origin != null ? (String(p.origin || '').trim() || null) : null;
         const supplierSku = p.supplier_sku != null ? (String(p.supplier_sku || '').trim() || null) : null;
         const unitId = p.unit_symbol != null ? ensureUnitId(db, String(p.unit_symbol)) : null;
+        const minStock = p.min_stock != null ? Number(p.min_stock) || 0 : 0;
         const r = db.prepare(`
           INSERT INTO items (name, sku, category, description, print_name, manufacturer, origin, supplier_sku, unit_id, min_stock)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
-        `).run(name, sku, category, description, printName, manufacturer, origin, supplierSku, unitId);
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(name, sku, category, description, printName, manufacturer, origin, supplierSku, unitId, minStock);
         const newId = Number(r.lastInsertRowid);
+        if (Array.isArray(p.barcodes)) syncItemBarcodes(newId, p.barcodes as string[]);
+        if (p.custom_fields && typeof p.custom_fields === 'object') {
+          saveItemCustomValues(newId, p.custom_fields as any);
+        }
         applied.created.push(newId);
         applied.items += 1;
         continue;
@@ -331,12 +572,17 @@ export function applyProposal(proposal: CatalogProposal, opts: { confirmed?: boo
       if (p.unit_symbol !== undefined) {
         unitId = ensureUnitId(db, p.unit_symbol == null ? null : String(p.unit_symbol)) ?? before.unit_id;
       }
+      const minStock = p.min_stock !== undefined ? Number(p.min_stock) || 0 : before.min_stock;
       db.prepare(`
         UPDATE items SET
           name = ?, sku = ?, category = ?, description = ?, print_name = ?,
-          manufacturer = ?, origin = ?, supplier_sku = ?, unit_id = ?
+          manufacturer = ?, origin = ?, supplier_sku = ?, unit_id = ?, min_stock = ?
         WHERE id = ?
-      `).run(name, sku, category, description, printName, manufacturer, origin, supplierSku, unitId, row.id);
+      `).run(name, sku, category, description, printName, manufacturer, origin, supplierSku, unitId, minStock, row.id);
+      if (Array.isArray(p.barcodes)) syncItemBarcodes(Number(row.id), p.barcodes as string[]);
+      if (p.custom_fields && typeof p.custom_fields === 'object') {
+        saveItemCustomValues(Number(row.id), p.custom_fields as any);
+      }
       applied.items += 1;
     }
   });
@@ -359,9 +605,42 @@ export function applyProposal(proposal: CatalogProposal, opts: { confirmed?: boo
     }
   }
 
+  if (hasStockOps) {
+    const stock = require('./stock') as typeof import('./stock');
+    for (const op of validated.preview.stock_ops) {
+      const itemId = Number(op.item_id);
+      const locationId = Number(op.location_id);
+      const qty = Number(op.quantity);
+      if (op.op === 'receive') {
+        const delta = Math.abs(qty);
+        stock.addStockAtLocation(itemId, locationId, delta, 0);
+        stock.insertLedger({
+          item_id: itemId,
+          location_id: locationId,
+          type: 'in',
+          quantity: delta,
+          comment: op.note || 'MEP receive',
+          source: 'MEP',
+        });
+      } else {
+        // adjust: absolute target quantity at location
+        stock.applyCountDeltaAtLocation({
+          item_id: itemId,
+          location_id: locationId,
+          target_quantity: Math.max(0, qty),
+          comment: op.note || 'MEP adjust',
+          reason: 'mep_adjust',
+          source: 'MEP',
+          skip_serials: true,
+        });
+      }
+      applied.stock_ops += 1;
+    }
+  }
+
   registry.logAudit('mep.applyProposal', {
     entity: 'catalog',
-    detail: `items=${applied.items}; categories=${applied.categories}; moves=${applied.moves}`,
+    detail: `items=${applied.items}; categories=${applied.categories}; moves=${applied.moves}; stock_ops=${applied.stock_ops}`,
   });
   return { ok: true, ...applied, preview: validated.preview };
 }

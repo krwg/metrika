@@ -1005,13 +1005,36 @@ export function registerModernIpcHandlers() {
     pluginHostApi.assertPluginPermission(mepPerms(pluginId), 'catalog.read');
     return pluginHostApi.catalogListLocations();
   });
+  ipcMain.handle('pluginHost:catalogSearchItems', (_e, pluginId: string, query?: any) => {
+    pluginHostApi.assertPluginPermission(mepPerms(pluginId), 'catalog.read');
+    return pluginHostApi.catalogSearchItems(query);
+  });
+  ipcMain.handle('pluginHost:catalogListLowStock', (_e, pluginId: string, limit?: number) => {
+    pluginHostApi.assertPluginPermission(mepPerms(pluginId), 'catalog.read');
+    return pluginHostApi.catalogListLowStock(limit);
+  });
+  ipcMain.handle('pluginHost:catalogListMovements', (_e, pluginId: string, opts?: any) => {
+    pluginHostApi.assertPluginPermission(mepPerms(pluginId), 'catalog.read');
+    return pluginHostApi.catalogListMovements(opts || {});
+  });
+  ipcMain.handle('pluginHost:catalogAbc', (_e, pluginId: string, days?: number) => {
+    pluginHostApi.assertPluginPermission(mepPerms(pluginId), 'catalog.read');
+    return pluginHostApi.catalogAbc(days);
+  });
+  ipcMain.handle('pluginHost:catalogReplenishment', (_e, pluginId: string, opts?: any) => {
+    pluginHostApi.assertPluginPermission(mepPerms(pluginId), 'catalog.read');
+    return pluginHostApi.catalogReplenishment(opts || {});
+  });
   ipcMain.handle('pluginHost:catalogValidateProposal', (_e, pluginId: string, proposal: any) => {
     pluginHostApi.assertPluginPermission(mepPerms(pluginId), 'catalog.propose');
     return pluginHostApi.validateProposal(proposal || {});
   });
   ipcMain.handle('pluginHost:catalogApplyProposal', (_e, pluginId: string, proposal: any, opts?: any) => {
     pluginHostApi.assertPluginPermission(mepPerms(pluginId), 'catalog.propose');
-    return pluginHostApi.applyProposal(proposal || {}, { confirmed: Boolean(opts?.confirmed) });
+    return pluginHostApi.applyProposal(proposal || {}, {
+      confirmed: Boolean(opts?.confirmed),
+      confirmedStockWrites: Boolean(opts?.confirmedStockWrites),
+    });
   });
   ipcMain.handle('pluginHost:proxyFetch', (_e, pluginId: string, url: string, init?: any) => {
     pluginHostApi.assertPluginPermission(mepPerms(pluginId), 'net.fetch');

@@ -31,11 +31,16 @@ const mepHost = {
   presentation,
   catalog: {
     listItems: (query?: any) => ipcRenderer.invoke('pluginHost:catalogListItems', pluginId, query),
+    searchItems: (query?: any) => ipcRenderer.invoke('pluginHost:catalogSearchItems', pluginId, query),
     getItem: (id: number) => ipcRenderer.invoke('pluginHost:catalogGetItem', pluginId, id),
     listCategories: () => ipcRenderer.invoke('pluginHost:catalogListCategories', pluginId),
     listLocations: () => ipcRenderer.invoke('pluginHost:catalogListLocations', pluginId),
+    listLowStock: (limit?: number) => ipcRenderer.invoke('pluginHost:catalogListLowStock', pluginId, limit),
+    listMovements: (opts?: any) => ipcRenderer.invoke('pluginHost:catalogListMovements', pluginId, opts || {}),
+    abc: (days?: number) => ipcRenderer.invoke('pluginHost:catalogAbc', pluginId, days),
+    replenishment: (opts?: any) => ipcRenderer.invoke('pluginHost:catalogReplenishment', pluginId, opts || {}),
     validateProposal: (proposal: any) => ipcRenderer.invoke('pluginHost:catalogValidateProposal', pluginId, proposal),
-    applyProposal: (proposal: any, opts?: { confirmed?: boolean }) =>
+    applyProposal: (proposal: any, opts?: { confirmed?: boolean; confirmedStockWrites?: boolean }) =>
       ipcRenderer.invoke('pluginHost:catalogApplyProposal', pluginId, proposal, opts || {}),
   },
   ai: {

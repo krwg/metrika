@@ -76,11 +76,16 @@ There is no silent auto-update. The operator chooses **Check**, then **Download*
 | Method | Role |
 |--------|------|
 | `catalog.listItems(query?)` | Read items (requires session and view rights). |
-| `catalog.getItem(id)` | Read one item. |
+| `catalog.searchItems(query?)` | Search items by text / category (slim rows for tool calling). |
+| `catalog.getItem(id)` | Read one item (stock by location, barcodes, custom fields; no prices). |
 | `catalog.listCategories()` | Read categories. |
 | `catalog.listLocations()` | Read storage bins. |
-| `catalog.validateProposal(proposal)` | Check against the allowlist. Covers create / update / delete and moves; returns preview or errors. |
-| `catalog.applyProposal(proposal, { confirmed: true })` | Write, only after explicit confirmation. |
+| `catalog.listLowStock(limit?)` | Items at or below `min_stock`. |
+| `catalog.listMovements(opts?)` | Recent ledger rows (`item_id?`, `limit?`). |
+| `catalog.abc(days?)` | ABC by outbound volume (Rust when available). |
+| `catalog.replenishment(opts?)` | Replenishment suggestions (`lead_time_days`, `safety_days`). |
+| `catalog.validateProposal(proposal)` | Check against the allowlist. Covers create / update / delete, moves and stock_ops; returns preview or errors. |
+| `catalog.applyProposal(proposal, { confirmed: true, confirmedStockWrites? })` | Write, only after explicit confirmation. `stock_ops` also need `confirmedStockWrites: true`. |
 
 ### UI, settings and network
 
@@ -96,13 +101,13 @@ There is no silent auto-update. The operator chooses **Check**, then **Download*
 
 ## Proposal allowlist
 
-**Item fields allowed:** `name`, `sku`, `category`, `description`, `print_name`, `manufacturer`, `origin`, `supplier_sku`, `unit_symbol`.
+**Item fields allowed:** `name`, `sku`, `category`, `description`, `print_name`, `manufacturer`, `origin`, `supplier_sku`, `unit_symbol`, `min_stock`, `barcodes`, `custom_fields`.
 
 **Category operations:** create and rename by name. These still require confirmation and the `categories_edit` right.
 
-**Stock:** moves of quantity between locations.
+**Stock:** moves of quantity between locations. Optional `stock_ops` (`receive` / `adjust`) require a second confirmation flag (`confirmedStockWrites`).
 
-**Not allowed:** `sale_price`, `cost_price`, photos, direct stock quantity edits, arbitrary SQL.
+**Not allowed:** `sale_price`, `cost_price`, photos, arbitrary SQL.
 
 ## Legacy folder plugins
 
