@@ -38,6 +38,7 @@ host.js         # optional; no database access
   "version": "0.1.0",
   "description": "…",
   "author": "krwg",
+  "repository": "https://github.com/krwg/chat-agent",
   "minAppVersion": "0.6.3",
   "permissions": ["catalog.read", "catalog.propose", "net.fetch"],
   "contributes": {
@@ -48,10 +49,21 @@ host.js         # optional; no database access
 ```
 
 - `id` — stable folder name under `%userData%/plugins/org-{orgId}/{id}/`
+- `repository` — GitHub URL or `owner/repo`. After install, **Settings → Additional processings** can open the repo README (full markdown window, same pattern as app release notes) and check/download a newer `.mep` from GitHub Releases
 - `minAppVersion` — host refuses install if Metrika is older
 - `permissions` — declared capabilities; host enforces them on bridge calls
 - `contributes.ui` — required for `.mep` (at least one entry)
 - `contributes.placement` — where the processing appears in navigation groups
+
+### README and updates from the client
+
+When `repository` points at GitHub:
+
+1. **README** — Metrika fetches `README.ru.md` (RU locale) or `README.md` from the default branch and opens it in a floating markdown window.
+2. **Check** — reads `GET /repos/{owner}/{repo}/releases/latest`, compares semver to the installed version, looks for a `.mep` (or `.zip`) asset.
+3. **Download** — downloads that asset and reinstalls via the same path as «Add from file…» (replaces the org plugin folder).
+
+No silent auto-update: the operator chooses Check, then Download.
 
 ## Host API (`window.mepHost`)
 

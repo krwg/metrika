@@ -225,6 +225,9 @@ export interface MetrikaApi {
   uninstallPlugin: (...args: any[]) => Promise<any>;
   openPluginUi: (...args: any[]) => Promise<any>;
   getPluginUiEntry: (...args: any[]) => Promise<any>;
+  fetchPluginReadme: (...args: any[]) => Promise<any>;
+  checkPluginUpdate: (...args: any[]) => Promise<any>;
+  installPluginUpdate: (...args: any[]) => Promise<any>;
   listPriceTypes: (...args: any[]) => Promise<any>;
   listPrintForms: (...args: any[]) => Promise<any>;
   listPrintTemplates: (...args: any[]) => Promise<any>;

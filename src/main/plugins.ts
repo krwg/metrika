@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { pathToFileURL } from 'url';
-import { app, dialog } from 'electron';
+import { app, dialog, net } from 'electron';
 import extractZip from 'extract-zip';
 import * as eventBus from './eventBus';
 import { getDb } from './db';
@@ -21,6 +21,8 @@ export type PluginManifest = {
   version?: string;
   description?: string;
   author?: string;
+  /** GitHub repo URL or `owner/repo` — README and release updates. */
+  repository?: string;
   minAppVersion?: string;
   enabled?: boolean;
   permissions?: string[];
@@ -127,12 +129,14 @@ function normalizeManifest(raw: any): PluginManifest {
       }))
       .filter((u: PluginUiContribution) => u.entry && !u.entry.includes('..'))
     : undefined;
+  const repository = normalizeRepository(raw.repository);
   return {
     id,
     name,
     version: raw.version ? String(raw.version) : undefined,
     description: raw.description ? String(raw.description) : undefined,
     author: raw.author ? String(raw.author) : undefined,
+    repository: repository || undefined,
     minAppVersion: raw.minAppVersion ? String(raw.minAppVersion) : undefined,
     permissions: Array.isArray(raw.permissions) ? raw.permissions.map(String) : [],
     contributes: {
@@ -145,6 +149,40 @@ function normalizeManifest(raw: any): PluginManifest {
         : undefined,
     },
   };
+}
+
+function normalizeRepository(raw: unknown): string {
+  if (!raw) return '';
+  if (typeof raw === 'string') return raw.trim();
+  if (typeof raw === 'object' && raw && 'url' in (raw as any)) {
+    return String((raw as any).url || '').trim();
+  }
+  return '';
+}
+
+export function parseGithubRepo(repository?: string): { owner: string; repo: string; url: string } | null {
+  const raw = normalizeRepository(repository);
+  if (!raw) return null;
+  const fromUrl = raw.match(/github\.com[/:]([^/\s]+)\/([^/\s#?]+)/i);
+  const fromShort = !fromUrl && raw.match(/^([^/\s]+)\/([^/\s#?]+)$/);
+  const m = fromUrl || fromShort;
+  if (!m) return null;
+  const owner = m[1];
+  const repo = m[2].replace(/\.git$/i, '');
+  if (!owner || !repo) return null;
+  return { owner, repo, url: `https://github.com/${owner}/${repo}` };
+}
+
+async function githubFetch(url: string, accept?: string) {
+  const res = await net.fetch(url, {
+    method: 'GET',
+    headers: {
+      Accept: accept || 'application/vnd.github+json',
+      'User-Agent': 'Metrika-MEP',
+      'X-GitHub-Api-Version': '2022-11-28',
+    },
+  });
+  return res;
 }
 
 function detectSource(dir: string, manifest: PluginManifest): 'folder' | 'mep' {
@@ -449,4 +487,117 @@ export function openPluginUi(pluginId: string, uiId?: string) {
     entryHtml,
     pluginDir: plugin.dir,
   });
+}
+
+export async function fetchPluginReadme(pluginId: string, locale?: string) {
+  registry.requireSession();
+  registry.requirePerm('settings');
+  ensurePluginsLoaded();
+  const plugin = getLoadedPlugin(String(pluginId));
+  if (!plugin) throw new Error('Обработка не найдена');
+  const gh = parseGithubRepo(plugin.manifest.repository);
+  if (!gh) throw new Error('В plugin.json нет repository (GitHub)');
+
+  const preferRu = String(locale || '').toLowerCase().startsWith('ru');
+  const candidates = preferRu
+    ? ['README.ru.md', 'README.md', 'Readme.md']
+    : ['README.md', 'README.ru.md', 'Readme.md'];
+
+  let lastStatus = 0;
+  for (const file of candidates) {
+    const rawUrl = `https://raw.githubusercontent.com/${gh.owner}/${gh.repo}/HEAD/${file}`;
+    const res = await githubFetch(rawUrl, 'text/plain');
+    lastStatus = res.status;
+    if (!res.ok) continue;
+    const markdown = await res.text();
+    if (!String(markdown || '').trim()) continue;
+    return {
+      ok: true,
+      plugin_id: plugin.manifest.id,
+      name: plugin.manifest.name,
+      repository: gh.url,
+      file,
+      markdown,
+    };
+  }
+  throw new Error(lastStatus === 404
+    ? 'README.md в репозитории не найден'
+    : `Не удалось загрузить README (${lastStatus || 'сеть'})`);
+}
+
+export async function checkPluginUpdate(pluginId: string) {
+  registry.requireSession();
+  registry.requirePerm('settings');
+  ensurePluginsLoaded();
+  const plugin = getLoadedPlugin(String(pluginId));
+  if (!plugin) throw new Error('Обработка не найдена');
+  const gh = parseGithubRepo(plugin.manifest.repository);
+  if (!gh) throw new Error('В plugin.json нет repository (GitHub)');
+
+  const apiUrl = `https://api.github.com/repos/${gh.owner}/${gh.repo}/releases/latest`;
+  const res = await githubFetch(apiUrl);
+  if (res.status === 404) {
+    return {
+      ok: true,
+      plugin_id: plugin.manifest.id,
+      currentVersion: plugin.manifest.version || '0.0.0',
+      phase: 'not-available' as const,
+      repository: gh.url,
+      message: 'Релизов пока нет',
+    };
+  }
+  if (!res.ok) {
+    throw new Error(`GitHub Releases: HTTP ${res.status}`);
+  }
+  const data = await res.json() as any;
+  const tag = String(data?.tag_name || data?.name || '').trim();
+  const remoteVersion = tag.replace(/^v/i, '');
+  const assets = Array.isArray(data?.assets) ? data.assets : [];
+  const mepAsset = assets.find((a: any) => /\.mep$/i.test(String(a?.name || '')))
+    || assets.find((a: any) => /\.zip$/i.test(String(a?.name || '')));
+  const current = plugin.manifest.version || '0.0.0';
+  const newer = remoteVersion && cmpSemver(remoteVersion, current) > 0;
+  return {
+    ok: true,
+    plugin_id: plugin.manifest.id,
+    name: plugin.manifest.name,
+    repository: gh.url,
+    currentVersion: current,
+    remoteVersion: remoteVersion || null,
+    releaseUrl: data?.html_url ? String(data.html_url) : `${gh.url}/releases`,
+    releaseNotes: data?.body != null ? String(data.body) : '',
+    assetName: mepAsset?.name ? String(mepAsset.name) : null,
+    assetUrl: mepAsset?.browser_download_url ? String(mepAsset.browser_download_url) : null,
+    phase: newer ? 'available' as const : 'not-available' as const,
+    checkedAt: new Date().toISOString(),
+  };
+}
+
+export async function installPluginUpdate(pluginId: string) {
+  registry.requireSession();
+  registry.requirePerm('settings');
+  const status = await checkPluginUpdate(pluginId);
+  if (status.phase !== 'available' || !status.assetUrl) {
+    throw new Error(status.assetUrl
+      ? 'Обновление не требуется'
+      : 'В релизе нет файла .mep');
+  }
+  const tmp = path.join(os.tmpdir(), `metrika-mep-update-${pluginId}-${Date.now()}.mep`);
+  try {
+    const res = await githubFetch(status.assetUrl, 'application/octet-stream');
+    if (!res.ok) throw new Error(`Скачивание: HTTP ${res.status}`);
+    const buf = Buffer.from(await res.arrayBuffer());
+    fs.writeFileSync(tmp, buf);
+    const result = await installFromFile(tmp);
+    return {
+      ...result,
+      update: {
+        from: status.currentVersion,
+        to: status.remoteVersion,
+        assetName: status.assetName,
+      },
+    };
+  } finally {
+    try { fs.unlinkSync(tmp); } catch { /* ignore */ }
+  }
 }

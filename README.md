@@ -101,7 +101,14 @@ Serial COM scanners are supported through `serialport`. The scanning workflow ac
 
 ### External processings (`.mep`)
 
-Install a single `.mep` file under **Settings → Additional processings**. Each processing can open its own form window and talk to the catalog only through a safe host bridge (read / propose / apply with confirm). Format: [`docs/plugins-mep.md`](docs/plugins-mep.md). Example processing: [Chat Agent](https://github.com/krwg/chat-agent).
+Install a single `.mep` file under **Settings → Additional processings**. Each processing opens its own form (window or docked tab) and talks to the catalog only through `window.mepHost` — read, validate a proposal, apply after explicit confirm. No raw SQL, no prices/photos on the allowlist.
+
+If `plugin.json` declares `repository` (GitHub URL or `owner/repo`), the same settings screen can:
+
+- open the processing **README** in a floating markdown window (same renderer as app release notes);
+- **check** GitHub Releases for a newer `.mep` and **download** it into the current organization store.
+
+Format and host API: [`docs/plugins-mep.md`](docs/plugins-mep.md). Reference processing: [Chat Agent](https://github.com/krwg/chat-agent).
 
 ### Reporting and analytics
 
@@ -187,9 +194,17 @@ Application data is stored under:
 %APPDATA%\metrika\
 ```
 
-The directory contains the application registry and separate warehouse databases for individual organizations.
+The directory contains the application registry and separate warehouse databases for individual organizations. Installed `.mep` processings are copied per organization:
+
+```text
+%APPDATA%\metrika\plugins\org-{organizationId}\{pluginId}\
+```
 
 A fresh installation starts with an empty organization list. No demo organization, pre-seeded users or default administrator credentials are created.
+
+### External processing bridge
+
+MEP forms load in an Electron `webview` with a dedicated preload. The form sees `window.mepHost` only: catalog read, proposal validate/apply, scoped settings, theme/locale sync, and optional `ai.proxyFetch`. Host APIs that touch SQLite or the Rust stock engine stay in the main process behind session and permission checks. See [`docs/plugins-mep.md`](docs/plugins-mep.md).
 
 ### Operational flow
 

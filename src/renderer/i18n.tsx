@@ -24,8 +24,8 @@ export function bundledShortVersion(): string {
 
 const RU: Dict = {
   appName: 'Metrika',
-  appNameShort: 'Metrika Home',
-  appTitle: 'Metrika Home',
+  appNameShort: 'Метрика Домашняя',
+  appTitle: 'Метрика Домашняя',
   overview: 'Обзор',
   items: 'Товары',
   categories: 'Категории',

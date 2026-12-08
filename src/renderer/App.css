@@ -966,17 +966,19 @@ button:disabled { cursor: not-allowed; opacity: .55; }
   width: 36px;
   height: 36px;
   border-radius: 0;
-  border: 1px solid color-mix(in srgb, var(--primary) 55%, var(--border));
-  background: #2a2a22;
+  border: 0;
+  background: transparent;
   color: #e6c200;
   font-size: 18px;
   font-weight: 700;
   line-height: 1;
+  overflow: hidden;
+  flex-shrink: 0;
 }
 .logo-mark img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 .logo-text { font-size: 20px; font-weight: 700; letter-spacing: .1px; }
@@ -1342,7 +1344,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .launcher-1c-brand { display: flex; align-items: center; gap: 10px; }
 .launcher-1c-brand .logo-mark {
   width: 36px; height: 36px; font-size: 18px; border-radius: 0;
-  background: #2a2a22; color: #e6c200; border: 1px solid #b89a00;
+  background: transparent; color: #e6c200; border: 0;
   display: grid; place-items: center; flex-shrink: 0; font-weight: 700;
 }
 .launcher-1c-brand .logo-text { font-size: 18px; font-weight: 700; color: var(--text); line-height: 1.2; }
@@ -1412,7 +1414,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 [data-theme='light'] .launcher-only,
 [data-theme='light'] .launcher-shell { background: #f7f7f2; }
 [data-theme='light'] .launcher-1c { background: #f7f7f2; }
-[data-theme='light'] .launcher-1c-brand .logo-mark { background: #2a2a22; color: #e6c200; border-color: #c9a820; }
+[data-theme='light'] .launcher-1c-brand .logo-mark { background: transparent; color: #e6c200; border-color: transparent; }
 [data-theme='light'] .launcher-1c-title { color: #3d6b66; }
 [data-theme='light'] .launcher-1c-list { border-color: #a8a89c; background: #fff; }
 [data-theme='light'] .launcher-1c-item.selected { background: #fff4b8; border-color: #c9a820; color: #6b5600; }
@@ -1420,7 +1422,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 [data-theme='light'] .launcher-1c-meta { background: #ecece4; border-color: #cfcfc4; color: #5a5a52; }
 [data-theme='dark'] .launcher-only,
 [data-theme='dark'] .launcher-shell { background: var(--surface); }
-[data-theme='dark'] .launcher-1c-brand .logo-mark { background: #2a2a22; color: #e6c200; border-color: #b89a00; }
+[data-theme='dark'] .launcher-1c-brand .logo-mark { background: transparent; color: #e6c200; border-color: transparent; }
 [data-theme='dark'] .launcher-1c-item.selected { background: #454536; border-color: #e6c200; color: #ffd83d; }
 .console-dock {
   --console-bg: #1e1e1e; --console-fg: #d4d4d4; --console-border: #333;
@@ -3032,7 +3034,7 @@ tr.clickable-row.selected { background: color-mix(in srgb, var(--primary) 12%, t
 [data-theme='dark'], [data-theme='dark'] { color-scheme: dark; }
 [data-theme='light'] .logo-mark,
 [data-theme='dark'] .logo-mark,
-[data-theme='oled'] .logo-mark { color: #e6c200; background: #2a2a22; }
+[data-theme='oled'] .logo-mark { color: #e6c200; background: transparent; }
 
 .btn, .btn-barcode-add, .card, .table-wrap, .location-card, .stat-card, .modal, .zone-chip, .floating-widget,
 .filter-chip, .history-chip, .theme-option, .nav-item, .workspace-tab, .tsd-order,

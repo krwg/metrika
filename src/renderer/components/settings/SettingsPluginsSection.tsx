@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useI18n } from '../../i18n';
 import { askConfirm } from '../../confirm';
+import FloatingWidget from '../FloatingWidget';
+import MarkdownView from '../MarkdownView';
 
 type PluginRow = {
   enabled: boolean;
@@ -13,18 +15,33 @@ type PluginRow = {
     version?: string;
     description?: string;
     author?: string;
+    repository?: string;
     contributes?: { ui?: Array<{ id: string; title: string }>; placement?: string[] };
   };
+};
+
+type PluginUpdateInfo = {
+  phase?: 'available' | 'not-available';
+  currentVersion?: string;
+  remoteVersion?: string | null;
+  assetName?: string | null;
+  releaseNotes?: string;
+  message?: string;
 };
 
 export default function SettingsPluginsSection(props: {
   onNotice: (message: string) => void;
 }) {
-  const { tr } = useI18n();
+  const { tr, locale } = useI18n();
   const { onNotice } = props;
   const [rows, setRows] = useState<PluginRow[]>([]);
   const [busy, setBusy] = useState(false);
+  const [busyId, setBusyId] = useState('');
   const [root, setRoot] = useState('');
+  const [readmeOpen, setReadmeOpen] = useState(false);
+  const [readmeTitle, setReadmeTitle] = useState('');
+  const [readmeBody, setReadmeBody] = useState('');
+  const [updates, setUpdates] = useState<Record<string, PluginUpdateInfo>>({});
 
   const reload = useCallback(async () => {
     try {
@@ -59,6 +76,81 @@ export default function SettingsPluginsSection(props: {
     }
   }
 
+  async function openReadme(p: PluginRow) {
+    if (!p.manifest.repository) {
+      onNotice(tr('У обработки нет repository в plugin.json', 'Processing has no repository in plugin.json'));
+      return;
+    }
+    setBusyId(p.manifest.id);
+    try {
+      const r = await (window as any).api.fetchPluginReadme?.(p.manifest.id, locale);
+      setReadmeTitle(`${p.manifest.name}${r?.file ? ` · ${r.file}` : ''}`);
+      setReadmeBody(String(r?.markdown || ''));
+      setReadmeOpen(true);
+    } catch (e: any) {
+      onNotice(e?.message || tr('Не удалось загрузить README', 'Could not load README'));
+    } finally {
+      setBusyId('');
+    }
+  }
+
+  async function checkUpdate(p: PluginRow) {
+    if (!p.manifest.repository) {
+      onNotice(tr('У обработки нет repository в plugin.json', 'Processing has no repository in plugin.json'));
+      return;
+    }
+    setBusyId(p.manifest.id);
+    try {
+      const r = await (window as any).api.checkPluginUpdate?.(p.manifest.id) as PluginUpdateInfo;
+      setUpdates((prev) => ({ ...prev, [p.manifest.id]: r || {} }));
+      if (r?.phase === 'available') {
+        onNotice(tr(
+          `Доступна ${p.manifest.name} ${r.remoteVersion}`,
+          `${p.manifest.name} ${r.remoteVersion} available`,
+        ));
+      } else {
+        onNotice(tr(
+          r?.message || `${p.manifest.name}: актуальная версия`,
+          r?.message || `${p.manifest.name}: up to date`,
+        ));
+      }
+    } catch (e: any) {
+      onNotice(e?.message || tr('Ошибка проверки', 'Check failed'));
+    } finally {
+      setBusyId('');
+    }
+  }
+
+  async function installUpdate(p: PluginRow) {
+    const info = updates[p.manifest.id];
+    if (info?.phase !== 'available') return;
+    const ok = await askConfirm(tr(
+      `Установить ${p.manifest.name} ${info.remoteVersion}? Текущая: ${info.currentVersion || p.manifest.version || '—'}.`,
+      `Install ${p.manifest.name} ${info.remoteVersion}? Current: ${info.currentVersion || p.manifest.version || '—'}.`,
+    ));
+    if (!ok) return;
+    setBusyId(p.manifest.id);
+    try {
+      const r = await (window as any).api.installPluginUpdate?.(p.manifest.id);
+      if (r?.ok) {
+        onNotice(tr(
+          `Обновлено: ${p.manifest.name} → ${r.update?.to || info.remoteVersion}`,
+          `Updated: ${p.manifest.name} → ${r.update?.to || info.remoteVersion}`,
+        ));
+        setUpdates((prev) => {
+          const next = { ...prev };
+          delete next[p.manifest.id];
+          return next;
+        });
+        await reload();
+      }
+    } catch (e: any) {
+      onNotice(e?.message || tr('Ошибка установки', 'Install failed'));
+    } finally {
+      setBusyId('');
+    }
+  }
+
   const visible = rows.filter((p) => p.source !== 'builtin' || p.hasUi);
 
   return (
@@ -66,8 +158,8 @@ export default function SettingsPluginsSection(props: {
       <div className="section-label">{tr('Дополнительные обработки', 'Additional processings')}</div>
       <p className="muted" style={{ marginTop: 0 }}>
         {tr(
-          'Установка из файла .mep: форма обработки и безопасный доступ к каталогу.',
-          'Install from a .mep file: processing form and safe catalog access.',
+          'Установка из файла .mep: форма обработки и безопасный доступ к каталогу. Если в plugin.json указан repository, доступны README с GitHub и проверка обновлений.',
+          'Install from a .mep file: processing form and safe catalog access. With repository in plugin.json, README from GitHub and update checks are available.',
         )}
       </p>
       <div className="settings-actions" style={{ marginBottom: 12 }}>
@@ -105,6 +197,8 @@ export default function SettingsPluginsSection(props: {
           <tbody>
             {visible.map((p) => {
               const ui = p.manifest.contributes?.ui?.[0];
+              const update = updates[p.manifest.id];
+              const rowBusy = busyId === p.manifest.id;
               return (
                 <tr key={p.manifest.id}>
                   <td>
@@ -112,17 +206,24 @@ export default function SettingsPluginsSection(props: {
                     {p.manifest.description && (
                       <div className="muted" style={{ fontSize: 12 }}>{p.manifest.description}</div>
                     )}
+                    {update?.phase === 'available' && (
+                      <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+                        {tr('Доступна', 'Available')}: <strong className="mono">{update.remoteVersion}</strong>
+                        {update.assetName ? ` · ${update.assetName}` : ''}
+                      </div>
+                    )}
                   </td>
                   <td><code>{p.manifest.id}</code></td>
                   <td>{p.manifest.version || '—'}</td>
                   <td>{p.source === 'mep' ? '.mep' : p.source}</td>
                   <td>{p.enabled ? tr('Вкл', 'On') : tr('Выкл', 'Off')}</td>
                   <td>
-                    <div className="settings-actions" style={{ justifyContent: 'flex-end' }}>
+                    <div className="settings-actions" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                       {ui && p.enabled && (
                         <button
                           type="button"
                           className="btn btn-secondary"
+                          disabled={rowBusy}
                           onClick={async () => {
                             try {
                               await (window as any).api.openPluginUi?.(p.manifest.id, ui.id);
@@ -134,9 +235,38 @@ export default function SettingsPluginsSection(props: {
                           {tr('Открыть', 'Open')}
                         </button>
                       )}
+                      {p.manifest.repository && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            disabled={rowBusy}
+                            onClick={() => void openReadme(p)}
+                          >
+                            README
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            disabled={rowBusy}
+                            onClick={() => void checkUpdate(p)}
+                          >
+                            {tr('Проверить', 'Check')}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            disabled={rowBusy || update?.phase !== 'available'}
+                            onClick={() => void installUpdate(p)}
+                          >
+                            {tr('Скачать', 'Download')}
+                          </button>
+                        </>
+                      )}
                       <button
                         type="button"
                         className="btn btn-secondary"
+                        disabled={rowBusy}
                         onClick={async () => {
                           try {
                             await (window as any).api.setPluginEnabled?.(p.manifest.id, !p.enabled);
@@ -152,6 +282,7 @@ export default function SettingsPluginsSection(props: {
                         <button
                           type="button"
                           className="btn btn-secondary"
+                          disabled={rowBusy}
                           onClick={async () => {
                             const ok = await askConfirm(
                               tr(`Удалить «${p.manifest.name}»?`, `Remove “${p.manifest.name}”?`),
@@ -176,6 +307,18 @@ export default function SettingsPluginsSection(props: {
           </tbody>
         </table>
       </div>
+
+      {readmeOpen && readmeBody ? (
+        <FloatingWidget
+          title={readmeTitle || 'README'}
+          open
+          onClose={() => setReadmeOpen(false)}
+          width={720}
+          zIndex={1900}
+        >
+          <MarkdownView source={readmeBody} className="markdown-view-window" />
+        </FloatingWidget>
+      ) : null}
     </section>
   );
 }

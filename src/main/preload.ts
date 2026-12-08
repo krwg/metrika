@@ -247,6 +247,9 @@ contextBridge.exposeInMainWorld('api', {
   uninstallPlugin: (id: string) => ipcRenderer.invoke('plugins:uninstall', id),
   openPluginUi: (pluginId: string, uiId?: string) => ipcRenderer.invoke('plugins:openUi', pluginId, uiId),
   getPluginUiEntry: (pluginId: string, uiId?: string) => ipcRenderer.invoke('plugins:uiEntry', pluginId, uiId),
+  fetchPluginReadme: (pluginId: string, locale?: string) => ipcRenderer.invoke('plugins:fetchReadme', pluginId, locale),
+  checkPluginUpdate: (pluginId: string) => ipcRenderer.invoke('plugins:checkUpdate', pluginId),
+  installPluginUpdate: (pluginId: string) => ipcRenderer.invoke('plugins:installUpdate', pluginId),
   listRecentEvents: (limit?: number) => ipcRenderer.invoke('events:recent', limit),
 
   edoLegalSettings: () => ipcRenderer.invoke('edoLegal:settings'),

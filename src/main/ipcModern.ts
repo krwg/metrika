@@ -966,6 +966,21 @@ export function registerModernIpcHandlers() {
     registry.requireSession();
     return plugins.getPluginUiEntry(String(pluginId), uiId ? String(uiId) : undefined);
   });
+  ipcMain.handle('plugins:fetchReadme', async (_e, pluginId: string, locale?: string) => {
+    registry.requireSession();
+    requirePerm('settings');
+    return plugins.fetchPluginReadme(String(pluginId), locale ? String(locale) : undefined);
+  });
+  ipcMain.handle('plugins:checkUpdate', async (_e, pluginId: string) => {
+    registry.requireSession();
+    requirePerm('settings');
+    return plugins.checkPluginUpdate(String(pluginId));
+  });
+  ipcMain.handle('plugins:installUpdate', async (_e, pluginId: string) => {
+    registry.requireSession();
+    requirePerm('settings');
+    return plugins.installPluginUpdate(String(pluginId));
+  });
 
   function mepPerms(pluginId: string) {
     plugins.ensurePluginsLoaded();
