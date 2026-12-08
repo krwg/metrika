@@ -6,7 +6,7 @@ import type { Page } from './WorkspaceChrome';
 
 type Props = {
   page: string;
-  onChange: (p: Page) => void;
+  onChange: (p: Page, meta?: { title?: string }) => void;
   open?: boolean;
   onClose?: () => void;
   collapsed?: boolean;
@@ -232,7 +232,7 @@ export default function Sidebar({ page, onChange, open = true, onClose, collapse
 
   async function pickItem(it: NavItem) {
     // MEP: open as a normal workspace tab (docked). Separate window is available from the tab toolbar.
-    onChange(it.id as Page);
+    onChange(it.id as Page, { title: itemLabel(it) });
     setOpenGroupId(null);
     onClose?.();
   }

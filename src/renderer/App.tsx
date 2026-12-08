@@ -267,7 +267,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
       ? 'tsd' as const
       : null;
 
-  const openPage = useCallback((nextPage: Page, opts?: { historyType?: string; split?: boolean; settingsSection?: string }) => {
+  const openPage = useCallback((nextPage: Page, opts?: { historyType?: string; split?: boolean; settingsSection?: string; title?: string }) => {
     if (nextPage === 'config') {
       setNotice(tr('Раздел недоступен', 'Section unavailable'));
       return;
@@ -283,6 +283,7 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
       setSettingsFocusSection(opts.settingsSection);
       try { sessionStorage.setItem('metrika.settings.section', opts.settingsSection); } catch { /* ignore */ }
     }
+    const tabTitle = opts?.title || (String(nextPage).startsWith('mep_') ? resolvePageTitle(String(nextPage), undefined, t) : undefined);
     if (opts?.split) {
       if (nextPage === page) {
         setNotice(tr('Выберите другой раздел для второй половины экрана', 'Pick a different section for the split pane'));
@@ -290,19 +291,22 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
       }
       setTabs((current) => {
         if (current.some((tab) => tab.page === nextPage)) return current;
-        return [...current, makeTab(nextPage)];
+        return [...current, makeTab(nextPage, tabTitle, t)];
       });
       setSplitPage(nextPage);
       setRecent((current) => [nextPage, ...current.filter((entry) => entry !== nextPage)].slice(0, 12));
       return;
     }
     setTabs((current) => {
-      if (current.some((tab) => tab.page === nextPage)) return current;
-      return [...current, makeTab(nextPage)];
+      if (current.some((tab) => tab.page === nextPage)) {
+        if (!tabTitle) return current;
+        return current.map((tab) => (tab.page === nextPage && tabTitle ? { ...tab, title: tabTitle } : tab));
+      }
+      return [...current, makeTab(nextPage, tabTitle, t)];
     });
     setActiveTabId(nextPage);
     setRecent((current) => [nextPage, ...current.filter((entry) => entry !== nextPage)].slice(0, 12));
-  }, [session, setNotice, page]);
+  }, [session, setNotice, page, t, tr]);
 
   useEffect(() => {
     const unsub = (window as any).api?.onFocusEntity?.((payload: any) => {

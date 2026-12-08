@@ -51,7 +51,12 @@ export function resolvePageTitle(page: string, customLabels?: Record<string, str
     const rest = page.slice(4);
     const idx = rest.lastIndexOf('_');
     const pluginId = idx > 0 ? rest.slice(0, idx) : rest;
-    return customLabels?.[page] || pluginId || page;
+    const pretty = String(pluginId || '')
+      .split(/[-_]/g)
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join('-');
+    return customLabels?.[page] || pretty || pluginId || page;
   }
   return page;
 }
@@ -341,7 +346,7 @@ export default function WorkspaceChrome({
               if (outside) onDetachTab(id);
             }}
           >
-            <span className="workspace-tab-title">{pageTitle(tab.page, t)}</span>
+            <span className="workspace-tab-title">{tab.title || resolvePageTitle(tab.page, undefined, t)}</span>
             {tabs.length > 1 && (
               <button
                 type="button"
