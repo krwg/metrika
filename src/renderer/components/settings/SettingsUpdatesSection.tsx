@@ -2,6 +2,8 @@
 import { useI18n } from '../../i18n';
 import { askConfirm } from '../../confirm';
 import ThemedSelect from '../ThemedSelect';
+import FloatingWidget from '../FloatingWidget';
+import MarkdownView from '../MarkdownView';
 
 type UpdateStatus = {
   phase?: string;
@@ -38,6 +40,13 @@ export default function SettingsUpdatesSection(props: {
     available?: boolean;
     load_error?: string | null;
   } | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
+
+  const releaseNotesText = useMemo(() => {
+    const raw = updateStatus?.info?.releaseNotes;
+    if (!raw) return '';
+    return typeof raw === 'string' ? raw : JSON.stringify(raw, null, 2);
+  }, [updateStatus?.info?.releaseNotes]);
 
   const phaseLabel = useMemo(() => {
     const map: Record<string, string> = {
@@ -126,15 +135,35 @@ export default function SettingsUpdatesSection(props: {
         <div className="form-error" style={{ marginTop: 12 }}>{updateStatus.error}</div>
       )}
 
-      {updateStatus?.info?.releaseNotes ? (
+      {releaseNotesText ? (
         <div className="settings-updates-notes">
-          <div className="section-label">{tr('Заметки к версии', 'Release notes')}</div>
-          <pre>
-            {typeof updateStatus.info.releaseNotes === 'string'
-              ? updateStatus.info.releaseNotes
-              : JSON.stringify(updateStatus.info.releaseNotes, null, 2)}
-          </pre>
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <div className="section-label" style={{ margin: 0 }}>{tr('Заметки к версии', 'Release notes')}</div>
+            <button type="button" className="btn btn-text" onClick={() => setNotesOpen(true)}>
+              {tr('Открыть окном', 'Open in window')}
+            </button>
+          </div>
+          <button
+            type="button"
+            className="settings-updates-notes-preview"
+            onClick={() => setNotesOpen(true)}
+            title={tr('Открыть заметки', 'Open notes')}
+          >
+            <MarkdownView source={releaseNotesText} />
+          </button>
         </div>
+      ) : null}
+
+      {notesOpen && releaseNotesText ? (
+        <FloatingWidget
+          title={`${tr('Заметки к версии', 'Release notes')}${updateStatus?.info?.version ? ` · ${updateStatus.info.version}` : ''}`}
+          open
+          onClose={() => setNotesOpen(false)}
+          width={720}
+          zIndex={1900}
+        >
+          <MarkdownView source={releaseNotesText} className="markdown-view-window" />
+        </FloatingWidget>
       ) : null}
 
       <div className="settings-updates-steps">

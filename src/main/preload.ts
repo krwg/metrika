@@ -375,8 +375,9 @@ contextBridge.exposeInMainWorld('api', {
   listAudit: (limit?: number) => ipcRenderer.invoke('audit:list', limit),
   logAudit: (action: string, detail?: string, entity?: string, entityId?: string | number | null) =>
     ipcRenderer.invoke('audit:log', action, detail, entity, entityId),
-  logClientEvent: (payload: { level?: string; text?: string; detail?: string }) => ipcRenderer.invoke('audit:logClient', payload),
+  logClientEvent: (payload: { level?: string; text?: string; detail?: string; entity?: string }) => ipcRenderer.invoke('audit:logClient', payload),
   openDetachedPage: (page: string, title?: string) => ipcRenderer.invoke('shell:openDetachedPage', page, title),
+  openExternal: (url: string) => ipcRenderer.invoke('shell:openExternal', url),
   listAppWindows: () => ipcRenderer.invoke('shell:listAppWindows'),
   focusEntity: (payload: { type?: string; id?: number | string; page?: string }) => ipcRenderer.invoke('shell:focusEntity', payload),
   focusMainWindow: () => ipcRenderer.invoke('shell:focusMain'),

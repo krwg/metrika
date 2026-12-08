@@ -139,6 +139,8 @@ import {
   nextDocumentNo,
   nextCatalogCode,
   normalizeBarcodes,
+  findItemIdByBarcode,
+  findLocationIdByBarcode,
   listItemVariants,
   createItemVariant,
   previewNextDocumentNo,
@@ -331,9 +333,9 @@ export function registerIpcHandlers(scanner: ScannerManager) {
 
   ipcMain.handle('items:findByBarcode', (_e, barcode: string) => {
     const db = getDb();
-    const code = String(barcode || '').trim();
-    if (!code) return null;
-    const item = db.prepare(`SELECT i.*, u.name AS unit_name, u.symbol AS unit_symbol FROM items i LEFT JOIN units u ON u.id = i.unit_id WHERE i.barcode = ? OR EXISTS (SELECT 1 FROM item_barcodes b WHERE b.item_id = i.id AND b.barcode = ?) LIMIT 1`).get(code, code) as any;
+    const id = findItemIdByBarcode(String(barcode || ''));
+    if (!id) return null;
+    const item = db.prepare(`SELECT i.*, u.name AS unit_name, u.symbol AS unit_symbol FROM items i LEFT JOIN units u ON u.id = i.unit_id WHERE i.id = ? LIMIT 1`).get(id) as any;
     if (!item) return null;
     return hydrateItem(item);
   });
@@ -1647,7 +1649,9 @@ body{font-family:"Segoe UI",Arial,sans-serif;margin:0;color:#111}
     return mapped.filter((row) => registry.locationInScope(Number(row.id), scope));
   });
   ipcMain.handle('locations:findByBarcode', (_e, barcode: string) => {
-    return getDb().prepare('SELECT * FROM locations WHERE barcode = ?').get(barcode.trim()) || null;
+    const id = findLocationIdByBarcode(String(barcode || ''));
+    if (!id) return null;
+    return getDb().prepare('SELECT * FROM locations WHERE id = ?').get(id) || null;
   });
   ipcMain.handle('locations:contents', (_e, locationId: number) => {
     return getDb().prepare(`SELECT i.id, i.barcode, i.name, i.print_name, i.sku, i.category, i.min_stock, u.symbol AS unit_symbol,

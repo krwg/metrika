@@ -43,7 +43,8 @@ import LocationContentsDialog from './components/LocationContentsDialog';
 import FloatingWidget from './components/FloatingWidget';
 import ItemDialog from './components/ItemDialog';
 import CommandPalette from './components/CommandPalette';
-import { bundledShortVersion, useI18n } from './i18n';
+import { bundledAppVersion, bundledShortVersion, useI18n } from './i18n';
+import { resolveErrorEntry } from '../shared/errorCatalog';
 import { can, canOpenPage, isAdmin, isOperator, isUser } from './permissions';
 import type { ProcedureHit } from './procedureCatalog';
 import { pushRecentProcedure } from './procedureRecents';
@@ -59,7 +60,11 @@ import {
 } from './theme';
 
 function looksLikeAppError(message: string) {
-  return /не удалось|ошибк|недостаточно|не найден|отклон|нельзя|запрещ|failed|error|invalid|denied/i.test(String(message || ''));
+  const text = String(message || '');
+  if (/штрихкод не найден|barcode not found|добавьте новый товар|add a new item|новый товар по штрихкоду|new item from barcode/i.test(text)) {
+    return false;
+  }
+  return /не удалось|ошибк|недостаточно|не найден|отклон|нельзя|запрещ|failed|error|invalid|denied/i.test(text);
 }
 
 function parseDetachedPageFromHash(hash: string): Page | null {
@@ -132,7 +137,8 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
     setNotifications((current) => pushNotification(current, text, level));
     // Mirror every UI notice into the action journal (debug/control), with login from session.
     const action = level === 'error' ? 'ui.error' : level === 'warn' ? 'ui.warn' : 'ui.notify';
-    void (window as any).api?.logAudit?.(action, text, 'ui', null).catch(() => {});
+    const hit = resolveErrorEntry(text, action);
+    void (window as any).api?.logAudit?.(action, text, hit?.entity || 'ui', null).catch(() => {});
   }, []);
 
   const clearNotifications = useCallback(() => {
@@ -223,7 +229,8 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
       text,
       at: new Date().toLocaleTimeString('ru-RU'),
     }]);
-    void (window as any).api?.logClientEvent?.({ level, text }).catch(() => {});
+    const hit = resolveErrorEntry(text);
+    void (window as any).api?.logClientEvent?.({ level, text, entity: hit?.entity }).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -444,8 +451,13 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
       return;
     }
     const item = await (window as any).api.findItemByBarcode(barcode);
-    setNotice(item ? `${tr('Найден товар', 'Item found')}: ${item.name}` : tr('Штрихкод не найден. Добавьте новый товар.', 'Barcode not found. Add a new item.'));
-    setItemDialog(item ? { item, receipt: mode === 'receipt' } : { barcode, receipt: mode === 'receipt' });
+    if (item) {
+      setItemDialog({ item, receipt: mode === 'receipt' });
+      setNotice(`${tr('Найден товар', 'Item found')}: ${item.name}`);
+    } else {
+      setItemDialog({ barcode, receipt: mode === 'receipt' });
+      setNotice(tr('Новый товар по штрихкоду. Заполните карточку.', 'New item from barcode. Fill in the card.'));
+    }
     refresh();
   }, [inventorySessionId, taskId, openPage]);
 
@@ -627,8 +639,9 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
   async function openItem(ref: { id?: number; barcode?: string } | string) {
     try {
       if (typeof ref === 'string') {
-        const item = await (window as any).api.findItemByBarcode(ref);
-        if (item) setItemDialog({ item });
+        const code = String(ref || '').trim();
+        const item = code ? await (window as any).api.findItemByBarcode(code) : null;
+        setItemDialog(item ? { item } : { barcode: code || undefined });
         return;
       }
       if (ref.id) {
@@ -636,8 +649,9 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
         if (item) { setItemDialog({ item }); return; }
       }
       if (ref.barcode) {
-        const item = await (window as any).api.findItemByBarcode(ref.barcode);
-        if (item) setItemDialog({ item });
+        const code = String(ref.barcode || '').trim();
+        const item = code ? await (window as any).api.findItemByBarcode(code) : null;
+        setItemDialog(item ? { item } : { barcode: code || undefined });
       }
     } catch (error: any) {
       setNotice(error?.message || tr('Не удалось открыть товар', 'Could not open item'));
@@ -1125,18 +1139,47 @@ function WorkspaceApp({ detachedPage }: { detachedPage?: Page } = {}) {
       />
       {notice && <div className="toast" role="status">{notice}</div>}
       {aboutOpen && (
-        <FloatingWidget title={t('about')} open onClose={() => setAboutOpen(false)} width={480} zIndex={1800}>
+        <FloatingWidget title={t('about')} open onClose={() => setAboutOpen(false)} width={560} zIndex={1800}>
           <div className="about-modal" style={{ padding: 0, border: 0, boxShadow: 'none' }}>
-            <div className="section-label">{t('appTitle')}</div>
-            <h2 style={{ marginTop: 4 }}>{t('appTitle')}</h2>
-            <p>{t('warehouseAccounting')}</p>
+            <div className="section-label">{tr('Складской учёт для Windows', 'Warehouse inventory for Windows')}</div>
+            <h2 style={{ marginTop: 4 }}>Metrika</h2>
+            <p>
+              {tr(
+                'Настольная программа склада: номенклатура, адреса хранения, сканер, приход и расход, ревизия, сборка, закупки и аналитика. Данные организации хранятся локально.',
+                'Desktop warehouse app: catalog, bin addresses, scanner, receipt and issue, stocktake, assembly, purchasing and analytics. Organization data stays local.',
+              )}
+            </p>
             <div className="about-grid">
-              <div><span>{tr('Полное имя', 'Full name')}</span><strong>{t('appTitle')}</strong></div>
-              <div><span>{tr('Кратко', 'Short')}</span><strong>{t('appNameShort')}</strong></div>
-              <div><span>{tr('Версия', 'Version')}</span><strong>{bundledShortVersion()}</strong></div>
+              <div><span>{tr('Продукт', 'Product')}</span><strong>Metrika</strong></div>
+              <div><span>{tr('Версия сборки', 'Build version')}</span><strong className="mono">{bundledAppVersion()}</strong></div>
+              <div><span>{tr('Канал', 'Channel')}</span><strong className="mono">{bundledShortVersion()}</strong></div>
               <div><span>{tr('Редакция', 'Edition')}</span><strong>{locale === 'en' ? 'Home' : 'Домашняя'}</strong></div>
+              <div><span>{tr('Платформа', 'Platform')}</span><strong>Windows 10 / 11 (x64)</strong></div>
+              <div><span>{tr('Движок склада', 'Stock engine')}</span><strong>Rust + Electron</strong></div>
+              <div><span>{tr('Данные', 'Data')}</span><strong className="mono">%APPDATA%\metrika\</strong></div>
+              <div><span>{tr('Лицензия поставки', 'Distribution')}</span><strong>GitHub Releases</strong></div>
             </div>
-            <div className="modal-actions">
+            <p className="subtext" style={{ marginTop: 4 }}>
+              {tr(
+                'Репозиторий и заметки к версиям — на GitHub. Обновление: Настройки → Обновления.',
+                'Repository and release notes are on GitHub. Updates: Settings → Updates.',
+              )}
+            </p>
+            <div className="modal-actions" style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => { void (window as any).api.openExternal?.('https://github.com/krwg/metrika'); }}
+              >
+                {tr('Репозиторий', 'Repository')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => { void (window as any).api.openExternal?.('https://github.com/krwg/metrika/releases'); }}
+              >
+                {tr('Релизы', 'Releases')}
+              </button>
               <button type="button" className="btn btn-primary" onClick={() => setAboutOpen(false)}>{t('close')}</button>
             </div>
           </div>

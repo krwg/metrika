@@ -1570,17 +1570,78 @@ button:disabled { cursor: not-allowed; opacity: .55; }
   width: 100%;
   margin-top: 12px;
 }
-.settings-updates-notes pre {
-  max-height: 160px;
+.settings-updates-notes-preview {
+  display: block;
+  width: 100%;
+  max-height: 200px;
   margin: 6px 0 0;
   padding: 10px 12px;
   overflow: auto;
   border: 1px solid var(--border);
   background: var(--surface-muted);
   color: var(--text);
-  font: 12px/1.45 Consolas, monospace;
-  white-space: pre-wrap;
+  text-align: left;
+  cursor: pointer;
 }
+.settings-updates-notes-preview:hover { border-color: var(--primary); }
+.markdown-view {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text);
+}
+.markdown-view-window { max-height: min(70vh, 720px); overflow: auto; padding-right: 4px; }
+.markdown-view h1,
+.markdown-view h2,
+.markdown-view h3 {
+  margin: 0.85em 0 0.35em;
+  line-height: 1.25;
+  font-weight: 700;
+}
+.markdown-view h1 { font-size: 1.35em; }
+.markdown-view h2 { font-size: 1.18em; }
+.markdown-view h3 { font-size: 1.05em; }
+.markdown-view p { margin: 0.45em 0; }
+.markdown-view ul,
+.markdown-view ol { margin: 0.4em 0 0.4em 1.2em; padding: 0; }
+.markdown-view hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 12px 0;
+}
+.markdown-view table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: 12px;
+}
+.markdown-view th,
+.markdown-view td {
+  border: 1px solid var(--border);
+  padding: 6px 8px;
+  vertical-align: top;
+  text-align: left;
+}
+.markdown-view th { background: var(--surface); font-weight: 600; }
+.markdown-view img {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+}
+.markdown-view code {
+  font-family: Consolas, ui-monospace, monospace;
+  font-size: 0.92em;
+  padding: 0 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.markdown-view pre {
+  margin: 8px 0;
+  padding: 10px 12px;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.markdown-view pre code { padding: 0; border: 0; background: transparent; }
 .settings-updates-steps {
   width: 100%;
   margin-top: 14px;

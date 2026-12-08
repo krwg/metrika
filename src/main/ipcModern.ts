@@ -1,6 +1,6 @@
 
 
-import { BrowserWindow, ipcMain } from 'electron';
+import { BrowserWindow, ipcMain, shell } from 'electron';
 import fs from 'fs';
 import {
   openDetachedPageWindow,
@@ -162,6 +162,14 @@ export function registerModernIpcHandlers() {
   ipcMain.handle('shell:openDetachedPage', (_e, page: string, title?: string) => {
     registry.requireSession();
     return openDetachedPageWindow(String(page || ''), title);
+  });
+  ipcMain.handle('shell:openExternal', async (_e, url: string) => {
+    const target = String(url || '').trim();
+    if (!/^https?:\/\//i.test(target) && !/^mailto:/i.test(target)) {
+      throw new Error('Разрешены только http(s) и mailto ссылки');
+    }
+    await shell.openExternal(target);
+    return true;
   });
   ipcMain.handle('shell:focusMain', () => {
     const wins = BrowserWindow.getAllWindows();
@@ -713,12 +721,13 @@ export function registerModernIpcHandlers() {
     registry.requireSession();
     return getDb().prepare('DELETE FROM saved_list_views WHERE id=?').run(Number(id)).changes;
   });
-  ipcMain.handle('audit:logClient', (_e, payload: { level?: string; text?: string; detail?: string }) => {
+  ipcMain.handle('audit:logClient', (_e, payload: { level?: string; text?: string; detail?: string; entity?: string }) => {
     registry.requireSession();
     const text = String(payload?.text || payload?.detail || '').trim();
     if (!text) return false;
     registry.logAudit(payload?.level === 'error' ? 'app.error' : payload?.level === 'warn' ? 'app.warn' : 'app.info', {
       detail: text,
+      entity: payload?.entity ? String(payload.entity) : undefined,
     });
     return true;
   });

@@ -2165,6 +2165,30 @@ export function applyMigrations(db: Database.Database, hooks: MigrationHooks) {
     db.prepare("INSERT INTO schema_meta (key, value) VALUES ('version', '71') ON CONFLICT(key) DO UPDATE SET value = excluded.value").run();
   }
 
+  if (version < 72) {
+    const rows = db.prepare(`
+      SELECT id, barcode FROM items
+      WHERE barcode IS NOT NULL AND trim(barcode) != '' AND barcode GLOB '#*[0-9]*#*'
+    `).all() as Array<{ id: number; barcode: string }>;
+    const insert = db.prepare(`
+      INSERT OR IGNORE INTO item_barcodes (item_id, barcode, is_primary)
+      VALUES (?, ?, 0)
+    `);
+    for (const row of rows) {
+      const stripped = String(row.barcode || '').replace(/^#\d+#/i, '').trim();
+      if (!stripped || stripped === row.barcode) continue;
+      const taken = db.prepare(`
+        SELECT 1 AS ok FROM items WHERE barcode = ? AND id != ?
+        UNION SELECT 1 FROM item_barcodes WHERE barcode = ? AND item_id != ?
+        UNION SELECT 1 FROM locations WHERE barcode = ?
+        LIMIT 1
+      `).get(stripped, row.id, stripped, row.id, stripped) as { ok?: number } | undefined;
+      if (taken?.ok) continue;
+      insert.run(row.id, stripped);
+    }
+    db.prepare("INSERT INTO schema_meta (key, value) VALUES ('version', '72') ON CONFLICT(key) DO UPDATE SET value = excluded.value").run();
+  }
+
   try {
     hooks.afterMigrate();
   } catch (healError) {

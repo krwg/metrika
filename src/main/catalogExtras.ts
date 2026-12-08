@@ -221,6 +221,95 @@ export function normalizeBarcodes(data: any): string[] {
   return [...new Set(all)];
 }
 
+/** Strip label prefixes like `#70#` and whitespace so scan ↔ storage can match. */
+export function barcodeCore(raw: string): string {
+  return String(raw || '')
+    .trim()
+    .replace(/^#\d+#/i, '')
+    .replace(/[\s-]+/g, '')
+    .toUpperCase();
+}
+
+export function barcodeCandidates(raw: string): string[] {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return [];
+  const out = new Set<string>([trimmed]);
+  const core = barcodeCore(trimmed);
+  if (core) out.add(core);
+  if (/^\d+$/.test(core)) {
+    const noLead = core.replace(/^0+/, '') || '0';
+    out.add(noLead);
+    if (core.length === 12) out.add(`0${core}`);
+    if (core.length === 13 && core.startsWith('0')) out.add(core.slice(1));
+  }
+  return [...out];
+}
+
+export function expandBarcodesForStorage(codes: string[]): string[] {
+  const out: string[] = [];
+  for (const code of codes) {
+    const trimmed = String(code || '').trim();
+    if (!trimmed) continue;
+    out.push(trimmed);
+    const stripped = trimmed.replace(/^#\d+#/i, '').trim();
+    if (stripped && stripped !== trimmed) out.push(stripped);
+  }
+  return [...new Set(out)];
+}
+
+export function findItemIdByBarcode(raw: string): number | null {
+  const db = getDb();
+  const candidates = barcodeCandidates(raw);
+  if (!candidates.length) return null;
+
+  const placeholders = candidates.map(() => '?').join(',');
+  const exact = db.prepare(`
+    SELECT id FROM (
+      SELECT id FROM items WHERE barcode IN (${placeholders})
+      UNION
+      SELECT item_id AS id FROM item_barcodes WHERE barcode IN (${placeholders})
+    ) LIMIT 1
+  `).get(...candidates, ...candidates) as { id?: number } | undefined;
+  if (exact?.id) return Number(exact.id);
+
+  const core = barcodeCore(raw);
+  if (core.length < 6) return null;
+
+  const soft = db.prepare(`
+    SELECT i.id FROM items i
+    WHERE IFNULL(i.barcode, '') LIKE '%' || ?
+       OR EXISTS (
+         SELECT 1 FROM item_barcodes b
+         WHERE b.item_id = i.id AND b.barcode LIKE '%' || ?
+       )
+    LIMIT 40
+  `).all(core, core) as Array<{ id: number }>;
+
+  for (const row of soft) {
+    const primary = (db.prepare('SELECT barcode FROM items WHERE id = ?').get(row.id) as { barcode?: string } | undefined)?.barcode;
+    const codes = [primary, ...barcodesForItem(row.id)].filter(Boolean) as string[];
+    if (codes.some((code) => barcodeCore(code) === core || barcodeCandidates(code).some((c) => candidates.includes(c)))) {
+      return Number(row.id);
+    }
+  }
+  return null;
+}
+
+export function findLocationIdByBarcode(raw: string): number | null {
+  const db = getDb();
+  const candidates = barcodeCandidates(raw);
+  if (!candidates.length) return null;
+  const placeholders = candidates.map(() => '?').join(',');
+  const exact = db.prepare(`SELECT id FROM locations WHERE barcode IN (${placeholders}) LIMIT 1`).get(...candidates) as { id?: number } | undefined;
+  if (exact?.id) return Number(exact.id);
+
+  const core = barcodeCore(raw);
+  if (core.length < 4) return null;
+  const soft = db.prepare(`SELECT id, barcode FROM locations WHERE IFNULL(barcode, '') LIKE '%' || ? LIMIT 20`).all(core) as Array<{ id: number; barcode: string }>;
+  const hit = soft.find((row) => barcodeCore(row.barcode) === core);
+  return hit ? Number(hit.id) : null;
+}
+
 export function assertBarcodesAvailable(codes: string[], itemId?: number, locationId?: number) {
   for (const code of codes) {
     const itemHit = getDb().prepare('SELECT id FROM items WHERE barcode = ? AND id != ?').get(code, itemId || 0) as any;
@@ -232,7 +321,7 @@ export function assertBarcodesAvailable(codes: string[], itemId?: number, locati
 }
 
 export function syncItemBarcodes(itemId: number, codes: string[]) {
-  const barcodes = [...new Set(codes.map((code) => String(code || '').trim()).filter(Boolean))];
+  const barcodes = expandBarcodesForStorage(codes);
   assertBarcodesAvailable(barcodes, itemId);
   getDb().prepare('DELETE FROM item_barcodes WHERE item_id = ?').run(itemId);
   if (!barcodes.length) {

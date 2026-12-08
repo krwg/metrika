@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
-import { askConfirm, askPrompt } from '../confirm';
+import { askConfirm } from '../confirm';
 import ScannerPanel, { ScanMode } from './ScannerPanel';
 import StockOpsPanel from './StockOpsPanel';
 import FloatingWidget from './FloatingWidget';
@@ -185,7 +185,12 @@ export default function OperatorShell({ session, onLogout, onNotice, onOpenItem 
     }
 
     const item = await (window as any).api.findItemByBarcode(code);
-    if (!item) { onNotice(tr('Товар не найден в каталоге', 'Item not in catalog')); setLastItem(null); return; }
+    if (!item) {
+      setLastItem(null);
+      onOpenItem?.(code);
+      onNotice(tr('Новый товар по штрихкоду. Заполните карточку.', 'New item from barcode. Fill in the card.'));
+      return;
+    }
     setLastItem(item);
 
     if (mode === 'lookup') {

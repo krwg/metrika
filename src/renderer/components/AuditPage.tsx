@@ -3,6 +3,14 @@ import { useI18n } from '../i18n';
 import FloatingWidget from './FloatingWidget';
 import ThemedSelect from './ThemedSelect';
 import DateField from './DateField';
+import {
+  actionLabelFromCatalog,
+  entityLabel as catalogEntityLabel,
+  hintForError,
+  resolveErrorEntry,
+  titleForError,
+  ERROR_CATALOG_SIZE,
+} from '../../shared/errorCatalog';
 
 type TrFn = (ru: string, en: string) => string;
 
@@ -67,7 +75,32 @@ function buildEntityLabels(tr: TrFn): Record<string, string> {
     session: tr('Сессия', 'Session'),
     counterparty: tr('Контрагент', 'Counterparty'),
     settings: tr('Настройки', 'Settings'),
+    stock: tr('Склад', 'Stock'),
+    scanner: tr('Сканер', 'Scanner'),
+    db: tr('База', 'Database'),
+    acl: tr('Права', 'ACL'),
+    print: tr('Печать', 'Print'),
+    backup: tr('Резерв', 'Backup'),
+    ui: tr('Интерфейс', 'UI'),
+    app: tr('Приложение', 'Application'),
+    document: tr('Документ', 'Document'),
+    project: tr('Проект', 'Project'),
+    tsd: tr('ТСД', 'Handheld'),
+    update: tr('Обновление', 'Update'),
   };
+}
+
+function resolveActionTitle(
+  action: string,
+  detail: string,
+  labels: Record<string, string>,
+  locale: 'ru' | 'en',
+) {
+  const fromCatalog = actionLabelFromCatalog(action, locale);
+  if (fromCatalog) return fromCatalog;
+  const resolved = resolveErrorEntry(detail, action);
+  if (resolved) return titleForError(resolved, locale);
+  return labels[action] || action;
 }
 
 type FieldDiff = {
@@ -362,6 +395,9 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
   const selectedComment = selected
     ? humanize(String(selected.action || ''), String(selected.detail || ''), selected)
     : '';
+  const selectedError = selected
+    ? resolveErrorEntry(String(selected.detail || ''), String(selected.action || ''))
+    : null;
 
   return (
     <>
@@ -371,8 +407,8 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
           <h1>{tr('Журнал действий', 'Action log')}</h1>
           <p>
             {tr(
-              'Системный журнал: входы и выходы с логином, уведомления интерфейса, настройки, правки справочников, ошибки. Движения остатков сюда не пишутся.',
-              'System journal: sign-in/out with login, UI notices, settings, catalog edits, errors. Stock movements are not recorded here.',
+              `Системный журнал: входы и выходы с логином, уведомления интерфейса, настройки, правки справочников, ошибки (${ERROR_CATALOG_SIZE} типов в каталоге). Движения остатков сюда не пишутся.`,
+              `System journal: sign-in/out with login, UI notices, settings, catalog edits, errors (${ERROR_CATALOG_SIZE} catalog types). Stock movements are not recorded here.`,
             )}
           </p>
           <p className="subtext">
@@ -473,12 +509,15 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
                 )}
                 {visible.map((row) => {
                   const errorLike = isErrorAction(String(row.action || ''));
-                  const title = ACTION_LABELS[row.action] || row.action;
+                  const detail = String(row.detail || '');
+                  const title = resolveActionTitle(String(row.action || ''), detail, ACTION_LABELS, locale);
                   const when = row.created_at ? new Date(row.created_at).toLocaleString(dateLocale) : '—';
                   const profile = row.user_name || row.user_login || tr('Система', 'System');
-                  const comment = humanize(String(row.action || ''), String(row.detail || ''), row);
-                  const entityLabel = row.entity
-                    ? `${ENTITY_LABELS[row.entity] || row.entity}${row.entity_id != null ? ` #${row.entity_id}` : ''}`
+                  const comment = humanize(String(row.action || ''), detail, row);
+                  const resolved = resolveErrorEntry(detail, String(row.action || ''));
+                  const entityKey = row.entity || resolved?.entity || '';
+                  const entityLabel = entityKey
+                    ? `${ENTITY_LABELS[entityKey] || catalogEntityLabel(entityKey, locale) || entityKey}${row.entity_id != null ? ` #${row.entity_id}` : ''}`
                     : '—';
                   return (
                     <tr
@@ -554,7 +593,7 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
 
       {selected && (
         <FloatingWidget
-          title={ACTION_LABELS[selected.action] || selected.action || tr('Событие', 'Event')}
+          title={resolveActionTitle(String(selected.action || ''), String(selected.detail || ''), ACTION_LABELS, locale) || tr('Событие', 'Event')}
           open
           onClose={() => { setSelected(null); setFieldDiff([]); }}
           width={640}
@@ -572,16 +611,27 @@ export default function AuditPage({ refreshToken, onNotice }: Props) {
             <label className="field-wide">{tr('Что произошло', 'What happened')}
               <textarea readOnly rows={4} value={selectedComment} />
             </label>
+            {selectedError ? (
+              <label className="field-wide">{tr('Пояснение', 'Explanation')}
+                <textarea readOnly rows={3} value={hintForError(selectedError, locale)} />
+              </label>
+            ) : null}
             <label>{tr('Объект', 'Object')}
               <input
                 readOnly
-                value={selected.entity
-                  ? `${ENTITY_LABELS[selected.entity] || selected.entity}${selected.entity_id != null ? ` #${selected.entity_id}` : ''}`
+                value={(selected.entity || selectedError?.entity)
+                  ? `${ENTITY_LABELS[selected.entity || selectedError?.entity || '']
+                    || catalogEntityLabel(String(selected.entity || selectedError?.entity || ''), locale)
+                    || selected.entity
+                    || selectedError?.entity}${selected.entity_id != null ? ` #${selected.entity_id}` : ''}`
                   : '—'}
               />
             </label>
             <label>{tr('Код действия', 'Action code')}
               <input readOnly className="mono" value={selected.action || '—'} />
+            </label>
+            <label>{tr('Код ошибки', 'Error code')}
+              <input readOnly className="mono" value={selectedError?.code || '—'} />
             </label>
           </div>
 
